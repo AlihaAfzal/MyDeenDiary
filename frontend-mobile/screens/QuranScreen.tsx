@@ -19,9 +19,12 @@ import {
     getSurahList,
     getJuzList,
     getLastReadPosition,
+    getQuranResumeOverview,
+    saveLastReadPosition,
     SurahSummary,
     JuzItem,
     QuranLastRead,
+    QuranResumeOverview,
 } from '../services/quranDataService';
 
 export default function QuranScreen() {
@@ -36,15 +39,21 @@ export default function QuranScreen() {
     const [activeTab, setActiveTab] = useState<'surah' | 'juz'>('surah');
     const [searchQuery, setSearchQuery] = useState('');
     const [lastRead, setLastRead] = useState<QuranLastRead | null>(null);
+    const [resumeOverview, setResumeOverview] = useState<QuranResumeOverview>({
+        overall: null,
+        surah: null,
+        juz: null,
+    });
 
     const surahs = useMemo(() => getSurahList(), []);
     const juzList = useMemo(() => getJuzList(), []);
 
-    // Refresh last read bookmark on screen focus
+    // Refresh last read and resume reading overview on screen focus
     useFocusEffect(
         useCallback(() => {
-            getLastReadPosition().then((pos) => {
-                setLastRead(pos);
+            getQuranResumeOverview().then((overview) => {
+                setResumeOverview(overview);
+                setLastRead(overview.overall);
             });
         }, [])
     );
@@ -80,15 +89,52 @@ export default function QuranScreen() {
     }, [juzList, searchQuery]);
 
     const handleOpenSurah = (surahNumber: number, initialVerse?: number) => {
-        navigation.navigate('SurahReader', { surahNumber, initialVerse });
+        const target = surahs.find((s) => s.id === surahNumber);
+        if (target) {
+            saveLastReadPosition(surahNumber, initialVerse || 1, target.name, 'surah');
+        }
+        navigation.navigate('SurahReader', { surahNumber, initialVerse, source: 'surah' });
+    };
+
+    const handleOpenJuz = (item: JuzItem) => {
+        const target = surahs.find((s) => s.id === item.startSurah);
+        if (target) {
+            saveLastReadPosition(item.startSurah, item.startAyah, target.name || `Surah ${item.startSurah}`, 'juz');
+        }
+        navigation.navigate('SurahReader', {
+            surahNumber: item.startSurah,
+            initialVerse: item.startAyah,
+            source: 'juz',
+        });
+    };
+
+    const handleResumeSurah = () => {
+        const target = resumeOverview.surah || resumeOverview.overall || lastRead;
+        if (target) {
+            navigation.navigate('SurahReader', {
+                surahNumber: target.surahNumber,
+                initialVerse: target.verseNumber,
+                source: 'surah',
+            });
+        }
+    };
+
+    const handleResumeJuz = () => {
+        const target = resumeOverview.juz || resumeOverview.overall || lastRead;
+        if (target) {
+            navigation.navigate('SurahReader', {
+                surahNumber: target.surahNumber,
+                initialVerse: target.verseNumber,
+                source: 'juz',
+            });
+        }
     };
 
     const handleResumeReading = () => {
-        if (lastRead) {
-            navigation.navigate('SurahReader', {
-                surahNumber: lastRead.surahNumber,
-                initialVerse: lastRead.verseNumber,
-            });
+        if (activeTab === 'juz') {
+            handleResumeJuz();
+        } else {
+            handleResumeSurah();
         }
     };
 
@@ -179,7 +225,7 @@ export default function QuranScreen() {
                     },
                 ]}
                 activeOpacity={0.7}
-                onPress={() => handleOpenSurah(item.startSurah, item.startAyah)}
+                onPress={() => handleOpenJuz(item)}
             >
                 {/* Juz Number Badge */}
                 <View
@@ -302,47 +348,117 @@ export default function QuranScreen() {
                 </View>
             </View>
 
-            {/* Resume Reading Card (if bookmark exists and no active search) */}
-            {lastRead && !searchQuery && (
+            {/* Resume Reading Section (Surah & Para/Juz Options) */}
+            {(resumeOverview.surah || resumeOverview.juz || resumeOverview.overall) && !searchQuery && (
                 <View style={styles.resumeContainer}>
-                    <TouchableOpacity
-                        style={[
-                            styles.resumeCard,
-                            {
-                                backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
-                                borderColor: isDark ? '#059669' : '#a7f3d0',
-                            },
-                        ]}
-                        activeOpacity={0.8}
-                        onPress={handleResumeReading}
-                    >
-                        <View style={styles.resumeLeft}>
-                            <View
-                                style={[
-                                    styles.resumeIconBox,
-                                    {
-                                        backgroundColor: isDark ? '#047857' : '#d1fae5',
-                                    },
-                                ]}
-                            >
-                                <Ionicons name="bookmark" size={18} color={isDark ? '#a7f3d0' : '#059669'} />
-                            </View>
-                            <View style={styles.resumeTexts}>
-                                <Text style={[styles.resumeLabel, { color: isDark ? '#a7f3d0' : '#047857' }]}>
-                                    Continue Reading
-                                </Text>
-                                <Text style={[styles.resumeTitle, { color: isDark ? '#ffffff' : '#065f46' }]}>
-                                    {lastRead.surahName}, Verse {lastRead.verseNumber}
-                                </Text>
-                            </View>
-                        </View>
-                        <View style={styles.resumeAction}>
-                            <Text style={[styles.resumeActionText, { color: isDark ? '#6ee7b7' : '#059669' }]}>
-                                Resume
+                    <View style={styles.resumeHeaderRow}>
+                        <View style={styles.resumeHeaderTag}>
+                            <Ionicons name="time-outline" size={13} color={colors.primary} />
+                            <Text style={[styles.resumeHeaderTitle, { color: colors.secondaryText }]}>
+                                RESUME READING
                             </Text>
-                            <Ionicons name="chevron-forward" size={14} color={isDark ? '#6ee7b7' : '#059669'} />
                         </View>
-                    </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.resumeCardsRow}>
+                        {/* Resume Surah Option */}
+                        <TouchableOpacity
+                            style={[
+                                styles.resumeGridCard,
+                                {
+                                    backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
+                                    borderColor: activeTab === 'surah' ? colors.primary : isDark ? '#059669' : '#a7f3d0',
+                                    borderWidth: activeTab === 'surah' ? 1.5 : 1,
+                                },
+                            ]}
+                            activeOpacity={0.75}
+                            onPress={handleResumeSurah}
+                        >
+                            <View style={styles.resumeCardTop}>
+                                <View
+                                    style={[
+                                        styles.resumeCardIcon,
+                                        { backgroundColor: isDark ? '#047857' : '#d1fae5' },
+                                    ]}
+                                >
+                                    <Ionicons name="book-outline" size={13} color={isDark ? '#a7f3d0' : '#059669'} />
+                                </View>
+                                <Text style={[styles.resumeCardType, { color: isDark ? '#a7f3d0' : '#047857' }]}>
+                                    SURAH
+                                </Text>
+                            </View>
+
+                            <Text
+                                style={[styles.resumeCardTitle, { color: isDark ? '#ffffff' : '#065f46' }]}
+                                numberOfLines={1}
+                            >
+                                {(resumeOverview.surah || resumeOverview.overall)?.surahName || 'Surah'}
+                            </Text>
+
+                            <Text
+                                style={[styles.resumeCardMeta, { color: isDark ? '#a7f3d0' : '#047857' }]}
+                                numberOfLines={1}
+                            >
+                                Verse {(resumeOverview.surah || resumeOverview.overall)?.verseNumber || 1}
+                            </Text>
+
+                            <View style={styles.resumeCardAction}>
+                                <Text style={[styles.resumeCardActionText, { color: isDark ? '#6ee7b7' : '#059669' }]}>
+                                    Resume
+                                </Text>
+                                <Ionicons name="chevron-forward" size={12} color={isDark ? '#6ee7b7' : '#059669'} />
+                            </View>
+                        </TouchableOpacity>
+
+                        {/* Resume Para / Juz Option */}
+                        <TouchableOpacity
+                            style={[
+                                styles.resumeGridCard,
+                                {
+                                    backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
+                                    borderColor: activeTab === 'juz' ? colors.primary : isDark ? '#059669' : '#a7f3d0',
+                                    borderWidth: activeTab === 'juz' ? 1.5 : 1,
+                                },
+                            ]}
+                            activeOpacity={0.75}
+                            onPress={handleResumeJuz}
+                        >
+                            <View style={styles.resumeCardTop}>
+                                <View
+                                    style={[
+                                        styles.resumeCardIcon,
+                                        { backgroundColor: isDark ? '#047857' : '#d1fae5' },
+                                    ]}
+                                >
+                                    <Ionicons name="layers-outline" size={13} color={isDark ? '#a7f3d0' : '#059669'} />
+                                </View>
+                                <Text style={[styles.resumeCardType, { color: isDark ? '#a7f3d0' : '#047857' }]}>
+                                    PARA / JUZ
+                                </Text>
+                            </View>
+
+                            <Text
+                                style={[styles.resumeCardTitle, { color: isDark ? '#ffffff' : '#065f46' }]}
+                                numberOfLines={1}
+                            >
+                                Para {(resumeOverview.juz || resumeOverview.overall)?.juzNumber || 1}: {(resumeOverview.juz || resumeOverview.overall)?.juzName || 'Alif Lam Meem'}
+                            </Text>
+
+                            <Text
+                                style={[styles.resumeCardMeta, { color: isDark ? '#a7f3d0' : '#047857' }]}
+                                numberOfLines={1}
+                            >
+                                {(resumeOverview.juz || resumeOverview.overall)?.surahName}, V{(resumeOverview.juz || resumeOverview.overall)?.verseNumber || 1}
+                            </Text>
+
+                            <View style={styles.resumeCardAction}>
+                                <Text style={[styles.resumeCardActionText, { color: isDark ? '#6ee7b7' : '#059669' }]}>
+                                    Resume
+                                </Text>
+                                <Ionicons name="chevron-forward" size={12} color={isDark ? '#6ee7b7' : '#059669'} />
+                            </View>
+                        </TouchableOpacity>
+                    </View>
                 </View>
             )}
 
@@ -542,50 +658,69 @@ const styles = StyleSheet.create({
         paddingTop: 8,
         paddingBottom: 4,
     },
-    resumeCard: {
+    resumeHeaderRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        borderRadius: 14,
-        borderWidth: 1,
+        marginBottom: 6,
     },
-    resumeLeft: {
+    resumeHeaderTag: {
         flexDirection: 'row',
         alignItems: 'center',
-        flex: 1,
+        gap: 5,
     },
-    resumeIconBox: {
-        width: 36,
-        height: 36,
-        borderRadius: 10,
+    resumeHeaderTitle: {
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.6,
+        textTransform: 'uppercase',
+    },
+    resumeCardsRow: {
+        flexDirection: 'row',
+        gap: 10,
+    },
+    resumeGridCard: {
+        flex: 1,
+        borderRadius: 14,
+        padding: 12,
+        justifyContent: 'space-between',
+        minHeight: 100,
+    },
+    resumeCardTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 6,
+    },
+    resumeCardIcon: {
+        width: 24,
+        height: 24,
+        borderRadius: 6,
         alignItems: 'center',
         justifyContent: 'center',
-        marginRight: 12,
     },
-    resumeTexts: {
-        flex: 1,
-    },
-    resumeLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        textTransform: 'uppercase',
+    resumeCardType: {
+        fontSize: 10,
+        fontWeight: '700',
         letterSpacing: 0.5,
     },
-    resumeTitle: {
-        fontSize: 14,
+    resumeCardTitle: {
+        fontSize: 13.5,
         fontWeight: '700',
-        marginTop: 2,
+        marginBottom: 2,
     },
-    resumeAction: {
+    resumeCardMeta: {
+        fontSize: 11.5,
+        fontWeight: '500',
+        marginBottom: 6,
+    },
+    resumeCardAction: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 2,
-        marginLeft: 8,
     },
-    resumeActionText: {
-        fontSize: 13,
+    resumeCardActionText: {
+        fontSize: 11.5,
         fontWeight: '700',
     },
     tabContainer: {

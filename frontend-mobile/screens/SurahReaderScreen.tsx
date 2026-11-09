@@ -55,6 +55,7 @@ export default function SurahReaderScreen() {
 
     const currentSurahNumber: number = route.params?.surahNumber || 1;
     const initialVerse: number | undefined = route.params?.initialVerse;
+    const readSource: 'surah' | 'juz' = route.params?.source || 'surah';
 
     const [surah, setSurah] = useState<SurahDetail | null>(null);
     const [settings, setSettings] = useState<QuranReaderSettings>(DEFAULT_QURAN_SETTINGS);
@@ -64,12 +65,17 @@ export default function SurahReaderScreen() {
 
     const flatListRef = useRef<FlatList<AyahItem>>(null);
     const mushafScrollRef = useRef<any>(null);
+    const currentReadingVerseRef = useRef<number>(initialVerse || 1);
 
-    // Load Surah and Settings
+    // Load Surah, Settings, and automatically record reading position on entry
     useEffect(() => {
         const detail = getSurahDetail(currentSurahNumber);
         if (detail) {
             setSurah(detail);
+            const startV = initialVerse || 1;
+            currentReadingVerseRef.current = startV;
+            // Immediate auto-tracking so returning to QuranScreen shows Resume Reading right away
+            saveLastReadPosition(detail.id, startV, detail.name, readSource);
         }
         getQuranSettings().then((s) => {
             if (arabicFontSize && s.fontSize === DEFAULT_QURAN_SETTINGS.fontSize && arabicFontSize !== DEFAULT_QURAN_SETTINGS.fontSize) {
@@ -81,11 +87,22 @@ export default function SurahReaderScreen() {
         getLastReadPosition().then((pos) => {
             if (pos && pos.surahNumber === currentSurahNumber) {
                 setBookmarkedVerse(pos.verseNumber);
+                currentReadingVerseRef.current = pos.verseNumber;
             } else if (initialVerse) {
                 setBookmarkedVerse(initialVerse);
+                currentReadingVerseRef.current = initialVerse;
             }
         });
-    }, [currentSurahNumber, initialVerse, arabicFontSize]);
+    }, [currentSurahNumber, initialVerse, arabicFontSize, readSource]);
+
+    // Save position on back/unmount as safety net
+    useEffect(() => {
+        return () => {
+            if (surah && currentReadingVerseRef.current) {
+                saveLastReadPosition(surah.id, currentReadingVerseRef.current, surah.name, readSource);
+            }
+        };
+    }, [surah, readSource]);
 
     // Scroll to initial verse if requested
     useEffect(() => {
@@ -106,7 +123,8 @@ export default function SurahReaderScreen() {
         if (viewableItems && viewableItems.length > 0 && surah) {
             const firstItem = viewableItems[0].item as AyahItem;
             if (firstItem) {
-                saveLastReadPosition(surah.id, firstItem.n, surah.name);
+                currentReadingVerseRef.current = firstItem.n;
+                saveLastReadPosition(surah.id, firstItem.n, surah.name, readSource);
             }
         }
     }).current;
@@ -123,8 +141,9 @@ export default function SurahReaderScreen() {
 
     const handleSetBookmark = (verseNum: number) => {
         if (!surah) return;
+        currentReadingVerseRef.current = verseNum;
         setBookmarkedVerse(verseNum);
-        saveLastReadPosition(surah.id, verseNum, surah.name);
+        saveLastReadPosition(surah.id, verseNum, surah.name, readSource);
         setBookmarkToast(`Bookmarked Verse ${verseNum}`);
         setTimeout(() => setBookmarkToast(null), 2000);
     };
@@ -471,6 +490,25 @@ export default function SurahReaderScreen() {
                     ref={mushafScrollRef}
                     contentContainerStyle={styles.mushafScrollContent}
                     showsVerticalScrollIndicator={false}
+                    scrollEventThrottle={100}
+                    onScroll={(event) => {
+                        if (!surah || !surah.ayahs.length) return;
+                        const y = event.nativeEvent.contentOffset.y;
+                        const contentHeight = event.nativeEvent.contentSize.height;
+                        const layoutHeight = event.nativeEvent.layoutMeasurement.height;
+                        const maxScroll = Math.max(1, contentHeight - layoutHeight);
+                        const progress = Math.min(1, Math.max(0, y / maxScroll));
+                        const approxIdx = Math.floor(progress * surah.ayahs.length);
+                        const targetAyah = surah.ayahs[Math.min(approxIdx, surah.ayahs.length - 1)];
+                        if (targetAyah) {
+                            currentReadingVerseRef.current = targetAyah.n;
+                        }
+                    }}
+                    onMomentumScrollEnd={() => {
+                        if (surah && currentReadingVerseRef.current) {
+                            saveLastReadPosition(surah.id, currentReadingVerseRef.current, surah.name, readSource);
+                        }
+                    }}
                 >
                     {showBismillahBanner ? (
                         <View style={styles.bismillahContainer}>
