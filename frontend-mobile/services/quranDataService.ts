@@ -63,10 +63,24 @@ export interface QuranResumeOverview {
     juz: QuranLastRead | null;
 }
 
+export interface QuranBookmarkItem {
+    id: string; // `${surahNumber}:${verseNumber}`
+    surahNumber: number;
+    surahName: string;
+    surahArabic: string;
+    verseNumber: number;
+    arabicSnippet: string;
+    translationSnippet?: string;
+    juzNumber: number;
+    juzName: string;
+    timestamp: number;
+}
+
 const STORAGE_KEY_SETTINGS = '@quran_reader_settings';
 const STORAGE_KEY_LAST_READ = '@quran_last_read';
 const STORAGE_KEY_LAST_SURAH = '@quran_last_read_surah';
 const STORAGE_KEY_LAST_JUZ = '@quran_last_read_juz';
+const STORAGE_KEY_BOOKMARKS = '@quran_user_bookmarks';
 
 export const DEFAULT_QURAN_SETTINGS: QuranReaderSettings = {
     viewMode: 'card',
@@ -278,4 +292,128 @@ export async function saveLastReadPosition(
         // Ignore storage write error
     }
 }
+
+/**
+ * Load all user bookmarks sorted by most recent first.
+ */
+export async function getAllBookmarks(): Promise<QuranBookmarkItem[]> {
+    try {
+        const stored = await AsyncStorage.getItem(STORAGE_KEY_BOOKMARKS);
+        if (stored) {
+            const list: QuranBookmarkItem[] = JSON.parse(stored);
+            if (Array.isArray(list)) {
+                return list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            }
+        }
+    } catch {
+        // Ignore read error
+    }
+    return [];
+}
+
+/**
+ * Load the most recent bookmark if any exists.
+ */
+export async function getMostRecentBookmark(): Promise<QuranBookmarkItem | null> {
+    const all = await getAllBookmarks();
+    return all.length > 0 ? all[0] : null;
+}
+
+/**
+ * Add or update a bookmark. Returns updated array of bookmarks.
+ */
+export async function addBookmark(item: {
+    surahNumber: number;
+    verseNumber: number;
+    surahName: string;
+    surahArabic?: string;
+    arabicSnippet?: string;
+    translationSnippet?: string;
+    juzNumber?: number;
+    juzName?: string;
+}): Promise<QuranBookmarkItem[]> {
+    try {
+        const current = await getAllBookmarks();
+        const id = `${item.surahNumber}:${item.verseNumber}`;
+        const filtered = current.filter((b) => b.id !== id);
+
+        const juz = getJuzForAyah(item.surahNumber, item.verseNumber);
+        const surahSummary = getSurahList().find((s) => s.id === item.surahNumber);
+
+        const newItem: QuranBookmarkItem = {
+            id,
+            surahNumber: item.surahNumber,
+            verseNumber: item.verseNumber,
+            surahName: item.surahName,
+            surahArabic: item.surahArabic || surahSummary?.arabic || '',
+            arabicSnippet: item.arabicSnippet || '',
+            translationSnippet: item.translationSnippet || '',
+            juzNumber: item.juzNumber || juz.n,
+            juzName: item.juzName || juz.name,
+            timestamp: Date.now(),
+        };
+
+        const updated = [newItem, ...filtered];
+        await AsyncStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(updated));
+        return updated;
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Remove a bookmark by Surah and verse numbers. Returns updated array of bookmarks.
+ */
+export async function removeBookmark(
+    surahNumber: number,
+    verseNumber: number
+): Promise<QuranBookmarkItem[]> {
+    try {
+        const current = await getAllBookmarks();
+        const id = `${surahNumber}:${verseNumber}`;
+        const updated = current.filter((b) => b.id !== id);
+        await AsyncStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(updated));
+        return updated;
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Toggle a bookmark: if exists, removes it; otherwise adds it.
+ */
+export async function toggleBookmark(item: {
+    surahNumber: number;
+    verseNumber: number;
+    surahName: string;
+    surahArabic?: string;
+    arabicSnippet?: string;
+    translationSnippet?: string;
+    juzNumber?: number;
+    juzName?: string;
+}): Promise<{ isBookmarked: boolean; bookmarks: QuranBookmarkItem[] }> {
+    const current = await getAllBookmarks();
+    const id = `${item.surahNumber}:${item.verseNumber}`;
+    const exists = current.some((b) => b.id === id);
+    if (exists) {
+        const updated = await removeBookmark(item.surahNumber, item.verseNumber);
+        return { isBookmarked: false, bookmarks: updated };
+    } else {
+        const updated = await addBookmark(item);
+        return { isBookmarked: true, bookmarks: updated };
+    }
+}
+
+/**
+ * Check if a specific verse is in the bookmarks list.
+ */
+export function isVerseInBookmarks(
+    surahNumber: number,
+    verseNumber: number,
+    bookmarks: QuranBookmarkItem[]
+): boolean {
+    const id = `${surahNumber}:${verseNumber}`;
+    return bookmarks.some((b) => b.id === id);
+}
+
 

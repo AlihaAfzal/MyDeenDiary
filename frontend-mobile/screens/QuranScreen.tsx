@@ -21,10 +21,13 @@ import {
     getLastReadPosition,
     getQuranResumeOverview,
     saveLastReadPosition,
+    getAllBookmarks,
+    removeBookmark,
     SurahSummary,
     JuzItem,
     QuranLastRead,
     QuranResumeOverview,
+    QuranBookmarkItem,
 } from '../services/quranDataService';
 
 export default function QuranScreen() {
@@ -36,7 +39,7 @@ export default function QuranScreen() {
     // Standard Dubai font binding synchronized with global font settings
     const quranDubaiFont = urduFont || 'Dubai-W23';
 
-    const [activeTab, setActiveTab] = useState<'surah' | 'juz'>('surah');
+    const [activeTab, setActiveTab] = useState<'surah' | 'juz' | 'bookmarks'>('surah');
     const [searchQuery, setSearchQuery] = useState('');
     const [lastRead, setLastRead] = useState<QuranLastRead | null>(null);
     const [resumeOverview, setResumeOverview] = useState<QuranResumeOverview>({
@@ -44,16 +47,22 @@ export default function QuranScreen() {
         surah: null,
         juz: null,
     });
+    const [bookmarks, setBookmarks] = useState<QuranBookmarkItem[]>([]);
 
     const surahs = useMemo(() => getSurahList(), []);
     const juzList = useMemo(() => getJuzList(), []);
 
-    // Refresh last read and resume reading overview on screen focus
+    const mostRecentBookmark = bookmarks.length > 0 ? bookmarks[0] : null;
+
+    // Refresh last read, resume reading overview, and saved bookmarks on screen focus
     useFocusEffect(
         useCallback(() => {
             getQuranResumeOverview().then((overview) => {
                 setResumeOverview(overview);
                 setLastRead(overview.overall);
+            });
+            getAllBookmarks().then((items) => {
+                setBookmarks(items);
             });
         }, [])
     );
@@ -88,6 +97,20 @@ export default function QuranScreen() {
         });
     }, [juzList, searchQuery]);
 
+    // Filter bookmarks
+    const filteredBookmarks = useMemo(() => {
+        const query = searchQuery.trim().toLowerCase();
+        if (!query) return bookmarks;
+        return bookmarks.filter((b) => {
+            const matchSurah = b.surahName.toLowerCase().includes(query);
+            const matchNum = String(b.verseNumber) === query || String(b.surahNumber) === query;
+            const matchArabic = b.arabicSnippet.includes(query) || b.surahArabic.includes(query);
+            const matchTrans = b.translationSnippet?.toLowerCase().includes(query);
+            const matchJuz = String(b.juzNumber) === query || b.juzName.toLowerCase().includes(query);
+            return matchSurah || matchNum || matchArabic || matchTrans || matchJuz;
+        });
+    }, [bookmarks, searchQuery]);
+
     const handleOpenSurah = (surahNumber: number, initialVerse?: number) => {
         const target = surahs.find((s) => s.id === surahNumber);
         if (target) {
@@ -106,6 +129,20 @@ export default function QuranScreen() {
             initialVerse: item.startAyah,
             source: 'juz',
         });
+    };
+
+    const handleOpenBookmark = (item: QuranBookmarkItem) => {
+        saveLastReadPosition(item.surahNumber, item.verseNumber, item.surahName, 'surah');
+        navigation.navigate('SurahReader', {
+            surahNumber: item.surahNumber,
+            initialVerse: item.verseNumber,
+            source: 'surah',
+        });
+    };
+
+    const handleDeleteBookmark = async (surahNumber: number, verseNumber: number) => {
+        const updated = await removeBookmark(surahNumber, verseNumber);
+        setBookmarks(updated);
     };
 
     const handleResumeSurah = () => {
@@ -290,6 +327,90 @@ export default function QuranScreen() {
         );
     };
 
+    const renderBookmarkItem = ({ item }: { item: QuranBookmarkItem }) => {
+        return (
+            <TouchableOpacity
+                style={[
+                    styles.card,
+                    {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                    },
+                ]}
+                activeOpacity={0.75}
+                onPress={() => handleOpenBookmark(item)}
+            >
+                {/* Verse / Surah Number Badge */}
+                <View
+                    style={[
+                        styles.numberBadge,
+                        {
+                            backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
+                            borderColor: colors.primary,
+                        },
+                    ]}
+                >
+                    <Ionicons name="bookmark" size={16} color={colors.primary} />
+                </View>
+
+                {/* Bookmark Details */}
+                <View style={styles.surahInfo}>
+                    <View style={styles.bookmarkTitleRow}>
+                        <Text style={[styles.surahTitle, { color: colors.text }]}>
+                            {item.surahName} : Verse {item.verseNumber}
+                        </Text>
+                        {item.surahArabic ? (
+                            <Text
+                                style={[
+                                    styles.bookmarkSurahArabic,
+                                    { color: colors.primary, fontFamily: quranDubaiFont },
+                                ]}
+                            >
+                                {item.surahArabic}
+                            </Text>
+                        ) : null}
+                    </View>
+
+                    <Text style={[styles.surahMeta, { color: colors.secondaryText }]}>
+                        Para {item.juzNumber}: {item.juzName}
+                    </Text>
+
+                    {item.arabicSnippet ? (
+                        <Text
+                            style={[
+                                styles.bookmarkArabicSnippet,
+                                { color: colors.text, fontFamily: quranDubaiFont },
+                            ]}
+                            numberOfLines={1}
+                        >
+                            {item.arabicSnippet}
+                        </Text>
+                    ) : null}
+                </View>
+
+                {/* Delete Bookmark Action */}
+                <View style={styles.bookmarkActionsRow}>
+                    <TouchableOpacity
+                        style={[
+                            styles.bookmarkDeleteBtn,
+                            { backgroundColor: isDark ? '#1e293b' : '#f1f5f9', borderColor: colors.border },
+                        ]}
+                        onPress={() => handleDeleteBookmark(item.surahNumber, item.verseNumber)}
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    >
+                        <Ionicons name="trash-outline" size={15} color={colors.secondaryText} />
+                    </TouchableOpacity>
+                    <Ionicons
+                        name="chevron-forward"
+                        size={16}
+                        color={colors.secondaryText}
+                        style={styles.chevron}
+                    />
+                </View>
+            </TouchableOpacity>
+        );
+    };
+
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
             <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -331,7 +452,9 @@ export default function QuranScreen() {
                         placeholder={
                             activeTab === 'surah'
                                 ? 'Search Surah by name or number (e.g. Al-Mulk, 67)'
-                                : 'Search Para by name or number (e.g. Para 1, Amma, 30)'
+                                : activeTab === 'juz'
+                                ? 'Search Para by name or number (e.g. Para 1, Amma, 30)'
+                                : 'Search Bookmarks by Surah name or verse'
                         }
                         placeholderTextColor={colors.secondaryText}
                         value={searchQuery}
@@ -462,7 +585,77 @@ export default function QuranScreen() {
                 </View>
             )}
 
-            {/* Segmented Tabs: [ Surah ] and [ Juz ] */}
+            {/* Most Recent Saved Bookmark (if bookmark exists and no active search) */}
+            {mostRecentBookmark && !searchQuery && (
+                <View style={styles.recentBookmarkContainer}>
+                    <View style={styles.resumeHeaderRow}>
+                        <View style={styles.resumeHeaderTag}>
+                            <Ionicons name="bookmark" size={13} color={colors.primary} />
+                            <Text style={[styles.resumeHeaderTitle, { color: colors.secondaryText }]}>
+                                SAVED BOOKMARK
+                            </Text>
+                        </View>
+                        <TouchableOpacity
+                            onPress={() => setActiveTab('bookmarks')}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                            <Text style={[styles.viewAllText, { color: colors.primary }]}>
+                                All Bookmarks ({bookmarks.length}) ›
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    <TouchableOpacity
+                        style={[
+                            styles.recentBookmarkCard,
+                            {
+                                backgroundColor: colors.surface,
+                                borderColor: isDark ? '#059669' : '#a7f3d0',
+                            },
+                        ]}
+                        activeOpacity={0.8}
+                        onPress={() => handleOpenBookmark(mostRecentBookmark)}
+                    >
+                        <View style={styles.recentBookmarkLeft}>
+                            <View
+                                style={[
+                                    styles.recentBookmarkIconBox,
+                                    { backgroundColor: isDark ? '#064e3b' : '#ecfdf5' },
+                                ]}
+                            >
+                                <Ionicons name="bookmark" size={16} color={colors.primary} />
+                            </View>
+                            <View style={styles.recentBookmarkTexts}>
+                                <Text style={[styles.recentBookmarkTitle, { color: colors.text }]}>
+                                    {mostRecentBookmark.surahName}, Verse {mostRecentBookmark.verseNumber}
+                                </Text>
+                                <Text style={[styles.recentBookmarkMeta, { color: colors.secondaryText }]}>
+                                    Para {mostRecentBookmark.juzNumber}: {mostRecentBookmark.juzName}
+                                </Text>
+                                {mostRecentBookmark.arabicSnippet ? (
+                                    <Text
+                                        style={[
+                                            styles.recentBookmarkArabic,
+                                            { color: colors.primary, fontFamily: quranDubaiFont },
+                                        ]}
+                                        numberOfLines={1}
+                                    >
+                                        {mostRecentBookmark.arabicSnippet}
+                                    </Text>
+                                ) : null}
+                            </View>
+                        </View>
+                        <View style={styles.recentBookmarkAction}>
+                            <Text style={[styles.recentBookmarkActionText, { color: colors.primary }]}>
+                                Open
+                            </Text>
+                            <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+                        </View>
+                    </TouchableOpacity>
+                </View>
+            )}
+
+            {/* Segmented Tabs: [ Surah ], [ Juz ], and [ Bookmarks ] */}
             <View style={styles.tabContainer}>
                 <View
                     style={[
@@ -550,6 +743,45 @@ export default function QuranScreen() {
                             </Text>
                         </View>
                     </Pressable>
+
+                    <Pressable
+                        style={[
+                            styles.tabItem,
+                            activeTab === 'bookmarks' && {
+                                backgroundColor: colors.primary,
+                            },
+                        ]}
+                        onPress={() => setActiveTab('bookmarks')}
+                    >
+                        <Text
+                            style={[
+                                styles.tabText,
+                                {
+                                    color: activeTab === 'bookmarks' ? '#ffffff' : colors.secondaryText,
+                                    fontWeight: activeTab === 'bookmarks' ? '700' : '500',
+                                },
+                            ]}
+                        >
+                            Bookmarks
+                        </Text>
+                        <View
+                            style={[
+                                styles.tabBadge,
+                                {
+                                    backgroundColor: activeTab === 'bookmarks' ? 'rgba(255,255,255,0.25)' : isDark ? '#1e293b' : '#f1f5f9',
+                                },
+                            ]}
+                        >
+                            <Text
+                                style={[
+                                    styles.tabBadgeText,
+                                    { color: activeTab === 'bookmarks' ? '#ffffff' : colors.secondaryText },
+                                ]}
+                            >
+                                {bookmarks.length}
+                            </Text>
+                        </View>
+                    </Pressable>
                 </View>
             </View>
 
@@ -574,7 +806,7 @@ export default function QuranScreen() {
                         </View>
                     }
                 />
-            ) : (
+            ) : activeTab === 'juz' ? (
                 <FlatList
                     data={filteredJuz}
                     keyExtractor={(item) => `juz-${item.n}`}
@@ -590,6 +822,30 @@ export default function QuranScreen() {
                             <Text style={[styles.emptyTitle, { color: colors.text }]}>No Juz Found</Text>
                             <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
                                 Try searching by Juz name or number.
+                            </Text>
+                        </View>
+                    }
+                />
+            ) : (
+                <FlatList
+                    data={filteredBookmarks}
+                    keyExtractor={(item) => `bookmark-${item.id}`}
+                    renderItem={renderBookmarkItem}
+                    contentContainerStyle={styles.listContent}
+                    showsVerticalScrollIndicator={false}
+                    initialNumToRender={15}
+                    maxToRenderPerBatch={20}
+                    windowSize={10}
+                    ListEmptyComponent={
+                        <View style={styles.emptyContainer}>
+                            <Ionicons name="bookmark-outline" size={44} color={colors.secondaryText} />
+                            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                                {searchQuery ? 'No Matching Bookmarks' : 'No Bookmarks Yet'}
+                            </Text>
+                            <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
+                                {searchQuery
+                                    ? 'Try searching with a different Surah name or verse number.'
+                                    : 'Tap on any Ayah or bookmark icon while reading to save your favorite verses.'}
                             </Text>
                         </View>
                     }
@@ -722,6 +978,88 @@ const styles = StyleSheet.create({
     resumeCardActionText: {
         fontSize: 11.5,
         fontWeight: '700',
+    },
+    recentBookmarkContainer: {
+        paddingHorizontal: 16,
+        paddingTop: 10,
+        paddingBottom: 4,
+    },
+    viewAllText: {
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    recentBookmarkCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        borderRadius: 14,
+        borderWidth: 1,
+    },
+    recentBookmarkLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+        marginRight: 8,
+    },
+    recentBookmarkIconBox: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
+    },
+    recentBookmarkTexts: {
+        flex: 1,
+    },
+    recentBookmarkTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+    },
+    recentBookmarkMeta: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    recentBookmarkArabic: {
+        fontSize: 15,
+        marginTop: 4,
+    },
+    recentBookmarkAction: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 2,
+    },
+    recentBookmarkActionText: {
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    bookmarkTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    bookmarkSurahArabic: {
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    bookmarkArabicSnippet: {
+        fontSize: 15,
+        marginTop: 4,
+    },
+    bookmarkActionsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    bookmarkDeleteBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: StyleSheet.hairlineWidth,
     },
     tabContainer: {
         paddingHorizontal: 16,

@@ -26,12 +26,16 @@ import {
     saveQuranSettings,
     saveLastReadPosition,
     getLastReadPosition,
+    getAllBookmarks,
+    toggleBookmark,
+    isVerseInBookmarks,
     SurahDetail,
     AyahItem,
     QuranReaderSettings,
     QuranViewMode,
     QuranTextStyle,
     DEFAULT_QURAN_SETTINGS,
+    QuranBookmarkItem,
 } from '../services/quranDataService';
 import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
 
@@ -61,13 +65,14 @@ export default function SurahReaderScreen() {
     const [settings, setSettings] = useState<QuranReaderSettings>(DEFAULT_QURAN_SETTINGS);
     const [settingsVisible, setSettingsVisible] = useState(false);
     const [bookmarkedVerse, setBookmarkedVerse] = useState<number>(1);
+    const [savedBookmarks, setSavedBookmarks] = useState<QuranBookmarkItem[]>([]);
     const [bookmarkToast, setBookmarkToast] = useState<string | null>(null);
 
     const flatListRef = useRef<FlatList<AyahItem>>(null);
     const mushafScrollRef = useRef<any>(null);
     const currentReadingVerseRef = useRef<number>(initialVerse || 1);
 
-    // Load Surah, Settings, and automatically record reading position on entry
+    // Load Surah, Settings, Bookmarks, and automatically record reading position on entry
     useEffect(() => {
         const detail = getSurahDetail(currentSurahNumber);
         if (detail) {
@@ -92,6 +97,9 @@ export default function SurahReaderScreen() {
                 setBookmarkedVerse(initialVerse);
                 currentReadingVerseRef.current = initialVerse;
             }
+        });
+        getAllBookmarks().then((items) => {
+            setSavedBookmarks(items);
         });
     }, [currentSurahNumber, initialVerse, arabicFontSize, readSource]);
 
@@ -139,13 +147,40 @@ export default function SurahReaderScreen() {
         saveQuranSettings(updated);
     };
 
+    const isVerseBookmarked = (verseNum: number) => {
+        const id = `${currentSurahNumber}:${verseNum}`;
+        return savedBookmarks.some((b) => b.id === id);
+    };
+
+    const handleToggleBookmark = async (item: AyahItem) => {
+        if (!surah) return;
+        const { isBookmarked, bookmarks } = await toggleBookmark({
+            surahNumber: surah.id,
+            verseNumber: item.n,
+            surahName: surah.name,
+            surahArabic: surah.arabic,
+            arabicSnippet: item.ar,
+            translationSnippet: item.ur || item.en || '',
+        });
+        setSavedBookmarks(bookmarks);
+        currentReadingVerseRef.current = item.n;
+        setBookmarkedVerse(item.n);
+        saveLastReadPosition(surah.id, item.n, surah.name, readSource);
+
+        if (isBookmarked) {
+            setBookmarkToast(`Bookmarked Verse ${item.n}`);
+        } else {
+            setBookmarkToast(`Removed Bookmark: Verse ${item.n}`);
+        }
+        setTimeout(() => setBookmarkToast(null), 2000);
+    };
+
     const handleSetBookmark = (verseNum: number) => {
         if (!surah) return;
-        currentReadingVerseRef.current = verseNum;
-        setBookmarkedVerse(verseNum);
-        saveLastReadPosition(surah.id, verseNum, surah.name, readSource);
-        setBookmarkToast(`Bookmarked Verse ${verseNum}`);
-        setTimeout(() => setBookmarkToast(null), 2000);
+        const item = surah.ayahs.find((a) => a.n === verseNum);
+        if (item) {
+            handleToggleBookmark(item);
+        }
     };
 
     const navigateToSurah = (newSurahNum: number) => {
@@ -173,10 +208,12 @@ export default function SurahReaderScreen() {
 
     // Render Ayah in Card Mode
     const renderCardAyah = (item: AyahItem) => {
-        const isBookmarked = bookmarkedVerse === item.n;
+        const isBookmarked = isVerseBookmarked(item.n) || bookmarkedVerse === item.n;
 
         return (
-            <View
+            <TouchableOpacity
+                activeOpacity={0.88}
+                onPress={() => handleToggleBookmark(item)}
                 style={[
                     styles.ayahCard,
                     {
@@ -192,8 +229,10 @@ export default function SurahReaderScreen() {
                         style={[
                             styles.verseNumberBadge,
                             {
-                                backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
-                                borderColor: colors.border,
+                                backgroundColor: isBookmarked
+                                    ? isDark ? '#064e3b' : '#ecfdf5'
+                                    : isDark ? '#1e293b' : '#f1f5f9',
+                                borderColor: isBookmarked ? colors.primary : colors.border,
                             },
                         ]}
                     >
@@ -204,8 +243,8 @@ export default function SurahReaderScreen() {
 
                     <TouchableOpacity
                         style={styles.bookmarkButton}
-                        onPress={() => handleSetBookmark(item.n)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        onPress={() => handleToggleBookmark(item)}
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
                         <Ionicons
                             name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
@@ -234,7 +273,7 @@ export default function SurahReaderScreen() {
                                 verseNumber={item.n}
                                 size={Math.max(26, Math.min(30, Math.round(settings.fontSize * 1.02)))}
                                 color={colors.primary}
-                                onPress={() => handleSetBookmark(item.n)}
+                                onPress={() => handleToggleBookmark(item)}
                             />
                         </Text>
                     </View>
@@ -282,15 +321,17 @@ export default function SurahReaderScreen() {
                         </Text>
                     </View>
                 ) : null}
-            </View>
+            </TouchableOpacity>
         );
     };
 
     // Render Ayah in Urdu Only Mode
     const renderUrduOnlyAyah = (item: AyahItem) => {
-        const isBookmarked = bookmarkedVerse === item.n;
+        const isBookmarked = isVerseBookmarked(item.n) || bookmarkedVerse === item.n;
         return (
-            <View
+            <TouchableOpacity
+                activeOpacity={0.88}
+                onPress={() => handleToggleBookmark(item)}
                 style={[
                     styles.ayahCard,
                     {
@@ -305,8 +346,10 @@ export default function SurahReaderScreen() {
                         style={[
                             styles.verseNumberBadge,
                             {
-                                backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
-                                borderColor: colors.border,
+                                backgroundColor: isBookmarked
+                                    ? isDark ? '#064e3b' : '#ecfdf5'
+                                    : isDark ? '#1e293b' : '#f1f5f9',
+                                borderColor: isBookmarked ? colors.primary : colors.border,
                             },
                         ]}
                     >
@@ -315,8 +358,8 @@ export default function SurahReaderScreen() {
                         </Text>
                     </View>
                     <TouchableOpacity
-                        onPress={() => handleSetBookmark(item.n)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        onPress={() => handleToggleBookmark(item)}
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
                         <Ionicons
                             name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
@@ -349,7 +392,7 @@ export default function SurahReaderScreen() {
                         </Text>
                     </View>
                 ) : null}
-            </View>
+            </TouchableOpacity>
         );
     };
 
@@ -549,11 +592,11 @@ export default function SurahReaderScreen() {
                             ]}
                         >
                             {surah.ayahs.map((item) => {
-                                const isBookmarked = bookmarkedVerse === item.n;
+                                const isBookmarked = isVerseBookmarked(item.n) || bookmarkedVerse === item.n;
                                 return (
                                     <React.Fragment key={`mushaf-${surah.id}-${item.n}`}>
                                         <Text
-                                            onPress={() => handleSetBookmark(item.n)}
+                                            onPress={() => handleToggleBookmark(item)}
                                             style={
                                                 isBookmarked
                                                     ? [
@@ -569,7 +612,7 @@ export default function SurahReaderScreen() {
                                             verseNumber={item.n}
                                             size={Math.max(26, Math.min(30, Math.round(settings.fontSize * 1.02)))}
                                             color={colors.primary}
-                                            onPress={() => handleSetBookmark(item.n)}
+                                            onPress={() => handleToggleBookmark(item)}
                                         />
                                     </React.Fragment>
                                 );
