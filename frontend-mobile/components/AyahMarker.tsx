@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 
 interface AyahMarkerProps {
     verseNumber: number;
@@ -26,34 +25,34 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
     style,
 }) => {
     const displayText = useEasternDigits ? toEasternArabic(verseNumber) : String(verseNumber);
-    const fontSize = displayText.length > 2 ? size * 0.34 : displayText.length === 2 ? size * 0.40 : size * 0.46;
+    // Dynamic precise font size with zero line-height offset
+    const fontSize = displayText.length > 2 ? 9.5 : displayText.length === 2 ? 11.5 : 13;
 
     const Content = (
-        <View style={[styles.container, { width: size, height: size }, style]}>
-            <Svg width={size} height={size} viewBox="0 0 32 32" style={StyleSheet.absoluteFill}>
-                {/* Outer serene ring */}
-                <Circle
-                    cx="16"
-                    cy="16"
-                    r="14"
-                    stroke={color}
-                    strokeWidth="1.4"
-                    fill="none"
-                    opacity={0.85}
-                />
-                {/* Inner delicate dotted ring */}
-                <Circle
-                    cx="16"
-                    cy="16"
-                    r="11.5"
-                    stroke={color}
-                    strokeWidth="0.8"
-                    strokeDasharray="2, 2"
-                    fill="none"
-                    opacity={0.5}
-                />
-            </Svg>
-            <View style={styles.numberWrapper} pointerEvents="none">
+        <View
+            style={[
+                styles.outerCircle,
+                {
+                    width: size,
+                    height: size,
+                    borderRadius: size / 2,
+                    borderColor: color,
+                },
+                !onPress && styles.marginSpacing,
+                style,
+            ]}
+        >
+            <View
+                style={[
+                    styles.innerRing,
+                    {
+                        width: size - 6,
+                        height: size - 6,
+                        borderRadius: (size - 6) / 2,
+                        borderColor: color,
+                    },
+                ]}
+            >
                 <Text
                     style={[
                         styles.numberText,
@@ -75,7 +74,8 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
             <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={onPress}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={[styles.touchableWrapper, { width: size, height: size }, style]}
             >
                 {Content}
             </TouchableOpacity>
@@ -86,20 +86,29 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
 };
 
 const styles = StyleSheet.create({
-    container: {
+    touchableWrapper: {
         alignItems: 'center',
         justifyContent: 'center',
-        marginHorizontal: 6,
-        marginVertical: 1,
+        marginHorizontal: 8,
+        marginVertical: 2,
+        backgroundColor: 'transparent',
     },
-    numberWrapper: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+    marginSpacing: {
+        marginHorizontal: 8,
+        marginVertical: 2,
+    },
+    outerCircle: {
         alignItems: 'center',
         justifyContent: 'center',
+        borderWidth: 1.5,
+        backgroundColor: 'transparent',
+    },
+    innerRing: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 0.8,
+        borderStyle: 'dashed',
+        backgroundColor: 'transparent',
     },
     numberText: {
         fontFamily: 'Dubai-Bold',

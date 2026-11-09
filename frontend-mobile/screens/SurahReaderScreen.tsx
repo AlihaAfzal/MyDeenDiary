@@ -211,10 +211,9 @@ export default function SurahReaderScreen() {
                             ]}
                         >
                             {item.ar}
-                            {'  '}
                             <AyahMarker
                                 verseNumber={item.n}
-                                size={Math.max(24, Math.round(settings.fontSize * 1.05))}
+                                size={Math.max(26, Math.min(30, Math.round(settings.fontSize * 1.02)))}
                                 color={colors.primary}
                                 onPress={() => handleSetBookmark(item.n)}
                             />
@@ -379,14 +378,14 @@ export default function SurahReaderScreen() {
         const nextSurah = surah.id < 114 ? allSurahs[surah.id] : null;
 
         return (
-            <View style={[styles.footerContainer, { borderTopColor: colors.border }]}>
+            <View style={styles.footerContainer}>
                 <View style={styles.surahNavRow}>
                     {prevSurah ? (
                         <TouchableOpacity
                             style={styles.surahNavLink}
                             activeOpacity={0.65}
                             onPress={() => navigateToSurah(prevSurah.id)}
-                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                         >
                             <Text style={[styles.surahNavLinkText, { color: colors.primary }]} numberOfLines={1}>
                                 {`‹ Previous: ${prevSurah.name}`}
@@ -401,7 +400,7 @@ export default function SurahReaderScreen() {
                             style={[styles.surahNavLink, { alignItems: 'flex-end' }]}
                             activeOpacity={0.65}
                             onPress={() => navigateToSurah(nextSurah.id)}
-                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                         >
                             <Text style={[styles.surahNavLinkText, { color: colors.primary, textAlign: 'right' }]} numberOfLines={1}>
                                 {`Next: ${nextSurah.name} ›`}
@@ -528,14 +527,12 @@ export default function SurahReaderScreen() {
                                         >
                                             {item.ar}
                                         </Text>
-                                        {'  '}
                                         <AyahMarker
                                             verseNumber={item.n}
-                                            size={Math.max(24, Math.round(settings.fontSize * 1.05))}
+                                            size={Math.max(26, Math.min(30, Math.round(settings.fontSize * 1.02)))}
                                             color={colors.primary}
                                             onPress={() => handleSetBookmark(item.n)}
                                         />
-                                        {'  '}
                                     </React.Fragment>
                                 );
                             })}
@@ -981,23 +978,38 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
     },
     footerContainer: {
-        marginTop: 24,
-        marginBottom: 36,
+        marginTop: 28,
+        marginBottom: 44,
         paddingTop: 16,
-        borderTopWidth: StyleSheet.hairlineWidth,
+        borderWidth: 0,
+        borderColor: 'transparent',
+        backgroundColor: 'transparent',
+        elevation: 0,
+        shadowOpacity: 0,
     },
     surahNavRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 16,
+        borderWidth: 0,
+        borderColor: 'transparent',
+        backgroundColor: 'transparent',
+        elevation: 0,
+        shadowOpacity: 0,
     },
     surahNavLink: {
         flex: 1,
-        paddingVertical: 8,
+        paddingVertical: 10,
+        paddingHorizontal: 4,
+        borderWidth: 0,
+        borderColor: 'transparent',
+        backgroundColor: 'transparent',
+        elevation: 0,
+        shadowOpacity: 0,
     },
     surahNavLinkText: {
-        fontSize: 13.5,
+        fontSize: 14,
         fontWeight: '600',
         letterSpacing: 0.2,
     },
