@@ -983,7 +983,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     style={styles.azkarReadNowBtn}
                                     onPress={() => {
                                         soundHapticService.triggerFeedback();
-                                        navigation.navigate('Azkar', { screen: 'AzkarScreen', params: { category: 'morning', initialTab: 'morning' } });
+                                        navigation.navigate('Azkar', { category: 'morning', initialCategory: 'morning', title: 'Morning Azkar' });
                                     }}
                                     activeOpacity={0.7}
                                 >
@@ -1025,7 +1025,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     style={styles.azkarReadNowBtn}
                                     onPress={() => {
                                         soundHapticService.triggerFeedback();
-                                        navigation.navigate('Azkar', { screen: 'AzkarScreen', params: { category: 'evening', initialTab: 'evening' } });
+                                        navigation.navigate('Azkar', { category: 'evening', initialCategory: 'evening', title: 'Evening Azkar' });
                                     }}
                                     activeOpacity={0.7}
                                 >

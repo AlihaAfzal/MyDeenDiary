@@ -18,7 +18,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
-import { useArabic } from '../context/ArabicContext';
+import {
+    useArabic,
+    ARABIC_CURATED_FONTS,
+    URDU_CURATED_FONTS,
+    ArabicFontOption,
+    UrduFontOption,
+} from '../context/ArabicContext';
+import { soundHapticService } from '../services/soundHapticsService';
 import {
     getSurahDetail,
     getSurahList,
@@ -41,6 +48,14 @@ import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
+const COLOR_PRESETS = [
+    { label: 'Default', value: 'default', hex: '#16a34a' },
+    { label: 'Classic Black', value: '#1F2937', hex: '#1F2937' },
+    { label: 'Forest Green', value: '#0D5C3A', hex: '#0D5C3A' },
+    { label: 'Warm Sepia', value: '#B45309', hex: '#B45309' },
+    { label: 'Night White', value: '#FFFFFF', hex: '#E2E8F0' },
+];
+
 export default function SurahReaderScreen() {
     const navigation = useNavigation<any>();
     const route = useRoute<any>();
@@ -55,6 +70,10 @@ export default function SurahReaderScreen() {
         setArabicFontSize,
         arabicScript,
         setArabicScript,
+        arabicColor,
+        setArabicColor,
+        urduColor,
+        setUrduColor,
     } = useArabic();
 
     const currentSurahNumber: number = route.params?.surahNumber || 1;
@@ -267,7 +286,7 @@ export default function SurahReaderScreen() {
                                     fontFamily: arabicFontFamily,
                                     fontSize: settings.fontSize,
                                     lineHeight: Math.round(settings.fontSize * 2.1),
-                                    color: colors.text,
+                                    color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
                                 },
                             ]}
                         >
@@ -298,7 +317,7 @@ export default function SurahReaderScreen() {
                                     fontFamily: urduFont,
                                     fontSize: Math.max(16, settings.fontSize * 0.72),
                                     lineHeight: Math.max(28, settings.fontSize * 1.3),
-                                    color: isDark ? '#e2e8f0' : '#1e293b',
+                                    color: urduColor && urduColor !== 'default' ? urduColor : (isDark ? '#e2e8f0' : '#1e293b'),
                                 },
                             ]}
                         >
@@ -380,7 +399,7 @@ export default function SurahReaderScreen() {
                                 fontFamily: urduFont,
                                 fontSize: Math.max(17, settings.fontSize * 0.75),
                                 lineHeight: Math.max(30, settings.fontSize * 1.35),
-                                color: colors.text,
+                                color: urduColor && urduColor !== 'default' ? urduColor : colors.text,
                             },
                         ]}
                     >
@@ -410,7 +429,7 @@ export default function SurahReaderScreen() {
                             fontFamily: arabicFontFamily,
                             fontSize: settings.fontSize,
                             lineHeight: settings.fontSize * 2.2,
-                            color: colors.text,
+                            color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
                         },
                     ]}
                 >
@@ -590,7 +609,7 @@ export default function SurahReaderScreen() {
                                     fontFamily: arabicFontFamily,
                                     fontSize: settings.fontSize,
                                     lineHeight: Math.round(settings.fontSize * 2.3),
-                                    color: colors.text,
+                                    color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
                                 },
                             ]}
                         >
@@ -765,6 +784,7 @@ export default function SurahReaderScreen() {
                                         handleUpdateSettings({ textStyle: 'indopak' });
                                         setArabicScript('indopak');
                                         setArabicFont('PDMS_Saleem_Quran');
+                                        soundHapticService.triggerFeedback();
                                     }}
                                 >
                                     <Text
@@ -786,6 +806,7 @@ export default function SurahReaderScreen() {
                                         handleUpdateSettings({ textStyle: 'uthmani' });
                                         setArabicScript('madani');
                                         setArabicFont('NooreHira');
+                                        soundHapticService.triggerFeedback();
                                     }}
                                 >
                                     <Text
@@ -797,6 +818,118 @@ export default function SurahReaderScreen() {
                                         Madinah
                                     </Text>
                                 </Pressable>
+                            </View>
+
+                            {/* Arabic Font Options */}
+                            <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
+                                ARABIC FONT STYLE
+                            </Text>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.fontPillScroll}
+                                contentContainerStyle={styles.fontPillScrollContent}
+                            >
+                                {ARABIC_CURATED_FONTS.map((f) => {
+                                    const active = arabicFont === f.id;
+                                    return (
+                                        <TouchableOpacity
+                                            key={f.id}
+                                            style={[
+                                                styles.fontPill,
+                                                { borderColor: active ? colors.primary : colors.border },
+                                                active && { backgroundColor: isDark ? '#143323' : '#E8F5E9' },
+                                            ]}
+                                            onPress={() => {
+                                                setArabicFont(f.id as ArabicFontOption);
+                                                soundHapticService.triggerFeedback();
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.fontPillText,
+                                                    { color: active ? colors.primary : colors.text, fontFamily: f.fontFamily },
+                                                ]}
+                                            >
+                                                {isUrdu ? f.nameUr : f.nameEn}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+
+                            {/* Urdu Translation Font Options */}
+                            <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
+                                URDU TRANSLATION FONT
+                            </Text>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                style={styles.fontPillScroll}
+                                contentContainerStyle={styles.fontPillScrollContent}
+                            >
+                                {URDU_CURATED_FONTS.map((f) => {
+                                    const active = urduFont === f.id;
+                                    return (
+                                        <TouchableOpacity
+                                            key={f.id}
+                                            style={[
+                                                styles.fontPill,
+                                                { borderColor: active ? colors.primary : colors.border },
+                                                active && { backgroundColor: isDark ? '#143323' : '#E8F5E9' },
+                                            ]}
+                                            onPress={() => {
+                                                setUrduFont(f.id as UrduFontOption);
+                                                soundHapticService.triggerFeedback();
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.fontPillText,
+                                                    { color: active ? colors.primary : colors.text, fontFamily: f.fontFamily },
+                                                ]}
+                                            >
+                                                {isUrdu ? f.nameUr : f.nameEn}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+
+                            {/* Text & Theme Color Presets */}
+                            <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
+                                TEXT COLOR PRESETS
+                            </Text>
+                            <View style={styles.colorPresetsRow}>
+                                {COLOR_PRESETS.map((preset) => {
+                                    const isActive = arabicColor === preset.value || (!arabicColor && preset.value === 'default');
+                                    return (
+                                        <TouchableOpacity
+                                            key={preset.label}
+                                            style={[
+                                                styles.colorPresetSwatch,
+                                                { backgroundColor: preset.hex, borderColor: isActive ? colors.primary : 'transparent' },
+                                                isActive && styles.colorPresetSwatchActive,
+                                            ]}
+                                            onPress={() => {
+                                                setArabicColor(preset.value);
+                                                setUrduColor(preset.value);
+                                                soundHapticService.triggerFeedback();
+                                            }}
+                                            activeOpacity={0.8}
+                                        >
+                                            {isActive && (
+                                                <Ionicons
+                                                    name="checkmark"
+                                                    size={16}
+                                                    color={preset.hex === '#FFFFFF' || preset.hex === '#E2E8F0' ? '#000000' : '#FFFFFF'}
+                                                />
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
                             </View>
 
                             {/* Font Size Adjuster */}
@@ -1191,5 +1324,43 @@ const styles = StyleSheet.create({
     toggleLabel: {
         fontSize: 14,
         fontWeight: '500',
+    },
+    fontPillScroll: {
+        marginTop: 4,
+        marginBottom: 4,
+    },
+    fontPillScrollContent: {
+        flexDirection: 'row',
+        gap: 8,
+        paddingVertical: 4,
+    },
+    fontPill: {
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 20,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    fontPillText: {
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    colorPresetsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 6,
+    },
+    colorPresetSwatch: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        borderWidth: 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    colorPresetSwatchActive: {
+        borderWidth: 2.5,
     },
 });

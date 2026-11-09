@@ -67,18 +67,25 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
 
     // Handle deep-linking via route params (from Home Azkar "Read Now" or Notifications)
     const applyRouteParams = useCallback(() => {
-        const cat = route?.params?.category || route?.params?.initialCategory || (route?.params?.initialTab === 'morning' || route?.params?.initialTab === 'evening' ? route?.params?.initialTab : null);
-        const tab = route?.params?.initialTab;
+        const rawParams = route?.params?.params || route?.params;
+        const cat =
+            rawParams?.category ||
+            rawParams?.initialCategory ||
+            (rawParams?.initialTab === 'morning' || rawParams?.initialTab === 'evening' ? rawParams?.initialTab : null);
+        const tab = rawParams?.initialTab;
 
         if (cat === 'morning' || cat === 'evening') {
+            setSelectedSurah(null);
             setActiveTab('azkar');
             setSelectedCategoryKey(cat);
             pagerScrollRef.current?.scrollTo({ x: 0, animated: false });
         } else if (tab === 'surahs') {
+            setSelectedCategoryKey(null);
             setActiveTab('surahs');
             const idx = TAB_KEYS.indexOf('surahs');
             pagerScrollRef.current?.scrollTo({ x: idx * SCREEN_WIDTH, animated: false });
         } else if (tab === 'custom') {
+            setSelectedCategoryKey(null);
             setActiveTab('custom');
             const idx = TAB_KEYS.indexOf('custom');
             pagerScrollRef.current?.scrollTo({ x: idx * SCREEN_WIDTH, animated: false });

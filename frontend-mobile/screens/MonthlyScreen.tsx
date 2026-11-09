@@ -81,6 +81,18 @@ export default function MonthlyScreen({ navigation }: any) {
     const [matrixData, setMatrixData] = useState<Record<string, boolean>>({});
     const [signupDateStr, setSignupDateStr] = useState<string>('');
 
+    const hijriMonthYear = React.useMemo(() => {
+        try {
+            const midDate = new Date(selectedYear, selectedMonth, 15);
+            return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+                month: 'long',
+                year: 'numeric',
+            }).format(midDate);
+        } catch {
+            return '';
+        }
+    }, [selectedYear, selectedMonth]);
+
     const fetchMatrixAndHabits = async () => {
         setLoading(true);
         const email = await AsyncStorage.getItem('userEmail');
@@ -296,33 +308,65 @@ export default function MonthlyScreen({ navigation }: any) {
         let rowsHtml = '';
         daysInMonth.forEach((d) => {
             const isDis = isBeforeSignup(d) || isFutureDay(d);
+            const dateObj = new Date(selectedYear, selectedMonth, d);
+            const dayNamesEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const dayName = dayNamesEn[dateObj.getDay()];
+            const isJumuah = dateObj.getDay() === 5;
+
+            const fajrDone = matrixData[`fajr_${d}`];
+            const dhuhrDone = matrixData[`dhuhr_${d}`];
+            const asrDone = matrixData[`asr_${d}`];
+            const maghribDone = matrixData[`maghrib_${d}`];
+            const ishaDone = matrixData[`isha_${d}`];
+
+            let dayDoneCount = 0;
+            if (fajrDone) dayDoneCount++;
+            if (dhuhrDone) dayDoneCount++;
+            if (asrDone) dayDoneCount++;
+            if (maghribDone) dayDoneCount++;
+            if (ishaDone) dayDoneCount++;
+
+            let statusHtml = '-';
+            if (!isDis) {
+                if (dayDoneCount === 5) {
+                    statusHtml = '<span style="color: #059669; font-weight: 700;">5/5 Complete</span>';
+                } else if (dayDoneCount > 0) {
+                    statusHtml = `<span style="color: #D97706; font-weight: 600;">${dayDoneCount}/5 Prayed</span>`;
+                } else {
+                    statusHtml = '<span style="color: #DC2626; font-weight: 600;">Missed</span>';
+                }
+            }
+
+            const renderCell = (isDone: boolean) => {
+                if (isDis) return '<span style="color: #9CA3AF;">-</span>';
+                return isDone
+                    ? '<span style="color: #059669; font-weight: bold; font-size: 13px;">&#10003;</span>'
+                    : '<span style="color: #EF4444; font-size: 11px;">&#10007;</span>';
+            };
+
+            const rowBg = isJumuah ? 'background-color: #F0FDF4;' : d % 2 === 0 ? 'background-color: #F9FAFB;' : 'background-color: #FFFFFF;';
+
             rowsHtml += `
-                <tr>
-                    <td style="border: 1px solid #E5E7EB; padding: 6px; font-weight: bold; text-align: center; background: #F9FAFB;">Day ${d}</td>
-                    ${habits
-                        .map((h) => {
-                            if (isDis) {
-                                return '<td style="border: 1px solid #E5E7EB; padding: 6px; text-align: center; color: #CCC;">-</td>';
-                            }
-                            const isDone = matrixData[`${h.id}_${d}`];
-                            return `
-                                <td style="border: 1px solid #E5E7EB; padding: 6px; text-align: center;">
-                                    ${
-                                        isDone
-                                            ? '<span style="color: #059669; font-weight: bold; font-size: 14px;">&#10003;</span>'
-                                            : '<span style="color: #EF4444; font-size: 11px;">&#10007;</span>'
-                                    }
-                                </td>
-                            `;
-                        })
-                        .join('')}
+                <tr style="${rowBg}">
+                    <td style="border: 1px solid #E5E7EB; padding: 4px 6px; font-weight: 600; text-align: center; color: #1F2937;">
+                        ${String(d).padStart(2, '0')} ${months[selectedMonth].substring(0, 3)}
+                    </td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px 6px; text-align: center; color: ${isJumuah ? '#059669' : '#4B5563'}; font-weight: ${isJumuah ? '700' : '500'};">
+                        ${dayName}
+                    </td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(fajrDone)}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(dhuhrDone)}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(asrDone)}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(maghribDone)}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(ishaDone)}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px 8px; text-align: center; font-size: 10px;">${statusHtml}</td>
                 </tr>
             `;
         });
 
         const emptyNoticeHtml = !hasRecordsInMonth
             ? `
-                <div style="background: #FFFBEB; border: 1.5px solid #F59E0B; border-radius: 8px; padding: 12px 16px; margin: 16px 0; color: #92400E; font-size: 13px;">
+                <div style="background: #FFFBEB; border: 1.5px solid #F59E0B; border-radius: 8px; padding: 10px 14px; margin: 12px 0; color: #92400E; font-size: 12px;">
                     <strong>Notice:</strong> No prayer activity was marked for ${months[selectedMonth]} ${selectedYear}. Keep striving in your daily spiritual journey!
                 </div>
             `
@@ -335,24 +379,125 @@ export default function MonthlyScreen({ navigation }: any) {
                 <meta charset="utf-8" />
                 <title>My Deen Diary - ${months[selectedMonth]} ${selectedYear}</title>
                 <style>
-                    body { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; padding: 24px; color: #1F2937; }
-                    .header { border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 16px; }
-                    h1 { color: #059669; margin: 0 0 4px 0; font-size: 24px; }
-                    .meta { color: #6B7280; font-size: 13px; margin: 0; }
-                    .stats-grid { display: flex; gap: 16px; margin: 16px 0; }
-                    .stat-box { background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 14px; flex: 1; text-align: center; }
-                    .stat-val { font-size: 20px; font-weight: bold; color: #059669; }
-                    .stat-lbl { font-size: 11px; color: #4B5563; text-transform: uppercase; margin-top: 2px; }
-                    table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 14px; }
-                    th { background-color: #059669; color: white; border: 1px solid #059669; padding: 8px 4px; text-align: center; font-size: 10px; }
-                    tr:nth-child(even) { background-color: #F9FAFB; }
-                    .footer-note { margin-top: 24px; text-align: center; font-size: 11px; color: #9CA3AF; }
+                    @page {
+                        size: A4 portrait;
+                        margin: 8mm 10mm;
+                    }
+                    * { box-sizing: border-box; }
+                    body {
+                        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                        padding: 16px;
+                        color: #1F2937;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                    }
+                    .header {
+                        border-bottom: 2px solid #059669;
+                        padding-bottom: 10px;
+                        margin-bottom: 12px;
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: flex-end;
+                    }
+                    .title-block h1 {
+                        color: #059669;
+                        margin: 0 0 2px 0;
+                        font-size: 22px;
+                        font-weight: 700;
+                        letter-spacing: 0.3px;
+                    }
+                    .title-block .subtitle {
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: #1F2937;
+                        margin-top: 1px;
+                    }
+                    .meta {
+                        color: #6B7280;
+                        font-size: 11px;
+                        margin-top: 2px;
+                    }
+                    .export-stamp {
+                        text-align: right;
+                        font-size: 10px;
+                        color: #6B7280;
+                    }
+                    .stats-grid {
+                        display: flex;
+                        gap: 10px;
+                        margin: 12px 0;
+                    }
+                    .stat-box {
+                        background: #F0FDF4;
+                        border: 1px solid #BBF7D0;
+                        border-radius: 6px;
+                        padding: 8px 10px;
+                        flex: 1;
+                        text-align: center;
+                    }
+                    .stat-val {
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: #059669;
+                    }
+                    .stat-lbl {
+                        font-size: 9.5px;
+                        color: #4B5563;
+                        text-transform: uppercase;
+                        font-weight: 600;
+                        margin-top: 2px;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        font-size: 10.5px;
+                        margin-top: 8px;
+                    }
+                    th {
+                        background-color: #059669;
+                        color: white;
+                        border: 1px solid #059669;
+                        padding: 6px 4px;
+                        text-align: center;
+                        font-size: 10px;
+                        font-weight: 600;
+                        text-transform: uppercase;
+                        letter-spacing: 0.3px;
+                    }
+                    .footer-summary {
+                        margin-top: 14px;
+                        padding: 10px 14px;
+                        background: #F9FAFB;
+                        border: 1px solid #E5E7EB;
+                        border-radius: 6px;
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        font-size: 11px;
+                    }
+                    .footer-note {
+                        margin-top: 12px;
+                        text-align: center;
+                        font-size: 10px;
+                        color: #9CA3AF;
+                    }
                 </style>
             </head>
             <body>
                 <div class="header">
-                    <h1>My Deen Diary | ${months[selectedMonth]} ${selectedYear}</h1>
-                    <p class="meta">Account: <strong>${userName}</strong> (${userEmail}) | Exported on ${new Date().toLocaleDateString()}</p>
+                    <div class="title-block">
+                        <h1>My Deen Diary</h1>
+                        <div class="subtitle">
+                            Monthly Salah Record : ${months[selectedMonth]} ${selectedYear} ${hijriMonthYear ? `(${hijriMonthYear})` : ''}
+                        </div>
+                        <div class="meta">
+                            User: <strong>${userName}</strong> (${userEmail})
+                        </div>
+                    </div>
+                    <div class="export-stamp">
+                        <div>Export Date: ${new Date().toLocaleDateString()}</div>
+                        <div style="color: #059669; font-weight: 600; margin-top: 2px;">Official Attendance Sheet</div>
+                    </div>
                 </div>
 
                 ${emptyNoticeHtml}
@@ -368,19 +513,31 @@ export default function MonthlyScreen({ navigation }: any) {
                     </div>
                     <div class="stat-box">
                         <div class="stat-val" style="color: #DC2626;">${totalMissedCount}</div>
-                        <div class="stat-lbl">Missed</div>
+                        <div class="stat-lbl">Missed / Qaza</div>
                     </div>
                     <div class="stat-box">
                         <div class="stat-val">${prayerCompletionPercentage.toFixed(0)}%</div>
-                        <div class="stat-lbl">Consistency</div>
+                        <div class="stat-lbl">Consistency Rate</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val" style="color: ${prayerCompletionPercentage >= 80 ? '#059669' : '#D97706'};">
+                            ${prayerCompletionPercentage >= 80 ? 'Excellent' : prayerCompletionPercentage >= 50 ? 'Good' : 'Needs Effort'}
+                        </div>
+                        <div class="stat-lbl">Status</div>
                     </div>
                 </div>
 
                 <table>
                     <thead>
                         <tr>
-                            <th>Day</th>
-                            ${habits.map((h) => `<th>${t(h.key, h.key).toUpperCase()}</th>`).join('')}
+                            <th style="width: 14%;">Date</th>
+                            <th style="width: 10%;">Day</th>
+                            <th style="width: 11%;">Fajr</th>
+                            <th style="width: 11%;">Dhuhr</th>
+                            <th style="width: 11%;">Asr</th>
+                            <th style="width: 11%;">Maghrib</th>
+                            <th style="width: 11%;">Isha</th>
+                            <th style="width: 21%;">Daily Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -388,8 +545,15 @@ export default function MonthlyScreen({ navigation }: any) {
                     </tbody>
                 </table>
 
+                <div class="footer-summary">
+                    <div><strong>Total Prayers Prescribed:</strong> ${totalExpectedPrayers}</div>
+                    <div><strong>Fulfilled:</strong> ${totalPrayedCount}</div>
+                    <div><strong>Missed:</strong> ${totalMissedCount}</div>
+                    <div><strong>Attendance Rate:</strong> ${prayerCompletionPercentage.toFixed(0)}%</div>
+                </div>
+
                 <div class="footer-note">
-                    Generated from My Deen Diary - Your Personal Spiritual Companion
+                    Generated from My Deen Diary : Your Personal Spiritual Companion
                 </div>
             </body>
             </html>
@@ -910,6 +1074,7 @@ export default function MonthlyScreen({ navigation }: any) {
                                         </Text>
                                         <Text style={[styles.snapshotMonth, { color: colors.text, fontFamily: fonts.bold }]}>
                                             {months[selectedMonth]} {selectedYear}
+                                            {hijriMonthYear ? ` (${hijriMonthYear})` : ''}
                                         </Text>
                                         <Text style={[styles.snapshotUser, { color: colors.secondaryText, fontFamily: fonts.medium }]} numberOfLines={1}>
                                             {userName}
@@ -971,6 +1136,134 @@ export default function MonthlyScreen({ navigation }: any) {
                                             {isUrdu ? 'تسلسل' : 'Rate'}
                                         </Text>
                                     </View>
+                                </View>
+
+                                {/* Printable Monthly Calendar Table Grid */}
+                                <View style={[styles.previewTableContainer, { borderColor: isDark ? '#284635' : '#E5E7EB' }]}>
+                                    {/* Table Header */}
+                                    <View style={[styles.previewTableHeader, { backgroundColor: colors.primary }]}>
+                                        <Text style={[styles.previewTh, styles.previewColDate]}>Date</Text>
+                                        <Text style={[styles.previewTh, styles.previewColDay]}>Day</Text>
+                                        <Text style={[styles.previewTh, styles.previewColPrayer]}>Fajr</Text>
+                                        <Text style={[styles.previewTh, styles.previewColPrayer]}>Dhuhr</Text>
+                                        <Text style={[styles.previewTh, styles.previewColPrayer]}>Asr</Text>
+                                        <Text style={[styles.previewTh, styles.previewColPrayer]}>Magh</Text>
+                                        <Text style={[styles.previewTh, styles.previewColPrayer]}>Isha</Text>
+                                        <Text style={[styles.previewTh, styles.previewColStatus]}>Status</Text>
+                                    </View>
+
+                                    {/* Table Rows for all days */}
+                                    {daysInMonth.map((d) => {
+                                        const isDis = isBeforeSignup(d) || isFutureDay(d);
+                                        const dateObj = new Date(selectedYear, selectedMonth, d);
+                                        const dayAbbr = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][dateObj.getDay()];
+                                        const isJumuah = dateObj.getDay() === 5;
+
+                                        const fajrDone = matrixData[`fajr_${d}`];
+                                        const dhuhrDone = matrixData[`dhuhr_${d}`];
+                                        const asrDone = matrixData[`asr_${d}`];
+                                        const maghribDone = matrixData[`maghrib_${d}`];
+                                        const ishaDone = matrixData[`isha_${d}`];
+
+                                        let dayDoneCount = 0;
+                                        if (fajrDone) dayDoneCount++;
+                                        if (dhuhrDone) dayDoneCount++;
+                                        if (asrDone) dayDoneCount++;
+                                        if (maghribDone) dayDoneCount++;
+                                        if (ishaDone) dayDoneCount++;
+
+                                        return (
+                                            <View
+                                                key={`day-row-${d}`}
+                                                style={[
+                                                    styles.previewTableRow,
+                                                    {
+                                                        backgroundColor: isJumuah
+                                                            ? isDark ? '#142e20' : '#f0fdf4'
+                                                            : d % 2 === 0
+                                                            ? isDark ? '#1a2923' : '#f9fafb'
+                                                            : isDark ? '#16231d' : '#ffffff',
+                                                        borderBottomColor: isDark ? '#284635' : '#E5E7EB',
+                                                    },
+                                                ]}
+                                            >
+                                                <Text style={[styles.previewTd, styles.previewColDate, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                                    {String(d).padStart(2, '0')}
+                                                </Text>
+                                                <Text style={[styles.previewTd, styles.previewColDay, { color: isJumuah ? colors.primary : colors.secondaryText, fontFamily: fonts.medium }]}>
+                                                    {dayAbbr}
+                                                </Text>
+
+                                                {/* Fajr */}
+                                                <View style={[styles.previewTdBox, styles.previewColPrayer]}>
+                                                    {isDis ? (
+                                                        <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : fajrDone ? (
+                                                        <Ionicons name="checkmark" size={12} color="#059669" />
+                                                    ) : (
+                                                        <Ionicons name="close" size={10} color="#EF4444" />
+                                                    )}
+                                                </View>
+
+                                                {/* Dhuhr */}
+                                                <View style={[styles.previewTdBox, styles.previewColPrayer]}>
+                                                    {isDis ? (
+                                                        <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : dhuhrDone ? (
+                                                        <Ionicons name="checkmark" size={12} color="#059669" />
+                                                    ) : (
+                                                        <Ionicons name="close" size={10} color="#EF4444" />
+                                                    )}
+                                                </View>
+
+                                                {/* Asr */}
+                                                <View style={[styles.previewTdBox, styles.previewColPrayer]}>
+                                                    {isDis ? (
+                                                        <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : asrDone ? (
+                                                        <Ionicons name="checkmark" size={12} color="#059669" />
+                                                    ) : (
+                                                        <Ionicons name="close" size={10} color="#EF4444" />
+                                                    )}
+                                                </View>
+
+                                                {/* Maghrib */}
+                                                <View style={[styles.previewTdBox, styles.previewColPrayer]}>
+                                                    {isDis ? (
+                                                        <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : maghribDone ? (
+                                                        <Ionicons name="checkmark" size={12} color="#059669" />
+                                                    ) : (
+                                                        <Ionicons name="close" size={10} color="#EF4444" />
+                                                    )}
+                                                </View>
+
+                                                {/* Isha */}
+                                                <View style={[styles.previewTdBox, styles.previewColPrayer]}>
+                                                    {isDis ? (
+                                                        <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : ishaDone ? (
+                                                        <Ionicons name="checkmark" size={12} color="#059669" />
+                                                    ) : (
+                                                        <Ionicons name="close" size={10} color="#EF4444" />
+                                                    )}
+                                                </View>
+
+                                                {/* Status */}
+                                                <View style={[styles.previewTdBox, styles.previewColStatus]}>
+                                                    {isDis ? (
+                                                        <Text style={[styles.previewStatusText, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : dayDoneCount === 5 ? (
+                                                        <Text style={[styles.previewStatusText, { color: '#059669', fontFamily: fonts.bold }]}>5/5 Done</Text>
+                                                    ) : dayDoneCount > 0 ? (
+                                                        <Text style={[styles.previewStatusText, { color: '#D97706', fontFamily: fonts.medium }]}>{dayDoneCount}/5</Text>
+                                                    ) : (
+                                                        <Text style={[styles.previewStatusText, { color: '#EF4444', fontFamily: fonts.medium }]}>Missed</Text>
+                                                    )}
+                                                </View>
+                                            </View>
+                                        );
+                                    })}
                                 </View>
 
                                 <View style={styles.snapshotFooter}>
@@ -1357,5 +1650,56 @@ const styles = StyleSheet.create({
     },
     actionBtnText: {
         fontSize: 14,
+    },
+    previewTableContainer: {
+        borderWidth: 1,
+        borderRadius: 8,
+        overflow: 'hidden',
+        marginBottom: 12,
+    },
+    previewTableHeader: {
+        flexDirection: 'row',
+        height: 26,
+        alignItems: 'center',
+    },
+    previewTh: {
+        color: '#FFFFFF',
+        fontSize: 9.5,
+        fontWeight: '700',
+        textAlign: 'center',
+    },
+    previewTableRow: {
+        flexDirection: 'row',
+        height: 22,
+        alignItems: 'center',
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    previewTd: {
+        fontSize: 9,
+        textAlign: 'center',
+    },
+    previewTdBox: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    previewColDate: {
+        width: 32,
+    },
+    previewColDay: {
+        width: 26,
+    },
+    previewColPrayer: {
+        flex: 1,
+    },
+    previewColStatus: {
+        width: 58,
+    },
+    previewStatusText: {
+        fontSize: 8.5,
+        textAlign: 'center',
+    },
+    previewDash: {
+        fontSize: 10,
+        textAlign: 'center',
     },
 });
