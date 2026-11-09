@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export type ArabicScript = 'indopak' | 'madani';
 export type ArabicSize = 'small' | 'medium' | 'large';
 
-export type ArabicFontOption = 'NooreHira' | 'PDMS_Saleem_Quran' | 'AmiriQuran' | 'ScheherazadeNew';
+export type ArabicFontOption = 'NooreHira' | 'PDMS_Saleem_Quran' | 'AmiriQuran' | 'ScheherazadeNew' | 'Dubai-W23';
 export type UrduFontOption = 'Nafees' | 'Dubai-W23' | 'Jameel_Noori_Nastaleeq' | 'MehrNastaleeq' | 'NotoNastaliqUrdu';
 
 export interface CuratedFontItem {
@@ -23,6 +23,13 @@ export const ARABIC_CURATED_FONTS: CuratedFontItem[] = [
         nameUr: 'سلیم قرآن',
         sampleText: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
         fontFamily: 'PDMS_Saleem_Quran',
+    },
+    {
+        id: 'Dubai-W23',
+        nameEn: 'Dubai (Modern)',
+        nameUr: 'دبئی فانٹ',
+        sampleText: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+        fontFamily: 'Dubai-W23',
     },
     {
         id: 'NooreHira',

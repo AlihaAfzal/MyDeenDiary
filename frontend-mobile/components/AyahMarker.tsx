@@ -10,62 +10,51 @@ interface AyahMarkerProps {
     style?: any;
 }
 
-const EASTERN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+// Classical Arabic-Indic Numerals: ٠, ١, ٢, ٣, ٤, ٥, ٦, ٧, ٨, ٩
+const ARABIC_INDIC_DIGITS = ['\u0660', '\u0661', '\u0662', '\u0663', '\u0664', '\u0665', '\u0666', '\u0667', '\u0668', '\u0669'];
 
 export const toEasternArabic = (num: number): string => {
-    return String(num).replace(/\d/g, (d) => EASTERN_DIGITS[parseInt(d, 10)]);
+    return String(num).replace(/\d/g, (d) => ARABIC_INDIC_DIGITS[parseInt(d, 10)]);
 };
 
 export const AyahMarker: React.FC<AyahMarkerProps> = ({
     verseNumber,
-    size = 28,
-    color = '#10B981',
+    size = 19,
+    color = '#059669',
     useEasternDigits = true,
     onPress,
     style,
 }) => {
     const displayText = useEasternDigits ? toEasternArabic(verseNumber) : String(verseNumber);
-    // Dynamic precise font size with zero line-height offset
-    const fontSize = displayText.length > 2 ? 9.5 : displayText.length === 2 ? 11.5 : 13;
+    // Delicate, strictly proportional diameter (18px to 20px)
+    const markerSize = Math.min(20, Math.max(18, Math.round(size)));
+    const fontSize = displayText.length > 2 ? 8.5 : displayText.length === 2 ? 9.5 : 10;
 
-    const Content = (
+    const Badge = (
         <View
             style={[
-                styles.outerCircle,
+                styles.delicateRing,
                 {
-                    width: size,
-                    height: size,
-                    borderRadius: size / 2,
+                    width: markerSize,
+                    height: markerSize,
+                    borderRadius: markerSize / 2,
                     borderColor: color,
                 },
-                !onPress && styles.marginSpacing,
                 style,
             ]}
         >
-            <View
+            <Text
                 style={[
-                    styles.innerRing,
+                    styles.verseNumberText,
                     {
-                        width: size - 6,
-                        height: size - 6,
-                        borderRadius: (size - 6) / 2,
-                        borderColor: color,
+                        color,
+                        fontSize,
                     },
                 ]}
+                numberOfLines={1}
             >
-                <Text
-                    style={[
-                        styles.numberText,
-                        {
-                            color,
-                            fontSize,
-                        },
-                    ]}
-                    numberOfLines={1}
-                >
-                    {displayText}
-                </Text>
-            </View>
+                {displayText}
+            </Text>
         </View>
     );
 
@@ -74,48 +63,40 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
             <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={onPress}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                style={[styles.touchableWrapper, { width: size, height: size }, style]}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.touchableWrapper}
             >
-                {Content}
+                {Badge}
             </TouchableOpacity>
         );
     }
 
-    return Content;
+    return Badge;
 };
 
 const styles = StyleSheet.create({
     touchableWrapper: {
         alignItems: 'center',
         justifyContent: 'center',
-        marginHorizontal: 8,
-        marginVertical: 2,
-        backgroundColor: 'transparent',
+        marginHorizontal: 3,
+        paddingHorizontal: 1,
+        alignSelf: 'center',
     },
-    marginSpacing: {
-        marginHorizontal: 8,
-        marginVertical: 2,
-    },
-    outerCircle: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1.5,
-        backgroundColor: 'transparent',
-    },
-    innerRing: {
+    delicateRing: {
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 0.8,
-        borderStyle: 'dashed',
         backgroundColor: 'transparent',
+        marginHorizontal: 3,
+        alignSelf: 'center',
     },
-    numberText: {
-        fontFamily: 'Dubai-Bold',
-        fontWeight: '700',
+    verseNumberText: {
+        fontFamily: 'Dubai-W23',
+        fontWeight: '600',
         textAlign: 'center',
         textAlignVertical: 'center',
         includeFontPadding: false,
+        writingDirection: 'rtl',
     },
 });
 

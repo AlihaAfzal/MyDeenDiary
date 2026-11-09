@@ -191,6 +191,9 @@ export default function SurahReaderScreen() {
 
     // Arabic Font family selection synchronized with global typography preferences
     const arabicFontFamily = useMemo(() => {
+        if (arabicFont === 'Dubai-W23') {
+            return 'Dubai-W23';
+        }
         if (settings.textStyle === 'uthmani') {
             if (arabicFont === 'PDMS_Saleem_Quran') {
                 return 'KFGQPC_Uthman_Taha_Naskh';
@@ -268,10 +271,10 @@ export default function SurahReaderScreen() {
                                 },
                             ]}
                         >
-                            {item.ar}
+                            {item.ar}{' '}
                             <AyahMarker
                                 verseNumber={item.n}
-                                size={Math.max(26, Math.min(30, Math.round(settings.fontSize * 1.02)))}
+                                size={19}
                                 color={colors.primary}
                                 onPress={() => handleToggleBookmark(item)}
                             />
@@ -415,7 +418,7 @@ export default function SurahReaderScreen() {
                 </Text>
                 <AyahMarker
                     verseNumber={item.n}
-                    size={Math.max(26, settings.fontSize * 1.15)}
+                    size={19}
                     color={colors.primary}
                 />
             </View>
@@ -610,7 +613,7 @@ export default function SurahReaderScreen() {
                                         </Text>
                                         <AyahMarker
                                             verseNumber={item.n}
-                                            size={Math.max(26, Math.min(30, Math.round(settings.fontSize * 1.02)))}
+                                            size={19}
                                             color={colors.primary}
                                             onPress={() => handleToggleBookmark(item)}
                                         />
