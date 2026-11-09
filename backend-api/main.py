@@ -337,7 +337,7 @@ def save_daily_progress(progress_data: ProgressTrackerSchema):
 # 6. MONTHLY MATRIX FETCH ENDPOINT
 # ----------------------------------------------------
 @app.get("/monthly-matrix/{email}")
-def get_monthly_matrix(email: str):
+def get_monthly_matrix(email: str, month_str: Optional[str] = None):
     try:
         clean_email = email.strip().lower()
         docs = db.collection("user_tracking").where("email", "==", clean_email).stream()
@@ -346,6 +346,8 @@ def get_monthly_matrix(email: str):
             data = doc.to_dict()
             date_str = data.get("date", "")
             if date_str:
+                if month_str and not date_str.startswith(month_str):
+                    continue
                 try:
                     day_num = int(date_str.split("-")[-1])
                     for key, val in data.items():

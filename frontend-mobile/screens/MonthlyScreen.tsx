@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
     View,
     Text,
@@ -7,6 +7,8 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     Alert,
+    Modal,
+    Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +17,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as MediaLibrary from 'expo-media-library';
+import { captureRef } from 'react-native-view-shot';
 import { API_BASE_URL } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -31,8 +35,22 @@ export default function MonthlyScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
 
-    const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
+    const currentDay = today.getDate();
+    const todayDateStr = getLocalDateStr(today);
+
+    const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+    const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
     const [loading, setLoading] = useState(false);
+    const [exportModalVisible, setExportModalVisible] = useState(false);
+    const [exportingType, setExportingType] = useState<'pdf' | 'image' | 'gallery' | null>(null);
+
+    const [userName, setUserName] = useState<string>('Servant of Allah');
+    const [userEmail, setUserEmail] = useState<string>('Servant of Allah');
+
+    const exportCardPreviewRef = useRef<any>(null);
 
     const MONTHS_EN = [
         'January', 'February', 'March', 'April', 'May', 'June',
@@ -45,13 +63,7 @@ export default function MonthlyScreen({ navigation }: any) {
     ];
 
     const months = isUrdu ? MONTHS_UR : MONTHS_EN;
-    const today = new Date();
-    const currentYear = today.getFullYear();
-    const currentMonth = today.getMonth();
-    const currentDay = today.getDate();
-    const todayDateStr = getLocalDateStr(today);
-
-    const year = currentYear;
+    const year = selectedYear;
     const daysCount = new Date(year, selectedMonth + 1, 0).getDate();
     const daysInMonth = Array.from({ length: daysCount }, (_, i) => i + 1);
 
@@ -70,7 +82,12 @@ export default function MonthlyScreen({ navigation }: any) {
     const [signupDateStr, setSignupDateStr] = useState<string>('');
 
     const fetchMatrixAndHabits = async () => {
-        const userEmail = await AsyncStorage.getItem('userEmail');
+        setLoading(true);
+        const email = await AsyncStorage.getItem('userEmail');
+        if (email) setUserEmail(email);
+
+        const name = await AsyncStorage.getItem('userName');
+        if (name) setUserName(name);
 
         const savedSignup = await AsyncStorage.getItem('userCreatedAt');
         if (savedSignup) setSignupDateStr(savedSignup);
@@ -86,18 +103,28 @@ export default function MonthlyScreen({ navigation }: any) {
             }
         }
 
-        // 1. Instantly read local matrix from AsyncStorage (zero delay)
+        const monthKey = `${selectedYear}_${String(selectedMonth + 1).padStart(2, '0')}`;
+        const specificKey = `userMonthlyMatrix_${getEmailKey(email)}_${monthKey}`;
+
+        // 1. Instantly read local matrix from AsyncStorage for this specific month & year
         let localMatrix: Record<string, boolean> = {};
-        const cachedRaw = await AsyncStorage.getItem(getMonthlyMatrixStorageKey(userEmail));
+        const cachedRaw = await AsyncStorage.getItem(specificKey);
         if (cachedRaw) {
             try {
                 localMatrix = JSON.parse(cachedRaw) || {};
             } catch {}
+        } else if (selectedYear === currentYear && selectedMonth === currentMonth) {
+            const defaultRaw = await AsyncStorage.getItem(getMonthlyMatrixStorageKey(email));
+            if (defaultRaw) {
+                try {
+                    localMatrix = JSON.parse(defaultRaw) || {};
+                } catch {}
+            }
         }
 
-        // 2. Also overlay today's prayers and azkar from local storage
-        if (selectedMonth === currentMonth) {
-            const todayPrayersRaw = await AsyncStorage.getItem(getTodayPrayersStorageKey(userEmail, todayDateStr));
+        // 2. Also overlay today's prayers and azkar from local storage if current month & year
+        if (selectedYear === currentYear && selectedMonth === currentMonth) {
+            const todayPrayersRaw = await AsyncStorage.getItem(getTodayPrayersStorageKey(email, todayDateStr));
             if (todayPrayersRaw) {
                 try {
                     const todayPrayers = JSON.parse(todayPrayersRaw);
@@ -107,7 +134,7 @@ export default function MonthlyScreen({ navigation }: any) {
                 } catch {}
             }
 
-            const todayAzkarRaw = await AsyncStorage.getItem(getTodayAzkarStorageKey(userEmail, todayDateStr));
+            const todayAzkarRaw = await AsyncStorage.getItem(getTodayAzkarStorageKey(email, todayDateStr));
             if (todayAzkarRaw) {
                 try {
                     const todayAzkar = JSON.parse(todayAzkarRaw);
@@ -121,18 +148,23 @@ export default function MonthlyScreen({ navigation }: any) {
             }
         }
 
-        // Render immediately with local state!
+        // Render immediately with local state
         setMatrixData(localMatrix);
+        setLoading(false);
 
-        // 3. Cloud background fetch to sync remote matrix
-        if (userEmail) {
+        // 3. Cloud background fetch to sync remote matrix for this month
+        if (email) {
             try {
-                const response = await fetch(`${API_BASE_URL}/monthly-matrix/${userEmail}`);
+                const url = `${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}?month_str=${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`;
+                const response = await fetch(url);
                 const data = await response.json();
                 if (response.ok && data.matrix) {
                     const mergedMatrix = { ...data.matrix, ...localMatrix };
                     setMatrixData(mergedMatrix);
-                    await AsyncStorage.setItem(getMonthlyMatrixStorageKey(userEmail), JSON.stringify(mergedMatrix));
+                    await AsyncStorage.setItem(specificKey, JSON.stringify(mergedMatrix));
+                    if (selectedYear === currentYear && selectedMonth === currentMonth) {
+                        await AsyncStorage.setItem(getMonthlyMatrixStorageKey(email), JSON.stringify(mergedMatrix));
+                    }
                 }
             } catch {
                 // Non-blocking fallback
@@ -143,7 +175,7 @@ export default function MonthlyScreen({ navigation }: any) {
     useFocusEffect(
         useCallback(() => {
             fetchMatrixAndHabits();
-        }, [selectedMonth])
+        }, [selectedYear, selectedMonth])
     );
 
     const toggleMatrixCell = async (habitId: string, day: number) => {
@@ -156,16 +188,21 @@ export default function MonthlyScreen({ navigation }: any) {
         const updatedMatrix = { ...matrixData, [key]: nextVal };
         setMatrixData(updatedMatrix);
 
-        const userEmail = await AsyncStorage.getItem('userEmail');
+        const email = await AsyncStorage.getItem('userEmail');
+        const monthKey = `${selectedYear}_${String(selectedMonth + 1).padStart(2, '0')}`;
+        const specificKey = `userMonthlyMatrix_${getEmailKey(email)}_${monthKey}`;
 
         // 2. Persist to monthly matrix cache
-        await AsyncStorage.setItem(getMonthlyMatrixStorageKey(userEmail), JSON.stringify(updatedMatrix)).catch(() => {});
+        await AsyncStorage.setItem(specificKey, JSON.stringify(updatedMatrix)).catch(() => {});
+        if (selectedYear === currentYear && selectedMonth === currentMonth) {
+            await AsyncStorage.setItem(getMonthlyMatrixStorageKey(email), JSON.stringify(updatedMatrix)).catch(() => {});
+        }
 
-        // 3. Real-Time Sync: If toggling today's date in current month, sync to today's prayer/azkar storage!
-        if (day === currentDay && selectedMonth === currentMonth) {
+        // 3. Real-Time Sync: If toggling today's date in current month, sync to today's prayer/azkar storage
+        if (day === currentDay && selectedMonth === currentMonth && selectedYear === currentYear) {
             if (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(habitId)) {
                 try {
-                    const prayerKey = getTodayPrayersStorageKey(userEmail, todayDateStr);
+                    const prayerKey = getTodayPrayersStorageKey(email, todayDateStr);
                     const raw = await AsyncStorage.getItem(prayerKey);
                     const prayers = raw ? JSON.parse(raw) : {};
                     prayers[habitId] = nextVal;
@@ -173,7 +210,7 @@ export default function MonthlyScreen({ navigation }: any) {
                 } catch {}
             } else if (habitId === 'morning_azkar') {
                 try {
-                    const azkarKey = getTodayAzkarStorageKey(userEmail, todayDateStr);
+                    const azkarKey = getTodayAzkarStorageKey(email, todayDateStr);
                     const raw = await AsyncStorage.getItem(azkarKey);
                     const azkar = raw ? JSON.parse(raw) : {};
                     azkar.morning = nextVal;
@@ -181,7 +218,7 @@ export default function MonthlyScreen({ navigation }: any) {
                 } catch {}
             } else if (habitId === 'evening_azkar') {
                 try {
-                    const azkarKey = getTodayAzkarStorageKey(userEmail, todayDateStr);
+                    const azkarKey = getTodayAzkarStorageKey(email, todayDateStr);
                     const raw = await AsyncStorage.getItem(azkarKey);
                     const azkar = raw ? JSON.parse(raw) : {};
                     azkar.evening = nextVal;
@@ -191,35 +228,35 @@ export default function MonthlyScreen({ navigation }: any) {
         }
 
         // 4. Background cloud sync
-        if (!userEmail) return;
+        if (!email) return;
 
-        const dateStr = `${year}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
         try {
             await fetch(`${API_BASE_URL}/save-progress`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    email: userEmail,
+                    email,
                     date_str: dateStr,
                     [habitId]: nextVal,
                 }),
             });
         } catch {
-            // Silently ignore or rollback if needed
+            // Silently ignore
         }
     };
 
     const isBeforeSignup = (day: number) => {
         if (!signupDateStr) return false;
-        const cellDateStr = `${year}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const cellDateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         return cellDateStr < signupDateStr;
     };
 
     const isFutureDay = (day: number) => {
-        if (year > currentYear) return true;
-        if (year === currentYear && selectedMonth > currentMonth) return true;
-        if (year === currentYear && selectedMonth === currentMonth && day > currentDay) return true;
+        if (selectedYear > currentYear) return true;
+        if (selectedYear === currentYear && selectedMonth > currentMonth) return true;
+        if (selectedYear === currentYear && selectedMonth === currentMonth && day > currentDay) return true;
         return false;
     };
 
@@ -253,24 +290,16 @@ export default function MonthlyScreen({ navigation }: any) {
     });
     const totalMissedCount = Math.max(0, totalExpectedPrayers - totalPrayedCount);
     const prayerCompletionPercentage = totalExpectedPrayers > 0 ? (totalPrayedCount / totalExpectedPrayers) * 100 : 0;
+    const hasRecordsInMonth = totalPrayedCount > 0;
 
-    const [exportingPdf, setExportingPdf] = useState(false);
-
-    const handleExportMonthlyPDF = async () => {
-        soundHapticService.triggerFeedback();
-        setExportingPdf(true);
-
-        try {
-            const userEmail = (await AsyncStorage.getItem('userEmail')) || 'Servant of Allah';
-            const userName = (await AsyncStorage.getItem('userName')) || 'Servant of Allah';
-
-            let rowsHtml = '';
-            daysInMonth.forEach((d) => {
-                const isDis = isBeforeSignup(d) || isFutureDay(d);
-                rowsHtml += `
-                    <tr>
-                        <td style="border: 1px solid #E5E7EB; padding: 6px; font-weight: bold; text-align: center; background: #F9FAFB;">Day ${d}</td>
-                        ${habits
+    const buildMonthlyHtml = () => {
+        let rowsHtml = '';
+        daysInMonth.forEach((d) => {
+            const isDis = isBeforeSignup(d) || isFutureDay(d);
+            rowsHtml += `
+                <tr>
+                    <td style="border: 1px solid #E5E7EB; padding: 6px; font-weight: bold; text-align: center; background: #F9FAFB;">Day ${d}</td>
+                    ${habits
                         .map((h) => {
                             if (isDis) {
                                 return '<td style="border: 1px solid #E5E7EB; padding: 6px; text-align: center; color: #CCC;">-</td>';
@@ -278,93 +307,206 @@ export default function MonthlyScreen({ navigation }: any) {
                             const isDone = matrixData[`${h.id}_${d}`];
                             return `
                                 <td style="border: 1px solid #E5E7EB; padding: 6px; text-align: center;">
-                                    ${isDone
-                                        ? '<span style="color: #059669; font-weight: bold; font-size: 14px;">&#10003;</span>'
-                                        : '<span style="color: #EF4444; font-size: 11px;">&#10007;</span>'
+                                    ${
+                                        isDone
+                                            ? '<span style="color: #059669; font-weight: bold; font-size: 14px;">&#10003;</span>'
+                                            : '<span style="color: #EF4444; font-size: 11px;">&#10007;</span>'
                                     }
                                 </td>
                             `;
                         })
                         .join('')}
-                    </tr>
-                `;
-            });
-
-            const htmlContent = `
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset="utf-8" />
-                    <style>
-                        body { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; padding: 24px; color: #1F2937; }
-                        .header { border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 16px; }
-                        h1 { color: #059669; margin: 0 0 4px 0; font-size: 24px; }
-                        .meta { color: #6B7280; font-size: 13px; margin: 0; }
-                        .stats-grid { display: flex; gap: 16px; margin: 16px 0; }
-                        .stat-box { background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 14px; flex: 1; text-align: center; }
-                        .stat-val { font-size: 20px; font-weight: bold; color: #059669; }
-                        .stat-lbl { font-size: 11px; color: #4B5563; text-transform: uppercase; margin-top: 2px; }
-                        table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 14px; }
-                        th { background-color: #059669; color: white; border: 1px solid #059669; padding: 8px 4px; text-align: center; font-size: 10px; }
-                        tr:nth-child(even) { background-color: #F9FAFB; }
-                    </style>
-                </head>
-                <body>
-                    <div class="header">
-                        <h1>My Deen Diary | ${months[selectedMonth]} ${year}</h1>
-                        <p class="meta">Account: <strong>${userName}</strong> (${userEmail}) | Exported on ${new Date().toLocaleDateString()}</p>
-                    </div>
-
-                    <div class="stats-grid">
-                        <div class="stat-box">
-                            <div class="stat-val">${totalExpectedPrayers}</div>
-                            <div class="stat-lbl">Prescribed Salah</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-val">${totalPrayedCount}</div>
-                            <div class="stat-lbl">Prayed On-Time</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-val" style="color: #DC2626;">${totalMissedCount}</div>
-                            <div class="stat-lbl">Missed</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-val">${prayerCompletionPercentage.toFixed(0)}%</div>
-                            <div class="stat-lbl">Consistency</div>
-                        </div>
-                    </div>
-
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Day</th>
-                                ${habits.map((h) => `<th>${t(h.key, h.key).toUpperCase()}</th>`).join('')}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${rowsHtml}
-                        </tbody>
-                    </table>
-                </body>
-                </html>
+                </tr>
             `;
+        });
 
+        const emptyNoticeHtml = !hasRecordsInMonth
+            ? `
+                <div style="background: #FFFBEB; border: 1.5px solid #F59E0B; border-radius: 8px; padding: 12px 16px; margin: 16px 0; color: #92400E; font-size: 13px;">
+                    <strong>Notice:</strong> No prayer activity was marked for ${months[selectedMonth]} ${selectedYear}. Keep striving in your daily spiritual journey!
+                </div>
+            `
+            : '';
+
+        return `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8" />
+                <title>My Deen Diary - ${months[selectedMonth]} ${selectedYear}</title>
+                <style>
+                    body { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; padding: 24px; color: #1F2937; }
+                    .header { border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 16px; }
+                    h1 { color: #059669; margin: 0 0 4px 0; font-size: 24px; }
+                    .meta { color: #6B7280; font-size: 13px; margin: 0; }
+                    .stats-grid { display: flex; gap: 16px; margin: 16px 0; }
+                    .stat-box { background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 14px; flex: 1; text-align: center; }
+                    .stat-val { font-size: 20px; font-weight: bold; color: #059669; }
+                    .stat-lbl { font-size: 11px; color: #4B5563; text-transform: uppercase; margin-top: 2px; }
+                    table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 14px; }
+                    th { background-color: #059669; color: white; border: 1px solid #059669; padding: 8px 4px; text-align: center; font-size: 10px; }
+                    tr:nth-child(even) { background-color: #F9FAFB; }
+                    .footer-note { margin-top: 24px; text-align: center; font-size: 11px; color: #9CA3AF; }
+                </style>
+            </head>
+            <body>
+                <div class="header">
+                    <h1>My Deen Diary | ${months[selectedMonth]} ${selectedYear}</h1>
+                    <p class="meta">Account: <strong>${userName}</strong> (${userEmail}) | Exported on ${new Date().toLocaleDateString()}</p>
+                </div>
+
+                ${emptyNoticeHtml}
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-val">${totalExpectedPrayers}</div>
+                        <div class="stat-lbl">Prescribed Salah</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val">${totalPrayedCount}</div>
+                        <div class="stat-lbl">Prayed On-Time</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val" style="color: #DC2626;">${totalMissedCount}</div>
+                        <div class="stat-lbl">Missed</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val">${prayerCompletionPercentage.toFixed(0)}%</div>
+                        <div class="stat-lbl">Consistency</div>
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Day</th>
+                            ${habits.map((h) => `<th>${t(h.key, h.key).toUpperCase()}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                    </tbody>
+                </table>
+
+                <div class="footer-note">
+                    Generated from My Deen Diary - Your Personal Spiritual Companion
+                </div>
+            </body>
+            </html>
+        `;
+    };
+
+    const handleExportPDF = async () => {
+        soundHapticService.triggerFeedback();
+        setExportingType('pdf');
+        try {
+            const htmlContent = buildMonthlyHtml();
             const { uri } = await Print.printToFileAsync({ html: htmlContent });
+
             if (await Sharing.isAvailableAsync()) {
-                await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+                await Sharing.shareAsync(uri, {
+                    UTI: '.pdf',
+                    mimeType: 'application/pdf',
+                    dialogTitle: `Share Monthly Summary (${months[selectedMonth]} ${selectedYear})`,
+                });
             } else {
                 Alert.alert(
                     isUrdu ? 'رپورٹ تیار ہے' : 'PDF Generated',
-                    isUrdu ? 'پی ڈی ایف فائل تیار کر لی گئی ہے۔' : 'Your PDF report has been generated successfully.'
+                    isUrdu ? 'پی ڈی ایف رپورٹ کامیابی سے تیار کر لی گئی ہے۔' : 'Your PDF report has been generated successfully.'
                 );
             }
         } catch {
             Alert.alert(
                 isUrdu ? 'رپورٹ کی خرابی' : 'Export Error',
-                isUrdu ? 'دستاویز بنانے میں رکاوٹ پیش آئی۔' : 'Could not generate PDF document at this time.'
+                isUrdu ? 'پی ڈی ایف بنانے میں رکاوٹ پیش آئی۔' : 'Could not generate PDF document at this time.'
             );
         } finally {
-            setExportingPdf(false);
+            setExportingType(null);
+        }
+    };
+
+    const handleShareImage = async () => {
+        soundHapticService.triggerFeedback();
+        setExportingType('image');
+        try {
+            if (!exportCardPreviewRef.current) {
+                throw new Error('Preview card not ready');
+            }
+            const imageUri = await captureRef(exportCardPreviewRef, {
+                format: 'png',
+                quality: 0.95,
+            });
+
+            if (await Sharing.isAvailableAsync()) {
+                await Sharing.shareAsync(imageUri, {
+                    UTI: '.png',
+                    mimeType: 'image/png',
+                    dialogTitle: `Share Monthly Summary Image (${months[selectedMonth]} ${selectedYear})`,
+                });
+            } else {
+                Alert.alert(
+                    isUrdu ? 'تصویر تیار ہے' : 'Image Ready',
+                    isUrdu ? 'ماہانہ سمری کی تصویر تیار ہو گئی ہے۔' : 'Monthly Summary image generated successfully.'
+                );
+            }
+        } catch {
+            Alert.alert(
+                isUrdu ? 'خرابی' : 'Export Error',
+                isUrdu ? 'تصویر برآمد کرنے میں رکاوٹ پیش آئی۔' : 'Could not generate summary image at this time.'
+            );
+        } finally {
+            setExportingType(null);
+        }
+    };
+
+    const handleSaveImageToGallery = async () => {
+        soundHapticService.triggerFeedback();
+        setExportingType('gallery');
+        try {
+            if (!exportCardPreviewRef.current) {
+                throw new Error('Preview card not ready');
+            }
+            const imageUri = await captureRef(exportCardPreviewRef, {
+                format: 'png',
+                quality: 0.95,
+            });
+
+            const { status } = await MediaLibrary.requestPermissionsAsync();
+            if (status === 'granted') {
+                await MediaLibrary.saveToLibraryAsync(imageUri);
+                Alert.alert(
+                    isUrdu ? 'کامیابی' : 'Saved to Gallery',
+                    isUrdu
+                        ? 'ماہانہ خلاصہ کی تصویر آپ کی گیلری میں محفوظ کر دی گئی ہے۔'
+                        : 'Monthly summary image saved to your photos successfully.'
+                );
+            } else {
+                Alert.alert(
+                    isUrdu ? 'اجازت درکار ہے' : 'Permission Required',
+                    isUrdu
+                        ? 'گیلری میں محفوظ کرنے کے لیے اجازت درکار ہے۔ آپ اسے شیئر کر سکتے ہیں۔'
+                        : 'Permission to access photo library was not granted. You can share the image instead.',
+                    [
+                        { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
+                        {
+                            text: isUrdu ? 'شیئر کریں' : 'Share Image',
+                            onPress: () => {
+                                Sharing.shareAsync(imageUri, {
+                                    UTI: '.png',
+                                    mimeType: 'image/png',
+                                });
+                            },
+                        },
+                    ]
+                );
+            }
+        } catch {
+            Alert.alert(
+                isUrdu ? 'خرابی' : 'Save Error',
+                isUrdu ? 'تصویر گیلری میں محفوظ نہ ہو سکی۔' : 'Could not save image to gallery at this time.'
+            );
+        } finally {
+            setExportingType(null);
         }
     };
 
@@ -393,17 +535,53 @@ export default function MonthlyScreen({ navigation }: any) {
                         {isUrdu ? 'ماہانہ ریکارڈ' : 'Monthly Record'}
                     </Text>
 
-                    <View style={styles.rightSpacer} />
+                    <TouchableOpacity
+                        style={styles.headerExportButton}
+                        onPress={() => setExportModalVisible(true)}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                        <Ionicons name="share-outline" size={22} color="#FFFFFF" />
+                    </TouchableOpacity>
                 </View>
             </SafeAreaView>
 
             <View style={[styles.bodyContainer, { backgroundColor: colors.background }]}>
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.mainScrollContent}>
                     <View style={styles.headerBlock}>
-                        <Text style={[styles.subText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                            {t('monthlyMatrixSub')}
-                        </Text>
+                        <View style={styles.headerTopRow}>
+                            <Text style={[styles.subText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                {t('monthlyMatrixSub')}
+                            </Text>
 
+                            {/* Year Selector */}
+                            <View style={[styles.yearSelectorBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                <TouchableOpacity
+                                    style={styles.yearNavBtn}
+                                    onPress={() => setSelectedYear((prev) => prev - 1)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="chevron-back" size={14} color={colors.primary} />
+                                </TouchableOpacity>
+                                <Text style={[styles.yearText, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {selectedYear}
+                                </Text>
+                                <TouchableOpacity
+                                    style={styles.yearNavBtn}
+                                    onPress={() => setSelectedYear((prev) => Math.min(currentYear, prev + 1))}
+                                    disabled={selectedYear >= currentYear}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons
+                                        name="chevron-forward"
+                                        size={14}
+                                        color={selectedYear >= currentYear ? colors.border : colors.primary}
+                                    />
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
+                        {/* Month Pills */}
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthPillScroll}>
                             {months.map((m, idx) => (
                                 <TouchableOpacity
@@ -515,9 +693,20 @@ export default function MonthlyScreen({ navigation }: any) {
                     )}
 
                     <Text style={[styles.summaryTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                        {months[selectedMonth]} {isUrdu ? 'مجموعی نماز کارکردگی' : 'Overall Salah Analytics'}
+                        {months[selectedMonth]} {selectedYear} {isUrdu ? 'مجموعی نماز کارکردگی' : 'Overall Salah Analytics'}
                     </Text>
                     <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        {!hasRecordsInMonth && (
+                            <View style={[styles.emptyInlineBanner, { backgroundColor: isDark ? '#2D2415' : '#FEF3C7', borderColor: '#F59E0B' }]}>
+                                <Ionicons name="information-circle-outline" size={16} color="#D97706" />
+                                <Text style={[styles.emptyInlineText, { color: isDark ? '#FDE68A' : '#92400E', fontFamily: fonts.medium }]}>
+                                    {isUrdu
+                                        ? 'اس مہینے کے لیے کوئی نماز یا معمول درج نہیں ہے۔'
+                                        : `No prayer activity was marked for ${months[selectedMonth]} ${selectedYear}.`}
+                                </Text>
+                            </View>
+                        )}
+
                         <View style={styles.summaryRow}>
                             <Text style={[styles.summaryLabel, { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
                                 {isUrdu ? 'کل واجب نمازیں:' : 'Total Required Prescribed Prayers:'}
@@ -558,7 +747,7 @@ export default function MonthlyScreen({ navigation }: any) {
                         </View>
                     </View>
 
-                    {/* Prominent Monthly Summary & Export PDF Card */}
+                    {/* Prominent Monthly Summary & Export Action Card */}
                     <TouchableOpacity
                         style={[
                             styles.exportPdfBannerCard,
@@ -567,40 +756,287 @@ export default function MonthlyScreen({ navigation }: any) {
                                 borderColor: colors.primary,
                             },
                         ]}
-                        onPress={handleExportMonthlyPDF}
-                        disabled={exportingPdf}
+                        onPress={() => setExportModalVisible(true)}
                         activeOpacity={0.85}
                     >
                         <View style={styles.exportPdfBannerLeft}>
                             <View style={[styles.exportPdfIconCircle, { backgroundColor: colors.primary }]}>
-                                {exportingPdf ? (
-                                    <ActivityIndicator size="small" color="#FFFFFF" />
-                                ) : (
-                                    <Ionicons name="document-text-outline" size={22} color="#FFFFFF" />
-                                )}
+                                <Ionicons name="share-social-outline" size={22} color="#FFFFFF" />
                             </View>
                             <View style={{ flex: 1, marginLeft: 12 }}>
-                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                                     <Text style={[styles.exportPdfBannerTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 16.5 }]}>
-                                        {isUrdu ? 'ماہانہ خلاصہ اور پی ڈی ایف ایکسپورٹ' : 'Monthly Summary & Export PDF'}
+                                        {isUrdu ? 'ماہانہ خلاصہ اور ایکسپورٹ' : 'Monthly Summary & Export'}
                                     </Text>
-                                    <View style={[styles.pdfFormatBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
-                                        <Text style={[styles.pdfFormatBadgeText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                    <View style={[styles.formatBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
+                                        <Text style={[styles.formatBadgeText, { color: colors.primary, fontFamily: fonts.bold }]}>
                                             PDF
+                                        </Text>
+                                    </View>
+                                    <View style={[styles.formatBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
+                                        <Text style={[styles.formatBadgeText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                            IMAGE
                                         </Text>
                                     </View>
                                 </View>
                                 <Text style={[styles.exportPdfBannerSub, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 13 }]}>
                                     {isUrdu
-                                        ? `${months[selectedMonth]} ${year} کا مکمل ریکارڈ پرنٹ یا شیئر کریں`
-                                        : `Export or share ${months[selectedMonth]} ${year} prayer matrix as a clean PDF`}
+                                        ? `${months[selectedMonth]} ${selectedYear} کا مکمل ریکارڈ پی ڈی ایف یا تصویر کے طور پر ایکسپورٹ کریں`
+                                        : `Export or share ${months[selectedMonth]} ${selectedYear} prayer matrix as clean PDF, image, or save to gallery`}
                                 </Text>
                             </View>
                         </View>
-                        <Ionicons name="share-outline" size={20} color={colors.primary} />
+                        <Ionicons name="chevron-forward" size={20} color={colors.primary} />
                     </TouchableOpacity>
                 </ScrollView>
             </View>
+
+            {/* Export Action Sheet Modal */}
+            <Modal
+                visible={exportModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setExportModalVisible(false)}
+            >
+                <Pressable style={styles.modalBackdrop} onPress={() => setExportModalVisible(false)}>
+                    <Pressable
+                        style={[styles.modalSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        onPress={(e) => e.stopPropagation()}
+                    >
+                        {/* Drag Handle */}
+                        <View style={styles.modalHandleWrapper}>
+                            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+                        </View>
+
+                        {/* Modal Header */}
+                        <View style={styles.modalHeader}>
+                            <View>
+                                <Text style={[styles.modalTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'ماہانہ سمری ایکسپورٹ' : 'Export Monthly Summary'}
+                                </Text>
+                                <Text style={[styles.modalSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                    {months[selectedMonth]} {selectedYear}
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                onPress={() => setExportModalVisible(false)}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                            >
+                                <Ionicons name="close" size={22} color={colors.secondaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
+                            {/* Year & Month Selection Row in Modal */}
+                            <Text style={[styles.modalSectionLabel, { color: colors.secondaryText, fontFamily: fonts.bold }]}>
+                                {isUrdu ? 'مہینہ اور سال منتخب کریں' : 'SELECT MONTH AND YEAR'}
+                            </Text>
+
+                            <View style={styles.modalPickerRow}>
+                                <View style={[styles.modalYearBox, { backgroundColor: isDark ? '#1e293b' : '#f8fafc', borderColor: colors.border }]}>
+                                    <TouchableOpacity
+                                        style={styles.modalYearArrow}
+                                        onPress={() => setSelectedYear((prev) => prev - 1)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Ionicons name="chevron-back" size={16} color={colors.primary} />
+                                    </TouchableOpacity>
+                                    <Text style={[styles.modalYearText, { color: colors.text, fontFamily: fonts.bold }]}>
+                                        {selectedYear}
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={styles.modalYearArrow}
+                                        onPress={() => setSelectedYear((prev) => Math.min(currentYear, prev + 1))}
+                                        disabled={selectedYear >= currentYear}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Ionicons
+                                            name="chevron-forward"
+                                            size={16}
+                                            color={selectedYear >= currentYear ? colors.border : colors.primary}
+                                        />
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            {/* Horizontal Month Chips */}
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.modalMonthScroll}>
+                                {months.map((m, idx) => (
+                                    <TouchableOpacity
+                                        key={`modal-m-${m}`}
+                                        style={[
+                                            styles.modalMonthPill,
+                                            { backgroundColor: colors.border },
+                                            selectedMonth === idx && { backgroundColor: colors.primary },
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setSelectedMonth(idx);
+                                        }}
+                                        activeOpacity={0.75}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.modalMonthPillText,
+                                                { color: selectedMonth === idx ? '#FFFFFF' : colors.text, fontFamily: fonts.semiBold },
+                                            ]}
+                                        >
+                                            {m}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+
+                            {/* Live Card Snapshot Preview (Captured by react-native-view-shot) */}
+                            <Text style={[styles.modalSectionLabel, { color: colors.secondaryText, fontFamily: fonts.bold, marginTop: 14 }]}>
+                                {isUrdu ? 'کارڈ کا پیش نظارہ' : 'SUMMARY PREVIEW'}
+                            </Text>
+
+                            <View
+                                ref={exportCardPreviewRef}
+                                collapsable={false}
+                                style={[
+                                    styles.snapshotCard,
+                                    {
+                                        backgroundColor: isDark ? '#16231d' : '#FFFFFF',
+                                        borderColor: colors.primary,
+                                    },
+                                ]}
+                            >
+                                <View style={styles.snapshotHeader}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[styles.snapshotBrand, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                            My Deen Diary
+                                        </Text>
+                                        <Text style={[styles.snapshotMonth, { color: colors.text, fontFamily: fonts.bold }]}>
+                                            {months[selectedMonth]} {selectedYear}
+                                        </Text>
+                                        <Text style={[styles.snapshotUser, { color: colors.secondaryText, fontFamily: fonts.medium }]} numberOfLines={1}>
+                                            {userName}
+                                        </Text>
+                                    </View>
+                                    <View style={[styles.snapshotBadge, { backgroundColor: isDark ? '#1f382a' : '#E8F5E9', borderColor: colors.primary }]}>
+                                        <Text style={[styles.snapshotBadgeText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                            Monthly Summary
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                {/* Notice if empty */}
+                                {!hasRecordsInMonth && (
+                                    <View style={[styles.snapshotNotice, { backgroundColor: isDark ? '#2D2415' : '#FEF3C7', borderColor: '#F59E0B' }]}>
+                                        <Ionicons name="information-circle-outline" size={16} color="#D97706" />
+                                        <Text style={[styles.snapshotNoticeText, { color: isDark ? '#FDE68A' : '#92400E', fontFamily: fonts.medium }]}>
+                                            {isUrdu
+                                                ? 'توجہ: اس مہینے کے لیے کوئی ریکارڈ درج نہیں ہے۔'
+                                                : `Notice: No prayer activity was marked for this month.`}
+                                        </Text>
+                                    </View>
+                                )}
+
+                                {/* 4 Stat Boxes Grid */}
+                                <View style={styles.snapshotStatsGrid}>
+                                    <View style={[styles.snapshotStatBox, { backgroundColor: isDark ? '#1e2e26' : '#F0FDF4', borderColor: isDark ? '#284635' : '#BBF7D0' }]}>
+                                        <Text style={[styles.snapshotStatVal, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                            {totalExpectedPrayers}
+                                        </Text>
+                                        <Text style={[styles.snapshotStatLbl, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                            {isUrdu ? 'واجب نمازیں' : 'Prescribed'}
+                                        </Text>
+                                    </View>
+
+                                    <View style={[styles.snapshotStatBox, { backgroundColor: isDark ? '#1e2e26' : '#F0FDF4', borderColor: isDark ? '#284635' : '#BBF7D0' }]}>
+                                        <Text style={[styles.snapshotStatVal, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                            {totalPrayedCount}
+                                        </Text>
+                                        <Text style={[styles.snapshotStatLbl, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                            {isUrdu ? 'ادا شدہ' : 'Prayed'}
+                                        </Text>
+                                    </View>
+
+                                    <View style={[styles.snapshotStatBox, { backgroundColor: isDark ? '#2a1a1a' : '#FEF2F2', borderColor: isDark ? '#4c2626' : '#FECACA' }]}>
+                                        <Text style={[styles.snapshotStatVal, { color: colors.danger, fontFamily: fonts.bold }]}>
+                                            {totalMissedCount}
+                                        </Text>
+                                        <Text style={[styles.snapshotStatLbl, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                            {isUrdu ? 'قضا' : 'Missed'}
+                                        </Text>
+                                    </View>
+
+                                    <View style={[styles.snapshotStatBox, { backgroundColor: isDark ? '#1e2e26' : '#F0FDF4', borderColor: isDark ? '#284635' : '#BBF7D0' }]}>
+                                        <Text style={[styles.snapshotStatVal, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                            {prayerCompletionPercentage.toFixed(0)}%
+                                        </Text>
+                                        <Text style={[styles.snapshotStatLbl, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                            {isUrdu ? 'تسلسل' : 'Rate'}
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                <View style={styles.snapshotFooter}>
+                                    <Text style={[styles.snapshotFooterText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                        Generated from My Deen Diary
+                                    </Text>
+                                </View>
+                            </View>
+
+                            {/* 3 Clear Action Buttons */}
+                            <View style={styles.modalActionButtons}>
+                                {/* [ Export as PDF ] */}
+                                <TouchableOpacity
+                                    style={[styles.actionBtn, styles.actionBtnPrimary, { backgroundColor: colors.primary }]}
+                                    onPress={handleExportPDF}
+                                    disabled={exportingType !== null}
+                                    activeOpacity={0.8}
+                                >
+                                    {exportingType === 'pdf' ? (
+                                        <ActivityIndicator size="small" color="#FFFFFF" />
+                                    ) : (
+                                        <Ionicons name="document-text-outline" size={19} color="#FFFFFF" />
+                                    )}
+                                    <Text style={[styles.actionBtnText, { color: '#FFFFFF', fontFamily: fonts.bold }]}>
+                                        {isUrdu ? 'پی ڈی ایف ایکسپورٹ کریں' : 'Export as PDF'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {/* [ Share as Image ] */}
+                                <TouchableOpacity
+                                    style={[styles.actionBtn, styles.actionBtnSecondary, { borderColor: colors.primary, backgroundColor: isDark ? '#1e293b' : '#F8FAFC' }]}
+                                    onPress={handleShareImage}
+                                    disabled={exportingType !== null}
+                                    activeOpacity={0.8}
+                                >
+                                    {exportingType === 'image' ? (
+                                        <ActivityIndicator size="small" color={colors.primary} />
+                                    ) : (
+                                        <Ionicons name="share-social-outline" size={19} color={colors.primary} />
+                                    )}
+                                    <Text style={[styles.actionBtnText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                        {isUrdu ? 'بطور تصویر شیئر کریں' : 'Share as Image'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {/* [ Save Image to Gallery ] */}
+                                <TouchableOpacity
+                                    style={[styles.actionBtn, styles.actionBtnSecondary, { borderColor: colors.border, backgroundColor: isDark ? '#1e293b' : '#F8FAFC' }]}
+                                    onPress={handleSaveImageToGallery}
+                                    disabled={exportingType !== null}
+                                    activeOpacity={0.8}
+                                >
+                                    {exportingType === 'gallery' ? (
+                                        <ActivityIndicator size="small" color={colors.text} />
+                                    ) : (
+                                        <Ionicons name="download-outline" size={19} color={colors.text} />
+                                    )}
+                                    <Text style={[styles.actionBtnText, { color: colors.text, fontFamily: fonts.bold }]}>
+                                        {isUrdu ? 'تصویر گیلری میں محفوظ کریں' : 'Save Image to Gallery'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </ScrollView>
+                    </Pressable>
+                </Pressable>
+            </Modal>
         </View>
     );
 }
@@ -615,8 +1051,8 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
     },
     backButton: {
-        width: 24,
-        height: 24,
+        width: 32,
+        height: 32,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -627,8 +1063,11 @@ const styles = StyleSheet.create({
         flex: 1,
         paddingHorizontal: 8,
     },
-    rightSpacer: {
-        width: 24,
+    headerExportButton: {
+        width: 32,
+        height: 32,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     bodyContainer: {
         flex: 1,
@@ -637,7 +1076,28 @@ const styles = StyleSheet.create({
     },
     mainScrollContent: { paddingBottom: 25 },
     headerBlock: { marginBottom: 8 },
-    subText: { fontSize: 12, marginTop: 2 },
+    headerTopRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 2,
+    },
+    subText: { fontSize: 12, flex: 1, marginRight: 8 },
+    yearSelectorBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingHorizontal: 6,
+        paddingVertical: 3,
+    },
+    yearNavBtn: {
+        padding: 4,
+    },
+    yearText: {
+        fontSize: 13,
+        paddingHorizontal: 6,
+    },
     monthPillScroll: { marginTop: 10 },
     monthPill: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 14, marginRight: 6 },
     monthPillText: { fontSize: 12 },
@@ -661,6 +1121,20 @@ const styles = StyleSheet.create({
     metricMissedText: { fontSize: 11 },
     summaryTitle: { fontSize: 14, marginVertical: 10, letterSpacing: 0.3 },
     summaryCard: { borderRadius: 14, padding: 16, borderWidth: 1 },
+    emptyInlineBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+        borderWidth: 1,
+        marginBottom: 10,
+    },
+    emptyInlineText: {
+        fontSize: 12,
+        flex: 1,
+    },
     summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 },
     summaryLabel: { fontSize: 13 },
     summaryValueText: { fontSize: 13 },
@@ -697,21 +1171,191 @@ const styles = StyleSheet.create({
     },
     exportPdfBannerTitle: {
         fontSize: 15,
-        marginBottom: 2,
     },
-    pdfFormatBadge: {
-        marginLeft: 8,
-        paddingHorizontal: 5,
+    formatBadge: {
+        paddingHorizontal: 6,
         paddingVertical: 1,
         borderRadius: 5,
         borderWidth: 1,
     },
-    pdfFormatBadgeText: {
+    formatBadgeText: {
         fontSize: 9.5,
         letterSpacing: 0.5,
     },
     exportPdfBannerSub: {
         fontSize: 12,
         lineHeight: 16,
+        marginTop: 2,
+    },
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'flex-end',
+    },
+    modalSheet: {
+        borderTopLeftRadius: 22,
+        borderTopRightRadius: 22,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+        maxHeight: '85%',
+        paddingBottom: 24,
+    },
+    modalHandleWrapper: {
+        alignItems: 'center',
+        paddingVertical: 10,
+    },
+    modalHandle: {
+        width: 38,
+        height: 4,
+        borderRadius: 2,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingBottom: 12,
+    },
+    modalTitle: {
+        fontSize: 17,
+    },
+    modalSubtitle: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    modalScroll: {
+        paddingHorizontal: 20,
+        paddingBottom: 20,
+    },
+    modalSectionLabel: {
+        fontSize: 11,
+        letterSpacing: 0.8,
+        marginBottom: 8,
+    },
+    modalPickerRow: {
+        marginBottom: 10,
+    },
+    modalYearBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+    modalYearArrow: {
+        padding: 4,
+    },
+    modalYearText: {
+        fontSize: 15,
+    },
+    modalMonthScroll: {
+        marginBottom: 10,
+    },
+    modalMonthPill: {
+        paddingVertical: 6,
+        paddingHorizontal: 14,
+        borderRadius: 14,
+        marginRight: 6,
+    },
+    modalMonthPillText: {
+        fontSize: 12,
+    },
+    snapshotCard: {
+        borderRadius: 14,
+        padding: 16,
+        borderWidth: 1.5,
+        marginBottom: 16,
+    },
+    snapshotHeader: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        marginBottom: 12,
+    },
+    snapshotBrand: {
+        fontSize: 13,
+        letterSpacing: 0.5,
+        textTransform: 'uppercase',
+    },
+    snapshotMonth: {
+        fontSize: 18,
+        marginTop: 2,
+    },
+    snapshotUser: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    snapshotBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+        borderWidth: 1,
+    },
+    snapshotBadgeText: {
+        fontSize: 10,
+    },
+    snapshotNotice: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 8,
+        borderWidth: 1,
+        marginBottom: 12,
+    },
+    snapshotNoticeText: {
+        fontSize: 11.5,
+        flex: 1,
+    },
+    snapshotStatsGrid: {
+        flexDirection: 'row',
+        gap: 8,
+        marginBottom: 12,
+    },
+    snapshotStatBox: {
+        flex: 1,
+        alignItems: 'center',
+        paddingVertical: 8,
+        borderRadius: 8,
+        borderWidth: 1,
+    },
+    snapshotStatVal: {
+        fontSize: 16,
+    },
+    snapshotStatLbl: {
+        fontSize: 10,
+        marginTop: 2,
+        textTransform: 'uppercase',
+    },
+    snapshotFooter: {
+        alignItems: 'center',
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: '#E5E7EB',
+        paddingTop: 8,
+    },
+    snapshotFooterText: {
+        fontSize: 10.5,
+    },
+    modalActionButtons: {
+        gap: 10,
+        marginTop: 4,
+    },
+    actionBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 13,
+        borderRadius: 12,
+        gap: 8,
+    },
+    actionBtnPrimary: {},
+    actionBtnSecondary: {
+        borderWidth: 1.5,
+    },
+    actionBtnText: {
+        fontSize: 14,
     },
 });
