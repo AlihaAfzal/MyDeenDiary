@@ -962,10 +962,17 @@ export default function MonthlyScreen({ navigation }: any) {
                 animationType="slide"
                 onRequestClose={() => setExportModalVisible(false)}
             >
-                <Pressable style={styles.modalBackdrop} onPress={() => setExportModalVisible(false)}>
-                    <Pressable
-                        style={[styles.modalSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                        onPress={(e) => e.stopPropagation()}
+                <View style={styles.modalBackdrop}>
+                    <TouchableOpacity
+                        style={StyleSheet.absoluteFill}
+                        activeOpacity={1}
+                        onPress={() => setExportModalVisible(false)}
+                    />
+                    <View
+                        style={[
+                            styles.modalSheet,
+                            { backgroundColor: colors.surface, borderColor: colors.border },
+                        ]}
                     >
                         {/* Drag Handle */}
                         <View style={styles.modalHandleWrapper}>
@@ -990,7 +997,11 @@ export default function MonthlyScreen({ navigation }: any) {
                             </TouchableOpacity>
                         </View>
 
-                        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
+                        <ScrollView
+                            showsVerticalScrollIndicator={true}
+                            nestedScrollEnabled={true}
+                            contentContainerStyle={styles.modalScroll}
+                        >
                             {/* Year & Month Selection Row in Modal */}
                             <Text style={[styles.modalSectionLabel, { color: colors.secondaryText, fontFamily: fonts.bold }]}>
                                 {isUrdu ? 'مہینہ اور سال منتخب کریں' : 'SELECT MONTH AND YEAR'}
@@ -1052,9 +1063,14 @@ export default function MonthlyScreen({ navigation }: any) {
                             </ScrollView>
 
                             {/* Live Card Snapshot Preview (Captured by react-native-view-shot) */}
-                            <Text style={[styles.modalSectionLabel, { color: colors.secondaryText, fontFamily: fonts.bold, marginTop: 14 }]}>
-                                {isUrdu ? 'کارڈ کا پیش نظارہ' : 'SUMMARY PREVIEW'}
-                            </Text>
+                            <View style={styles.previewHeaderLabelRow}>
+                                <Text style={[styles.modalSectionLabel, { color: colors.secondaryText, fontFamily: fonts.bold, marginTop: 14, marginBottom: 0 }]}>
+                                    {isUrdu ? 'کارڈ اور 30 روزہ کیلنڈر ٹیبل کا پیش نظارہ' : 'SUMMARY & 30-DAY CALENDAR PREVIEW'}
+                                </Text>
+                                <Text style={[styles.previewScrollHint, { color: colors.primary, fontFamily: fonts.medium }]}>
+                                    {isUrdu ? 'مکمل مہینہ دیکھنے کے لیے نیچے اسکرول کریں' : 'Scroll down to view all days'}
+                                </Text>
+                            </View>
 
                             <View
                                 ref={exportCardPreviewRef}
@@ -1275,7 +1291,7 @@ export default function MonthlyScreen({ navigation }: any) {
 
                             {/* 3 Clear Action Buttons */}
                             <View style={styles.modalActionButtons}>
-                                {/* [ Export as PDF ] */}
+                                {/* [ Share / Save as PDF ] */}
                                 <TouchableOpacity
                                     style={[styles.actionBtn, styles.actionBtnPrimary, { backgroundColor: colors.primary }]}
                                     onPress={handleExportPDF}
@@ -1288,7 +1304,7 @@ export default function MonthlyScreen({ navigation }: any) {
                                         <Ionicons name="document-text-outline" size={19} color="#FFFFFF" />
                                     )}
                                     <Text style={[styles.actionBtnText, { color: '#FFFFFF', fontFamily: fonts.bold }]}>
-                                        {isUrdu ? 'پی ڈی ایف ایکسپورٹ کریں' : 'Export as PDF'}
+                                        {isUrdu ? 'پی ڈی ایف شیئر یا محفوظ کریں' : 'Share / Save as PDF'}
                                     </Text>
                                 </TouchableOpacity>
 
@@ -1327,8 +1343,8 @@ export default function MonthlyScreen({ navigation }: any) {
                                 </TouchableOpacity>
                             </View>
                         </ScrollView>
-                    </Pressable>
-                </Pressable>
+                    </View>
+                </View>
             </Modal>
         </View>
     );
@@ -1490,7 +1506,7 @@ const styles = StyleSheet.create({
         borderTopRightRadius: 22,
         borderWidth: 1,
         borderBottomWidth: 0,
-        maxHeight: '85%',
+        maxHeight: '92%',
         paddingBottom: 24,
     },
     modalHandleWrapper: {
@@ -1518,7 +1534,17 @@ const styles = StyleSheet.create({
     },
     modalScroll: {
         paddingHorizontal: 20,
-        paddingBottom: 20,
+        paddingBottom: 24,
+    },
+    previewHeaderLabelRow: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        marginBottom: 8,
+    },
+    previewScrollHint: {
+        fontSize: 11,
     },
     modalSectionLabel: {
         fontSize: 11,
