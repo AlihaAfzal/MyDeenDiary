@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useArabic } from '../context/ArabicContext';
 import {
     getSurahList,
     getJuzList,
@@ -27,6 +28,10 @@ export default function QuranScreen() {
     const navigation = useNavigation<any>();
     const { colors, isDark } = useTheme();
     const { isUrdu } = useLanguage();
+    const { urduFont } = useArabic();
+
+    // Standard Dubai font binding synchronized with global font settings
+    const quranDubaiFont = urduFont || 'Dubai-W23';
 
     const [activeTab, setActiveTab] = useState<'surah' | 'juz'>('surah');
     const [searchQuery, setSearchQuery] = useState('');
@@ -146,7 +151,7 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.surahArabicTitle,
-                            { color: colors.primary },
+                            { color: colors.primary, fontFamily: quranDubaiFont },
                         ]}
                     >
                         {item.arabic}
@@ -222,7 +227,7 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.surahArabicTitle,
-                            { color: colors.primary },
+                            { color: colors.primary, fontFamily: quranDubaiFont },
                         ]}
                     >
                         {item.arabic}
@@ -255,7 +260,9 @@ export default function QuranScreen() {
 
                 <View style={styles.headerTitleContainer}>
                     <Text style={[styles.headerTitle, { color: colors.text }]}>The Quran</Text>
-                    <Text style={[styles.headerSubtitle, { color: colors.primary }]}>القرآن الكريم</Text>
+                    <Text style={[styles.headerSubtitle, { color: colors.primary, fontFamily: quranDubaiFont }]}>
+                        القرآن الکریم
+                    </Text>
                 </View>
 
                 <View style={{ width: 40 }} />

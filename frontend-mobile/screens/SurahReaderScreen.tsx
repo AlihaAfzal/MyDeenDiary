@@ -205,18 +205,20 @@ export default function SurahReaderScreen() {
                                 {
                                     fontFamily: arabicFontFamily,
                                     fontSize: settings.fontSize,
-                                    lineHeight: settings.fontSize * 2.1,
+                                    lineHeight: Math.round(settings.fontSize * 2.1),
                                     color: colors.text,
                                 },
                             ]}
                         >
                             {item.ar}
+                            {'  '}
+                            <AyahMarker
+                                verseNumber={item.n}
+                                size={Math.max(24, Math.round(settings.fontSize * 1.05))}
+                                color={colors.primary}
+                                onPress={() => handleSetBookmark(item.n)}
+                            />
                         </Text>
-                        <AyahMarker
-                            verseNumber={item.n}
-                            size={Math.max(26, settings.fontSize * 1.15)}
-                            color={colors.primary}
-                        />
                     </View>
                 )}
 
@@ -369,7 +371,7 @@ export default function SurahReaderScreen() {
         return renderCardAyah(item);
     };
 
-    // Footer with Previous / Next Surah
+    // Footer with sleek minimalist text-links for Previous / Next Surah
     const renderFooter = () => {
         if (!surah) return null;
         const allSurahs = getSurahList();
@@ -377,27 +379,18 @@ export default function SurahReaderScreen() {
         const nextSurah = surah.id < 114 ? allSurahs[surah.id] : null;
 
         return (
-            <View style={styles.footerContainer}>
+            <View style={[styles.footerContainer, { borderTopColor: colors.border }]}>
                 <View style={styles.surahNavRow}>
                     {prevSurah ? (
                         <TouchableOpacity
-                            style={[
-                                styles.surahNavButton,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                },
-                            ]}
-                            activeOpacity={0.7}
+                            style={styles.surahNavLink}
+                            activeOpacity={0.65}
                             onPress={() => navigateToSurah(prevSurah.id)}
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                         >
-                            <Ionicons name="chevron-back" size={16} color={colors.primary} />
-                            <View style={styles.surahNavTextCol}>
-                                <Text style={[styles.surahNavSub, { color: colors.secondaryText }]}>Previous</Text>
-                                <Text style={[styles.surahNavTitle, { color: colors.text }]} numberOfLines={1}>
-                                    {prevSurah.name}
-                                </Text>
-                            </View>
+                            <Text style={[styles.surahNavLinkText, { color: colors.primary }]} numberOfLines={1}>
+                                {`‹ Previous: ${prevSurah.name}`}
+                            </Text>
                         </TouchableOpacity>
                     ) : (
                         <View style={{ flex: 1 }} />
@@ -405,24 +398,14 @@ export default function SurahReaderScreen() {
 
                     {nextSurah ? (
                         <TouchableOpacity
-                            style={[
-                                styles.surahNavButton,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    alignItems: 'flex-end',
-                                },
-                            ]}
-                            activeOpacity={0.7}
+                            style={[styles.surahNavLink, { alignItems: 'flex-end' }]}
+                            activeOpacity={0.65}
                             onPress={() => navigateToSurah(nextSurah.id)}
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                         >
-                            <View style={[styles.surahNavTextCol, { alignItems: 'flex-end' }]}>
-                                <Text style={[styles.surahNavSub, { color: colors.secondaryText }]}>Next</Text>
-                                <Text style={[styles.surahNavTitle, { color: colors.text }]} numberOfLines={1}>
-                                    {nextSurah.name}
-                                </Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+                            <Text style={[styles.surahNavLinkText, { color: colors.primary, textAlign: 'right' }]} numberOfLines={1}>
+                                {`Next: ${nextSurah.name} ›`}
+                            </Text>
                         </TouchableOpacity>
                     ) : (
                         <View style={{ flex: 1 }} />
@@ -545,18 +528,14 @@ export default function SurahReaderScreen() {
                                         >
                                             {item.ar}
                                         </Text>
-                                        <Text
+                                        {'  '}
+                                        <AyahMarker
+                                            verseNumber={item.n}
+                                            size={Math.max(24, Math.round(settings.fontSize * 1.05))}
+                                            color={colors.primary}
                                             onPress={() => handleSetBookmark(item.n)}
-                                            style={[
-                                                styles.mushafInlineMarker,
-                                                {
-                                                    color: colors.primary,
-                                                    fontSize: Math.round(settings.fontSize * 0.85),
-                                                },
-                                            ]}
-                                        >
-                                            {` ۝${toEasternArabic(item.n)} `}
-                                        </Text>
+                                        />
+                                        {'  '}
                                     </React.Fragment>
                                 );
                             })}
@@ -1002,37 +981,25 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
     },
     footerContainer: {
-        marginTop: 20,
-        paddingTop: 10,
+        marginTop: 24,
+        marginBottom: 36,
+        paddingTop: 16,
+        borderTopWidth: StyleSheet.hairlineWidth,
     },
     surahNavRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 12,
+        gap: 16,
     },
-    surahNavButton: {
+    surahNavLink: {
         flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        paddingVertical: 12,
-        borderRadius: 12,
-        borderWidth: 1,
-        gap: 8,
+        paddingVertical: 8,
     },
-    surahNavTextCol: {
-        flex: 1,
-    },
-    surahNavSub: {
-        fontSize: 11,
-        textTransform: 'uppercase',
+    surahNavLinkText: {
+        fontSize: 13.5,
         fontWeight: '600',
-    },
-    surahNavTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        marginTop: 2,
+        letterSpacing: 0.2,
     },
     modalBackdrop: {
         flex: 1,
