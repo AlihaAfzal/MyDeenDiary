@@ -43,7 +43,7 @@ const PRAYERS_LIST: PrayerItemMeta[] = [
     { key: 'asr', nameEn: 'Asr', nameUr: 'عصر', rakatsEn: '4 Farz', rakatsUr: '۴ رکعت فرض', icon: 'cloud-outline' },
     { key: 'maghrib', nameEn: 'Maghrib', nameUr: 'مغرب', rakatsEn: '3 Farz', rakatsUr: '۳ رکعت فرض', icon: 'moon-outline' },
     { key: 'isha', nameEn: 'Isha', nameUr: 'عشاء', rakatsEn: '4 Farz', rakatsUr: '۴ رکعت فرض', icon: 'moon' },
-    { key: 'witr', nameEn: 'Witr', nameUr: 'وتر', rakatsEn: '3 Wajib', rakatsUr: '۳ رکعت واجب', icon: 'sparkles-outline' },
+    { key: 'witr', nameEn: 'Witr', nameUr: 'وتر', rakatsEn: '3 Wajib', rakatsUr: '۳ رکعت واجب', icon: 'moon-outline' },
 ];
 
 const DEFAULT_QAZA: QazaState = {
@@ -115,12 +115,20 @@ export default function ProgressScreen({ navigation }: any) {
                 if (savedStreak) setStreak(parseInt(savedStreak, 10));
                 if (savedBest) setBestStreak(parseInt(savedBest, 10));
 
-                // 4. Fetch Monthly Matrix
+                // 4. Fetch Monthly Matrix (local cache first for instant update, then remote)
+                const localMatrixKey = `userMonthlyMatrix_${email || 'guest'}`;
+                const rawLocalMatrix = await AsyncStorage.getItem(localMatrixKey);
+                if (rawLocalMatrix) {
+                    try {
+                        setMatrixLogs(JSON.parse(rawLocalMatrix));
+                    } catch {}
+                }
+
                 try {
                     const res = await fetch(`${API_BASE_URL}/monthly-matrix/${email}`);
                     const data = await res.json();
                     if (res.ok && data.matrix) {
-                        setMatrixLogs(data.matrix);
+                        setMatrixLogs((prev) => ({ ...prev, ...data.matrix }));
                     }
                 } catch {
                     // Matrix fetch fallback
@@ -133,9 +141,10 @@ export default function ProgressScreen({ navigation }: any) {
 
     // Lifetime Qaza Metrics
     const totalRemaining = Object.values(counts).reduce((acc, p) => acc + p.remaining, 0);
-    const totalCompleted = Object.values(counts).reduce((acc, p) => acc + p.completed, 0);
+    const historyCount = history.reduce((acc, r) => acc + (r.count || 1), 0);
+    const totalCompleted = Math.max(Object.values(counts).reduce((acc, p) => acc + p.completed, 0), historyCount);
     const totalLifetime = totalRemaining + totalCompleted;
-    const lifetimePercent = totalLifetime > 0 ? Math.round((totalCompleted / totalLifetime) * 100) : 0;
+    const lifetimePercent = totalCompleted === 0 ? 0 : (totalLifetime > 0 ? Math.min(100, Math.max(0, Math.round((totalCompleted / totalLifetime) * 100))) : 0);
 
     // Stroke Dashoffset for SVG Circle
     const strokeDashoffset = DIAL_CIRCUMFERENCE - (lifetimePercent / 100) * DIAL_CIRCUMFERENCE;
@@ -300,7 +309,7 @@ export default function ProgressScreen({ navigation }: any) {
                             {/* Centered Percentage Inside Dial */}
                             <View style={styles.dialInnerContent}>
                                 <Text style={[styles.dialPercentText, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }]}>
-                                    %{lifetimePercent}
+                                    {lifetimePercent}%
                                 </Text>
                                 <Text style={[styles.dialSubLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
                                     {isUrdu ? 'مکمل' : 'Completed'}

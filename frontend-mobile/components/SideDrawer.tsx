@@ -176,6 +176,19 @@ export default function SideDrawer({
 
                                 <TouchableOpacity
                                     style={[styles.navRow, { borderBottomColor: colors.borderLight }]}
+                                    onPress={() => handleNavigate('QuranScreen')}
+                                    activeOpacity={0.7}
+                                >
+                                    <View style={[styles.iconBox, { backgroundColor: colors.background }]}>
+                                        <Ionicons name="book" size={18} color={colors.primary} />
+                                    </View>
+                                    <Text style={[styles.navRowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                        {isUrdu ? 'قرآن مجید' : 'The Quran'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[styles.navRow, { borderBottomColor: colors.borderLight }]}
                                     onPress={() => handleNavigate('Qaza')}
                                     activeOpacity={0.7}
                                 >
@@ -232,10 +245,23 @@ export default function SideDrawer({
                                     activeOpacity={0.7}
                                 >
                                     <View style={[styles.iconBox, { backgroundColor: colors.background }]}>
-                                        <Ionicons name="journal-outline" size={18} color={colors.primary} />
+                                        <Ionicons name="mail-outline" size={18} color={colors.primary} />
                                     </View>
                                     <Text style={[styles.navRowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
-                                        {isUrdu ? 'فکر و ڈائری' : 'Reflection Diary'}
+                                        {isUrdu ? 'اللہ کے حضور خطوط' : 'Letters to Allah'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[styles.navRow, { borderBottomColor: colors.borderLight }]}
+                                    onPress={() => handleNavigate('QiblaFinderScreen')}
+                                    activeOpacity={0.7}
+                                >
+                                    <View style={[styles.iconBox, { backgroundColor: colors.background }]}>
+                                        <Ionicons name="compass-outline" size={18} color={colors.primary} />
+                                    </View>
+                                    <Text style={[styles.navRowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                        {isUrdu ? 'قبلہ رخ' : 'Qibla Finder'}
                                     </Text>
                                 </TouchableOpacity>
 
@@ -289,7 +315,7 @@ export default function SideDrawer({
                                     activeOpacity={0.7}
                                 >
                                     <View style={[styles.iconBox, { backgroundColor: colors.background }]}>
-                                        <Ionicons name="sparkles-outline" size={18} color={colors.primary} />
+                                        <Ionicons name="help-circle-outline" size={18} color={colors.primary} />
                                     </View>
                                     <Text style={[styles.navRowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
                                         {isUrdu ? 'ایپ کا تعارف' : 'App Walkthrough'}

@@ -67,11 +67,23 @@ export default function LoginScreen({ navigation }: any) {
                     if (profRes.ok && profData.data?.name) {
                         await AsyncStorage.setItem('userName', profData.data.name);
                     }
+                    const existingSignup = await AsyncStorage.getItem('userCreatedAt');
+                    if (!existingSignup) {
+                        const dateToSet = profData.data?.created_at
+                            ? profData.data.created_at.split('T')[0]
+                            : new Date().toISOString().split('T')[0];
+                        await AsyncStorage.setItem('userCreatedAt', dateToSet);
+                    }
                 } catch {
                     // Non-blocking fallback
                 }
 
-                navigation.replace('MainHub');
+                const hasCompleted = await AsyncStorage.getItem('hasCompletedOnboarding');
+                if (hasCompleted === 'true') {
+                    navigation.replace('MainHub');
+                } else {
+                    navigation.replace('Onboarding');
+                }
             } else {
                 setErrorMessage(data.detail || 'Login failed. Please verify credentials.');
             }
@@ -91,6 +103,7 @@ export default function LoginScreen({ navigation }: any) {
             <StatusBar style="dark" />
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
                 <View style={styles.headerBlock}>
+                    <Text style={styles.brandTitle}>My Deen Diary</Text>
                     <Text style={styles.title}>Welcome Back</Text>
                     <Text style={styles.subtitle}>Log in to continue your spiritual routine</Text>
                 </View>
@@ -183,6 +196,14 @@ const styles = StyleSheet.create({
     headerBlock: {
         marginBottom: 24,
         alignItems: 'center',
+    },
+    brandTitle: {
+        fontFamily: FONTS.bold,
+        fontSize: 22,
+        color: COLORS.primary,
+        letterSpacing: 0.5,
+        marginBottom: 6,
+        textAlign: 'center',
     },
     title: {
         fontFamily: FONTS.bold,

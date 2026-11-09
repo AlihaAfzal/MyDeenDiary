@@ -109,6 +109,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
         <View style={styles.fullBackground}>
             <StatusBar style="dark" />
             <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+                <Text style={styles.brandTitle}>My Deen Diary</Text>
                 <Text style={styles.headerTitle}>Reset Password</Text>
 
                 {infoMsg !== '' && (
@@ -192,6 +193,14 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         paddingHorizontal: 24,
+    },
+    brandTitle: {
+        fontFamily: FONTS.bold,
+        fontSize: 22,
+        color: COLORS.primary,
+        letterSpacing: 0.5,
+        marginBottom: 6,
+        textAlign: 'center',
     },
     headerTitle: {
         fontFamily: FONTS.bold,

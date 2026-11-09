@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
     View,
     Text,
@@ -12,18 +12,26 @@ import {
     Platform,
     Alert,
     Dimensions,
+    RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Svg, { Circle, G } from 'react-native-svg';
 import { API_BASE_URL } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+// Circular Progress Dial Metrics
+const RING_SIZE = 96;
+const RING_STROKE = 7;
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export interface PrayerCount {
     remaining: number;
@@ -52,6 +60,7 @@ export interface MissedDateItem {
     dateStr: string;
     day: number;
     formatted: string;
+    isPrayed?: boolean;
 }
 
 interface PrayerDefinition {
@@ -69,7 +78,7 @@ const PRAYERS: PrayerDefinition[] = [
     { key: 'asr', nameEn: 'Asr', nameUr: 'عصر', rakatsEn: '4 Farz', rakatsUr: '۴ رکعت فرض', icon: 'cloud-outline' },
     { key: 'maghrib', nameEn: 'Maghrib', nameUr: 'مغرب', rakatsEn: '3 Farz', rakatsUr: '۳ رکعت فرض', icon: 'moon-outline' },
     { key: 'isha', nameEn: 'Isha', nameUr: 'عشاء', rakatsEn: '4 Farz', rakatsUr: '۴ رکعت فرض', icon: 'moon' },
-    { key: 'witr', nameEn: 'Witr', nameUr: 'وتر', rakatsEn: '3 Wajib', rakatsUr: '۳ رکعت واجب', icon: 'sparkles-outline' },
+    { key: 'witr', nameEn: 'Witr', nameUr: 'وتر', rakatsEn: '3 Wajib', rakatsUr: '۳ رکعت واجب', icon: 'moon-outline' },
 ];
 
 const DEFAULT_STATE: QazaState = {
@@ -105,11 +114,21 @@ export default function QazaScreen({ navigation }: any) {
     // History Modal State
     const [historyModalVisible, setHistoryModalVisible] = useState<boolean>(false);
 
+    // Edit History Record Modal State
+    const [editingRecord, setEditingRecord] = useState<QazaHistoryRecord | null>(null);
+    const [editPrayerName, setEditPrayerName] = useState<string>('');
+    const [editCount, setEditCount] = useState<string>('1');
+
+    // Specific Date In-Session State (for immediate active/outline feedback)
+    const [justPrayedDates, setJustPrayedDates] = useState<Record<string, boolean>>({});
+    const [userSignupDate, setUserSignupDate] = useState<string>('');
+
     // Temporary Undo Action State
     const [undoAction, setUndoAction] = useState<{
         prayerKey: keyof QazaState;
         prayerName: string;
         historyId: string;
+        resolveKey?: string;
         message?: string;
     } | null>(null);
     const [undoTimer, setUndoTimer] = useState<any>(null);
@@ -131,11 +150,24 @@ export default function QazaScreen({ navigation }: any) {
         }, [])
     );
 
+    // Guaranteed silent persistence whenever user navigates away or taps back
+    useEffect(() => {
+        const unsubscribe = navigation.addListener('beforeRemove', () => {
+            const key = getCountsKey(userEmail);
+            AsyncStorage.setItem(key, JSON.stringify(counts)).catch(() => {});
+            syncCountsToCloud(counts);
+        });
+        return unsubscribe;
+    }, [navigation, userEmail, counts]);
+
     const loadQazaData = async () => {
         try {
             setLoading(true);
             const savedEmail = (await AsyncStorage.getItem('userEmail')) || '';
             setUserEmail(savedEmail);
+
+            const savedSignup = (await AsyncStorage.getItem('userCreatedAt')) || '';
+            setUserSignupDate(savedSignup);
 
             // 1. Load counts
             const countsKey = getCountsKey(savedEmail);
@@ -201,12 +233,20 @@ export default function QazaScreen({ navigation }: any) {
             }
 
             // 4. Fetch Monthly Matrix to auto-detect missed dates
+            const localMatrixKey = `userMonthlyMatrix_${savedEmail || 'guest'}`;
+            const rawLocalMatrix = await AsyncStorage.getItem(localMatrixKey);
+            if (rawLocalMatrix) {
+                try {
+                    setMatrixLogs(JSON.parse(rawLocalMatrix));
+                } catch {}
+            }
+
             if (savedEmail) {
                 try {
                     const mRes = await fetch(`${API_BASE_URL}/monthly-matrix/${savedEmail}`);
                     const mData = await mRes.json();
                     if (mRes.ok && mData.matrix) {
-                        setMatrixLogs(mData.matrix);
+                        setMatrixLogs((prev) => ({ ...prev, ...mData.matrix }));
                     }
                 } catch {
                     // Non-blocking
@@ -219,10 +259,42 @@ export default function QazaScreen({ navigation }: any) {
         }
     };
 
+    const [refreshing, setRefreshing] = useState<boolean>(false);
+
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        await loadQazaData();
+        setRefreshing(false);
+    }, [userEmail]);
+
+    // Instant background cloud sync (eliminates dependency on manual Save button)
+    const syncCountsToCloud = async (stateToSync: QazaState) => {
+        if (!userEmail) return;
+        try {
+            const payload = {
+                email: userEmail,
+                fajr: stateToSync.fajr.remaining,
+                dhuhr: stateToSync.dhuhr.remaining,
+                asr: stateToSync.asr.remaining,
+                maghrib: stateToSync.maghrib.remaining,
+                isha: stateToSync.isha.remaining,
+                witr: stateToSync.witr.remaining,
+            };
+            await fetch(`${API_BASE_URL}/qaza/save`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+        } catch {
+            // Non-blocking background sync
+        }
+    };
+
     const persistCounts = async (nextState: QazaState) => {
         setCounts(nextState);
         const key = getCountsKey(userEmail);
         await AsyncStorage.setItem(key, JSON.stringify(nextState)).catch(() => { });
+        syncCountsToCloud(nextState);
     };
 
     const appendHistoryRecord = async (prayerKey: keyof QazaState) => {
@@ -290,12 +362,13 @@ export default function QazaScreen({ navigation }: any) {
         soundHapticService.triggerFeedback();
         if (undoTimer) clearTimeout(undoTimer);
 
-        const { prayerKey, prayerName, historyId } = undoAction;
+        const { prayerKey, prayerName, historyId, resolveKey } = undoAction;
         const cur = counts[prayerKey];
+        const isFromSectionA = Boolean(resolveKey);
         const updated: QazaState = {
             ...counts,
             [prayerKey]: {
-                remaining: cur.remaining + 1,
+                remaining: isFromSectionA ? cur.remaining : cur.remaining + 1,
                 completed: Math.max(0, cur.completed - 1),
             },
         };
@@ -308,12 +381,119 @@ export default function QazaScreen({ navigation }: any) {
         setHistory(updatedHist);
         await AsyncStorage.setItem(histKey, JSON.stringify(updatedHist)).catch(() => { });
 
+        // If it was a specific date, revert its resolved status as well
+        if (resolveKey) {
+            const nextResolved = resolvedMissedDates.filter((k) => k !== resolveKey);
+            setResolvedMissedDates(nextResolved);
+            await AsyncStorage.setItem(getResolvedDatesKey(userEmail), JSON.stringify(nextResolved)).catch(() => { });
+            setJustPrayedDates((prev) => {
+                const next = { ...prev };
+                delete next[resolveKey];
+                return next;
+            });
+        }
+
         setUndoAction(null);
         showNotice(
             isUrdu
                 ? `${prayerName} کا اندراج واپس لے لیا گیا`
                 : `${prayerName} fulfillment undone! Restored to backlog.`
         );
+    };
+
+    // Delete or Revert a historical record from History view
+    const handleDeleteHistoryRecord = (item: QazaHistoryRecord) => {
+        soundHapticService.triggerFeedback();
+        let targetKey = item.prayerKey;
+        if (!targetKey) {
+            const found = PRAYERS.find(
+                (p) =>
+                    p.nameEn.toLowerCase() === item.prayerName.toLowerCase() ||
+                    p.nameUr === item.prayerName ||
+                    item.prayerName.toLowerCase().includes(p.nameEn.toLowerCase())
+            );
+            targetKey = found?.key;
+        }
+
+        Alert.alert(
+            isUrdu ? 'قضا ریکارڈ حذف / واپسی' : 'Delete or Revert Record',
+            isUrdu
+                ? `کیا آپ "${item.prayerName}" کا اندراج قضا میں واپس شامل کرنا چاہتے ہیں یا صرف لاگ سے حذف کرنا چاہتے ہیں؟`
+                : `Would you like to revert "${item.prayerName}" back to your Qaza backlog, or delete this history entry only?`,
+            [
+                { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
+                {
+                    text: isUrdu ? 'صرف لاگ حذف کریں' : 'Delete Log Only',
+                    style: 'default',
+                    onPress: async () => {
+                        const histKey = getHistoryKey(userEmail);
+                        const updatedHist = history.filter((h) => h.id !== item.id);
+                        setHistory(updatedHist);
+                        await AsyncStorage.setItem(histKey, JSON.stringify(updatedHist)).catch(() => { });
+                        soundHapticService.triggerFeedback();
+                        showNotice(isUrdu ? 'لاگ حذف کر دیا گیا۔' : 'History entry removed.');
+                    },
+                },
+                {
+                    text: isUrdu ? 'واپس لیں (+1 قضا میں)' : 'Revert (+1 Backlog)',
+                    style: 'destructive',
+                    onPress: async () => {
+                        if (targetKey && counts[targetKey]) {
+                            const cur = counts[targetKey];
+                            const updatedCounts: QazaState = {
+                                ...counts,
+                                [targetKey]: {
+                                    remaining: cur.remaining + (item.count || 1),
+                                    completed: Math.max(0, cur.completed - (item.count || 1)),
+                                },
+                            };
+                            await persistCounts(updatedCounts);
+                        }
+
+                        const histKey = getHistoryKey(userEmail);
+                        const updatedHist = history.filter((h) => h.id !== item.id);
+                        setHistory(updatedHist);
+                        await AsyncStorage.setItem(histKey, JSON.stringify(updatedHist)).catch(() => { });
+
+                        soundHapticService.triggerFeedback();
+                        showNotice(
+                            isUrdu
+                                ? `${item.prayerName} قضا میں دوبارہ شامل کر دی گئی`
+                                : `Reverted ${item.prayerName} back into Qaza backlog.`
+                        );
+                    },
+                },
+            ]
+        );
+    };
+
+    // Open Edit History Modal
+    const handleOpenEditHistory = (item: QazaHistoryRecord) => {
+        soundHapticService.triggerFeedback();
+        setEditingRecord(item);
+        setEditPrayerName(item.prayerName);
+        setEditCount(String(item.count || 1));
+    };
+
+    // Save Edited History Record
+    const handleSaveEditHistory = async () => {
+        if (!editingRecord) return;
+        soundHapticService.triggerFeedback();
+        const parsedCount = parseInt(editCount.trim(), 10) || 1;
+        const updatedHist = history.map((h) => {
+            if (h.id === editingRecord.id) {
+                return {
+                    ...h,
+                    prayerName: editPrayerName.trim() || h.prayerName,
+                    count: parsedCount,
+                };
+            }
+            return h;
+        });
+        setHistory(updatedHist);
+        await AsyncStorage.setItem(getHistoryKey(userEmail), JSON.stringify(updatedHist)).catch(() => { });
+        setEditingRecord(null);
+        showNotice(isUrdu ? 'ہسٹری ریکارڈ اپڈیٹ ہو گیا۔' : 'History record updated successfully.');
     };
 
     // Revert a historical record from History view
@@ -410,62 +590,119 @@ export default function QazaScreen({ navigation }: any) {
         showNotice(isUrdu ? `+${amount} قضا نمازیں شامل کر دی گئیں۔` : `Added +${amount} to ${activePrayer.nameEn} backlog.`);
     };
 
+    // Helper to calculate unprayed Section A dates for any prayer key, strictly respecting user registration date
+    const getSectionAMissedDates = useCallback(
+        (prayerKey: keyof QazaState): MissedDateItem[] => {
+            const list: MissedDateItem[] = [];
+            const today = new Date();
+            const currentYear = today.getFullYear();
+            const currentMonth = today.getMonth();
+            const currentDay = today.getDate();
+
+            for (let d = 1; d < currentDay; d++) {
+                const matrixKey = `${prayerKey}_${d}`;
+                const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+                // Registration Date Boundary: do NOT mark dates prior to user's registration as auto-missed
+                if (userSignupDate && dateStr < userSignupDate) {
+                    continue;
+                }
+
+                const resolveKey = `${prayerKey}_${dateStr}`;
+                const isLoggedPrayed = !!matrixLogs[matrixKey];
+                const isResolvedLocally = resolvedMissedDates.includes(resolveKey);
+                const isJustPrayed = !!justPrayedDates[resolveKey];
+
+                if (!isLoggedPrayed && (!isResolvedLocally || isJustPrayed)) {
+                    const dateObj = new Date(currentYear, currentMonth, d);
+                    const formatted = dateObj.toLocaleDateString(isUrdu ? 'ur-PK' : 'en-US', {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                    });
+
+                    list.push({
+                        dateStr,
+                        day: d,
+                        formatted,
+                        isPrayed: isJustPrayed,
+                    });
+                }
+            }
+            return list;
+        },
+        [matrixLogs, resolvedMissedDates, justPrayedDates, userSignupDate, isUrdu]
+    );
+
     // Detect missed dates for active prayer in Section A
     const activeMissedDates = useMemo<MissedDateItem[]>(() => {
         if (!activePrayer) return [];
-
-        const list: MissedDateItem[] = [];
-        const today = new Date();
-        const currentYear = today.getFullYear();
-        const currentMonth = today.getMonth();
-        const currentDay = today.getDate();
-
-        // Check past days of the current month
-        for (let d = 1; d < currentDay; d++) {
-            const matrixKey = `${activePrayer.key}_${d}`;
-            const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-
-            // If not logged as prayed and not marked as resolved in Qaza
-            const isLoggedPrayed = !!matrixLogs[matrixKey];
-            const isResolvedLocally = resolvedMissedDates.includes(`${activePrayer.key}_${dateStr}`);
-
-            if (!isLoggedPrayed && !isResolvedLocally) {
-                const dateObj = new Date(currentYear, currentMonth, d);
-                const formatted = dateObj.toLocaleDateString(isUrdu ? 'ur-PK' : 'en-US', {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                });
-
-                list.push({
-                    dateStr,
-                    day: d,
-                    formatted,
-                });
-            }
-        }
-
-        return list;
-    }, [activePrayer, matrixLogs, resolvedMissedDates, isUrdu]);
+        return getSectionAMissedDates(activePrayer.key);
+    }, [activePrayer, getSectionAMissedDates]);
 
     // Modal Section A: Mark specific missed date as prayed
-    const handlePraySpecificDate = async (item: MissedDateItem) => {
-        if (!activePrayer) return;
+    const handlePraySpecificDate = async (item: MissedDateItem, targetPrayerKey?: keyof QazaState) => {
+        const pKey = targetPrayerKey || activePrayer?.key;
+        if (!pKey) return;
+        const prayerDef = PRAYERS.find((p) => p.key === pKey);
+        const prayerNameEn = prayerDef ? prayerDef.nameEn : pKey;
+        const prayerNameUr = prayerDef ? prayerDef.nameUr : pKey;
 
         soundHapticService.triggerFeedback();
+        const resolveKey = `${pKey}_${item.dateStr}`;
+
+        // If ALREADY marked as prayed in this session, tapping it acts as quick reverse/undo
+        if (item.isPrayed || justPrayedDates[resolveKey]) {
+            const cur = counts[pKey];
+            const updated: QazaState = {
+                ...counts,
+                [pKey]: {
+                    ...cur,
+                    completed: Math.max(0, cur.completed - 1),
+                },
+            };
+            await persistCounts(updated);
+
+            // Revert resolved state
+            const nextResolved = resolvedMissedDates.filter((k) => k !== resolveKey);
+            setResolvedMissedDates(nextResolved);
+            await AsyncStorage.setItem(getResolvedDatesKey(userEmail), JSON.stringify(nextResolved)).catch(() => { });
+            setJustPrayedDates((prev) => {
+                const next = { ...prev };
+                delete next[resolveKey];
+                return next;
+            });
+
+            // Revert last matching history
+            const histKey = getHistoryKey(userEmail);
+            const targetEntry = history.find((h) => h.prayerName.includes(item.formatted));
+            if (targetEntry) {
+                const updatedHist = history.filter((h) => h.id !== targetEntry.id);
+                setHistory(updatedHist);
+                await AsyncStorage.setItem(histKey, JSON.stringify(updatedHist)).catch(() => { });
+            }
+
+            if (undoTimer) clearTimeout(undoTimer);
+            setUndoAction(null);
+            showNotice(isUrdu ? `${item.formatted} کی نماز کا اندراج منسوخ کر دیا گیا۔` : `Reverted ${item.formatted}!`);
+            return;
+        }
 
         // Mark date as resolved locally
-        const resolveKey = `${activePrayer.key}_${item.dateStr}`;
         const nextResolved = [...resolvedMissedDates, resolveKey];
         setResolvedMissedDates(nextResolved);
         await AsyncStorage.setItem(getResolvedDatesKey(userEmail), JSON.stringify(nextResolved)).catch(() => { });
 
-        // Decrement remaining (if > 0) and increment completed
-        const cur = counts[activePrayer.key];
+        setJustPrayedDates((prev) => ({
+            ...prev,
+            [resolveKey]: true,
+        }));
+
+        const cur = counts[pKey];
         const updated: QazaState = {
             ...counts,
-            [activePrayer.key]: {
-                remaining: Math.max(0, cur.remaining - 1),
+            [pKey]: {
+                ...cur,
                 completed: cur.completed + 1,
             },
         };
@@ -475,7 +712,8 @@ export default function QazaScreen({ navigation }: any) {
         const now = new Date();
         const newRecord: QazaHistoryRecord = {
             id: `${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
-            prayerName: `${isUrdu ? activePrayer.nameUr : activePrayer.nameEn} (${item.formatted})`,
+            prayerKey: pKey,
+            prayerName: `${isUrdu ? prayerNameUr : prayerNameEn} (${item.formatted})`,
             timestamp: Date.now(),
             dateString: now.toISOString().split('T')[0],
             count: 1,
@@ -483,6 +721,20 @@ export default function QazaScreen({ navigation }: any) {
         const updatedHistory = [newRecord, ...history];
         setHistory(updatedHistory);
         await AsyncStorage.setItem(getHistoryKey(userEmail), JSON.stringify(updatedHistory)).catch(() => { });
+
+        // Set temporary Undo snackbar
+        if (undoTimer) clearTimeout(undoTimer);
+        setUndoAction({
+            prayerKey: pKey,
+            prayerName: `${isUrdu ? prayerNameUr : prayerNameEn} (${item.formatted})`,
+            historyId: newRecord.id,
+            resolveKey,
+            message: isUrdu ? `${item.formatted} ادا کی گئی` : `${item.formatted} marked as prayed.`,
+        });
+        const timer = setTimeout(() => {
+            setUndoAction(null);
+        }, 6000);
+        setUndoTimer(timer);
 
         // Optional non-blocking cloud update for monthly progress
         if (userEmail) {
@@ -492,12 +744,22 @@ export default function QazaScreen({ navigation }: any) {
                 body: JSON.stringify({
                     email: userEmail,
                     date_str: item.dateStr,
-                    [activePrayer.key]: true,
+                    [pKey]: true,
                 }),
             }).catch(() => { });
         }
 
         showNotice(isUrdu ? `${item.formatted} کی نماز ادا ہو گئی۔` : `Marked ${item.formatted} as prayed!`);
+    };
+
+    // Unified quick action: resolves Section A pending dates first, then falls back to Section B historic backlog
+    const handleQuickUnifiedMadeUp = async (prayerKey: keyof QazaState) => {
+        const secAUnprayed = getSectionAMissedDates(prayerKey).filter((d) => !d.isPrayed);
+        if (secAUnprayed.length > 0) {
+            await handlePraySpecificDate(secAUnprayed[0], prayerKey);
+        } else {
+            await handleQuickMadeUp(prayerKey);
+        }
     };
 
     // Cloud Sync
@@ -559,11 +821,53 @@ export default function QazaScreen({ navigation }: any) {
         );
     };
 
-    // Hero Progress Metrics Calculations
-    const totalMissed = Object.values(counts).reduce((acc, p) => acc + p.remaining, 0);
-    const totalCovered = Object.values(counts).reduce((acc, p) => acc + p.completed, 0);
-    const totalPrayers = totalMissed + totalCovered;
-    const overallPercent = totalPrayers > 0 ? Math.round((totalCovered / totalPrayers) * 100) : 0;
+    // Hero Progress Metrics Calculations (Real-Time Synchronized: Section A Unprayed + Section B Backlog)
+    const effectiveStats = useMemo(() => {
+        const sectionAUnprayedCount = PRAYERS.reduce((acc, p) => {
+            const unprayed = getSectionAMissedDates(p.key).filter((d) => !d.isPrayed).length;
+            return acc + unprayed;
+        }, 0);
+
+        const sectionBHistoricCount = PRAYERS.reduce((acc, p) => {
+            return acc + (counts[p.key]?.remaining || 0);
+        }, 0);
+
+        const fromCounts = PRAYERS.reduce((acc, p) => acc + (counts[p.key]?.completed || 0), 0);
+        const fromHistory = history.reduce((acc, r) => acc + (r.count || 1), 0);
+        const fulfilledCount = Math.max(fromCounts, fromHistory);
+
+        const totalMissed = (sectionAUnprayedCount || 0) + (sectionBHistoricCount || 0);
+        const totalCompleted = fulfilledCount || 0;
+        const totalSum = totalMissed + totalCompleted;
+
+        const progressPercentage = (totalCompleted === 0 || totalSum === 0)
+            ? 0
+            : Math.min(100, Math.max(0, Math.round((totalCompleted / totalSum) * 100)));
+
+        return {
+            sectionAUnprayedCount,
+            sectionBHistoricCount,
+            totalMissed,
+            totalCompleted,
+            totalSum,
+            progressPercentage,
+        };
+    }, [counts, getSectionAMissedDates, history]);
+
+    const {
+        sectionAUnprayedCount,
+        sectionBHistoricCount,
+        totalMissed,
+        totalCompleted,
+        totalSum,
+        progressPercentage,
+    } = effectiveStats;
+
+    // Stroke Dashoffset for circular progress ring (matches progressPercentage / 100)
+    const strokeDashoffset = RING_CIRCUMFERENCE - (progressPercentage / 100) * RING_CIRCUMFERENCE;
+
+    // Strict percentage text: strictly "0%" if totalCompleted === 0 and totalMissed > 0
+    const progressText = (totalCompleted === 0 && totalMissed > 0) ? '0%' : `${progressPercentage}%`;
 
     // Weekly Made Up (Records logged in last 7 days)
     const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -697,7 +1001,18 @@ export default function QazaScreen({ navigation }: any) {
                     </View>
                 )}
 
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.scrollContent}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            tintColor={colors.primary}
+                            colors={[colors.primary]}
+                        />
+                    }
+                >
                     {/* Subtitle / Motivational Quote */}
                     <Text style={[styles.motivationalQuote, { fontFamily: fonts.medium, color: isDark ? colors.secondaryText : '#6B7280', includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
                         {isUrdu
@@ -710,15 +1025,40 @@ export default function QazaScreen({ navigation }: any) {
                         <View style={styles.heroTopRow}>
                             {/* Left Side: Circular Progress Indicator */}
                             <View style={styles.ringWrapper}>
-                                <View style={[styles.ringOuter, { borderColor: isDark ? '#2A3833' : '#E8ECEF' }]}>
-                                    <View style={[styles.ringInner, { borderColor: colors.primary, backgroundColor: colors.surface }]}>
-                                        <Text style={[styles.ringPercentText, { color: colors.primary, fontFamily: fonts.bold }]}>
-                                            %{overallPercent}
-                                        </Text>
-                                        <Text style={[styles.ringLabelText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
-                                            {isUrdu ? 'مجموعی' : 'Overall'}
-                                        </Text>
-                                    </View>
+                                <Svg width={RING_SIZE} height={RING_SIZE}>
+                                    <G rotation="-90" origin={`${RING_SIZE / 2}, ${RING_SIZE / 2}`}>
+                                        {/* Background Track */}
+                                        <Circle
+                                            cx={RING_SIZE / 2}
+                                            cy={RING_SIZE / 2}
+                                            r={RING_RADIUS}
+                                            stroke={isDark ? '#26332E' : '#E8ECEF'}
+                                            strokeWidth={RING_STROKE}
+                                            fill="none"
+                                        />
+                                        {/* Active Progress Stroke */}
+                                        <Circle
+                                            cx={RING_SIZE / 2}
+                                            cy={RING_SIZE / 2}
+                                            r={RING_RADIUS}
+                                            stroke={colors.primary}
+                                            strokeWidth={RING_STROKE}
+                                            strokeDasharray={RING_CIRCUMFERENCE}
+                                            strokeDashoffset={strokeDashoffset}
+                                            strokeLinecap="round"
+                                            fill="none"
+                                        />
+                                    </G>
+                                </Svg>
+
+                                {/* Centered Percentage Inside Ring */}
+                                <View style={styles.ringInnerContent}>
+                                    <Text style={[styles.ringPercentText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                        {progressText}
+                                    </Text>
+                                    <Text style={[styles.ringLabelText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                        {isUrdu ? 'مجموعی' : 'Overall'}
+                                    </Text>
                                 </View>
                             </View>
 
@@ -744,7 +1084,7 @@ export default function QazaScreen({ navigation }: any) {
                                         </Text>
                                     </View>
                                     <Text style={[styles.metricBadgeValue, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }]}>
-                                        {loading ? '...' : totalCovered}
+                                        {loading ? '...' : totalCompleted}
                                     </Text>
                                 </View>
 
@@ -766,10 +1106,10 @@ export default function QazaScreen({ navigation }: any) {
                         <View style={styles.horizontalBarWrap}>
                             <View style={styles.horizontalBarHeader}>
                                 <Text style={[styles.horizontalBarText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 14, lineHeight: 20 }]}>
-                                    {totalCovered} {isUrdu ? 'از' : 'of'} {totalPrayers} {isUrdu ? 'مکمل' : 'completed'}
+                                    {totalCompleted} {isUrdu ? 'از' : 'of'} {totalSum} {isUrdu ? 'مکمل' : 'completed'}
                                 </Text>
                                 <Text style={[styles.horizontalBarPercent, { color: colors.primary, fontFamily: fonts.bold }]}>
-                                    {overallPercent}%
+                                    {progressText}
                                 </Text>
                             </View>
                             <View style={[styles.progressBarTrack, { backgroundColor: isDark ? '#2A3833' : '#E8ECEF' }]}>
@@ -777,7 +1117,7 @@ export default function QazaScreen({ navigation }: any) {
                                     style={[
                                         styles.progressBarFill,
                                         {
-                                            width: `${Math.min(100, Math.max(0, overallPercent))}%`,
+                                            width: `${Math.min(100, Math.max(0, progressPercentage))}%`,
                                             backgroundColor: colors.primary,
                                         },
                                     ]}
@@ -853,8 +1193,10 @@ export default function QazaScreen({ navigation }: any) {
                     {/* Responsive 2-Column Grid */}
                     <View style={styles.gridContainer}>
                         {PRAYERS.map((prayer) => {
-                            const item = counts[prayer.key];
-                            const isZero = item.remaining <= 0;
+                            const secAUnprayedList = getSectionAMissedDates(prayer.key).filter((d) => !d.isPrayed);
+                            const effectiveRemaining = (counts[prayer.key]?.remaining || 0) + secAUnprayedList.length;
+                            const effectiveCompleted = counts[prayer.key]?.completed || 0;
+                            const isZero = effectiveRemaining <= 0;
 
                             return (
                                 <TouchableOpacity
@@ -895,10 +1237,10 @@ export default function QazaScreen({ navigation }: any) {
 
                                     <View style={styles.gridStatusArea}>
                                         <Text style={[styles.gridStatusText, { color: isZero ? colors.primary : '#8E9AA0', fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                            {item.remaining} {isUrdu ? 'باقی' : 'remaining'}
+                                            {effectiveRemaining} {isUrdu ? 'باقی' : 'remaining'}
                                         </Text>
                                         <Text style={[styles.gridCoveredSub, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
-                                            {item.completed} {isUrdu ? 'ادا شدہ' : 'covered'}
+                                            {effectiveCompleted} {isUrdu ? 'ادا شدہ' : 'covered'}
                                         </Text>
                                     </View>
 
@@ -915,7 +1257,7 @@ export default function QazaScreen({ navigation }: any) {
                                             },
                                         ]}
                                         disabled={isZero}
-                                        onPress={() => handleQuickMadeUp(prayer.key)}
+                                        onPress={() => handleQuickUnifiedMadeUp(prayer.key)}
                                         activeOpacity={0.7}
                                     >
                                         <Ionicons
@@ -944,25 +1286,6 @@ export default function QazaScreen({ navigation }: any) {
                             );
                         })}
                     </View>
-
-                    {/* Bottom Save Action */}
-                    <TouchableOpacity
-                        style={[styles.saveAllButton, { backgroundColor: colors.primary }]}
-                        onPress={handleSaveChanges}
-                        disabled={syncing}
-                        activeOpacity={0.85}
-                    >
-                        {syncing ? (
-                            <ActivityIndicator color="#FFFFFF" />
-                        ) : (
-                            <>
-                                <Ionicons name="checkmark-done" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-                                <Text style={[styles.saveAllButtonText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                                    {isUrdu ? 'محفوظ کریں' : 'Save Changes'}
-                                </Text>
-                            </>
-                        )}
-                    </TouchableOpacity>
                 </ScrollView>
 
                 {/* Floating Undo Snackbar for quick accidental taps */}
@@ -985,11 +1308,14 @@ export default function QazaScreen({ navigation }: any) {
             </View>
 
             {/* =========================================================================
-                DETAILED PRAYER MODAL (Sections A, B, and C)
+                DETAILED PRAYER MODAL (Standardized Bottom Sheet)
                ========================================================================= */}
-            <Modal visible={detailModalVisible} transparent={true} animationType="fade" onRequestClose={() => setDetailModalVisible(false)}>
+            <Modal visible={detailModalVisible} transparent={true} animationType="slide" onRequestClose={() => setDetailModalVisible(false)}>
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
                     <View style={[styles.detailModalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        {/* Centered Grab Handle Bar */}
+                        <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
                         {/* Header */}
                         <View style={[styles.detailModalHeader, { borderBottomColor: colors.borderLight }]}>
                             <View style={{ flex: 1 }}>
@@ -1049,13 +1375,36 @@ export default function QazaScreen({ navigation }: any) {
                                                             </Text>
                                                         </View>
                                                         <TouchableOpacity
-                                                            style={[styles.prayedDateBtn, { backgroundColor: colors.primary }]}
+                                                            style={[
+                                                                styles.prayedDateBtn,
+                                                                dItem.isPrayed ? styles.prayedDateBtnFilled : styles.prayedDateBtnOutline,
+                                                                dItem.isPrayed
+                                                                    ? { backgroundColor: '#10B981', borderColor: '#10B981' }
+                                                                    : { backgroundColor: 'transparent', borderColor: colors.primary, borderWidth: 1.5 },
+                                                            ]}
                                                             onPress={() => handlePraySpecificDate(dItem)}
                                                             activeOpacity={0.8}
                                                         >
-                                                            <Ionicons name="checkmark" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-                                                            <Text style={[styles.prayedDateBtnText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                                                {isUrdu ? 'ادا کی' : 'Prayed'}
+                                                            <Ionicons
+                                                                name={dItem.isPrayed ? 'checkmark-circle' : 'ellipse-outline'}
+                                                                size={14}
+                                                                color={dItem.isPrayed ? '#FFFFFF' : colors.primary}
+                                                                style={{ marginRight: 4 }}
+                                                            />
+                                                            <Text
+                                                                style={[
+                                                                    styles.prayedDateBtnText,
+                                                                    {
+                                                                        color: dItem.isPrayed ? '#FFFFFF' : colors.primary,
+                                                                        fontFamily: fonts.bold,
+                                                                        includeFontPadding: false,
+                                                                    },
+                                                                    isUrdu && { fontSize: 13.5 },
+                                                                ]}
+                                                            >
+                                                                {dItem.isPrayed
+                                                                    ? (isUrdu ? 'ادا کی گئی ✓' : 'Prayed ✓')
+                                                                    : (isUrdu ? 'قضا باقی (ادا کریں)' : 'Mark Prayed')}
                                                             </Text>
                                                         </TouchableOpacity>
                                                     </View>
@@ -1173,16 +1522,37 @@ export default function QazaScreen({ navigation }: any) {
                                 </>
                             )}
                         </ScrollView>
+
+                        {/* Floating Undo Snackbar inside Modal */}
+                        {undoAction && (
+                            <View style={[styles.undoSnackbar, styles.undoSnackbarInModal, { backgroundColor: isDark ? '#1F2937' : '#111827' }]}>
+                                <View style={styles.undoSnackbarLeft}>
+                                    <Ionicons name="checkmark-circle" size={18} color="#10B981" style={{ marginRight: 8 }} />
+                                    <Text style={[styles.undoSnackbarText, { color: '#FFFFFF', fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]} numberOfLines={1}>
+                                        {undoAction.message}
+                                    </Text>
+                                </View>
+                                <TouchableOpacity style={styles.undoButton} onPress={handleUndoLastAction} activeOpacity={0.8}>
+                                    <Ionicons name="arrow-undo" size={14} color="#FBBF24" style={{ marginRight: 4 }} />
+                                    <Text style={[styles.undoButtonText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                        {isUrdu ? 'واپس لیں' : 'Undo'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
 
             {/* =========================================================================
-                HISTORY LOG MODAL (Chronological: Today, Yesterday, Earlier)
+                HISTORY LOG MODAL (Standardized Bottom Sheet)
                ========================================================================= */}
             <Modal visible={historyModalVisible} transparent={true} animationType="slide" onRequestClose={() => setHistoryModalVisible(false)}>
                 <SafeAreaView style={styles.historyModalOverlay}>
                     <View style={[styles.historyModalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        {/* Centered Grab Handle Bar */}
+                        <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
                         {/* Header */}
                         <View style={[styles.historyModalHeader, { borderBottomColor: colors.borderLight }]}>
                             <View style={styles.historyHeaderLeft}>
@@ -1231,22 +1601,34 @@ export default function QazaScreen({ navigation }: any) {
                                                     </View>
                                                     <View style={{ flex: 1 }}>
                                                         <Text style={[styles.historyItemText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
-                                                            {item.prayerName} • 1 {isUrdu ? 'ادا کی' : 'made up'}
+                                                            {item.prayerName} • {item.count || 1} {isUrdu ? 'ادا کی' : 'made up'}
                                                         </Text>
                                                         <Text style={[styles.historyItemTime, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                                             {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                         </Text>
                                                     </View>
-                                                    <TouchableOpacity
-                                                        style={[styles.historyRevertBtn, { borderColor: colors.borderLight }]}
-                                                        onPress={() => handleRevertHistoryRecord(item)}
-                                                        activeOpacity={0.7}
-                                                    >
-                                                        <Ionicons name="arrow-undo-outline" size={13} color={colors.secondaryText} style={{ marginRight: 3 }} />
-                                                        <Text style={[styles.historyRevertBtnText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
-                                                            {isUrdu ? 'واپس لیں' : 'Revert'}
-                                                        </Text>
-                                                    </TouchableOpacity>
+                                                    <View style={styles.historyActionsRow}>
+                                                        <TouchableOpacity
+                                                            style={[styles.historyActionBtn, { borderColor: colors.borderLight, backgroundColor: colors.surface }]}
+                                                            onPress={() => handleOpenEditHistory(item)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <Ionicons name="create-outline" size={13} color={colors.primary} style={{ marginRight: 3 }} />
+                                                            <Text style={[styles.historyActionBtnText, { color: colors.primary, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
+                                                                {isUrdu ? 'ترمیم' : 'Edit'}
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity
+                                                            style={[styles.historyActionBtn, { borderColor: isDark ? '#7F1D1D' : '#FEE2E2', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2' }]}
+                                                            onPress={() => handleDeleteHistoryRecord(item)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <Ionicons name="trash-outline" size={13} color={colors.danger} style={{ marginRight: 3 }} />
+                                                            <Text style={[styles.historyActionBtnText, { color: colors.danger, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
+                                                                {isUrdu ? 'حذف' : 'Delete'}
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                    </View>
                                                 </View>
                                             ))}
                                         </View>
@@ -1268,22 +1650,34 @@ export default function QazaScreen({ navigation }: any) {
                                                     </View>
                                                     <View style={{ flex: 1 }}>
                                                         <Text style={[styles.historyItemText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
-                                                            {item.prayerName} • 1 {isUrdu ? 'ادا کی' : 'made up'}
+                                                            {item.prayerName} • {item.count || 1} {isUrdu ? 'ادا کی' : 'made up'}
                                                         </Text>
                                                         <Text style={[styles.historyItemTime, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                                             {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                         </Text>
                                                     </View>
-                                                    <TouchableOpacity
-                                                        style={[styles.historyRevertBtn, { borderColor: colors.borderLight }]}
-                                                        onPress={() => handleRevertHistoryRecord(item)}
-                                                        activeOpacity={0.7}
-                                                    >
-                                                        <Ionicons name="arrow-undo-outline" size={13} color={colors.secondaryText} style={{ marginRight: 3 }} />
-                                                        <Text style={[styles.historyRevertBtnText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
-                                                            {isUrdu ? 'واپس لیں' : 'Revert'}
-                                                        </Text>
-                                                    </TouchableOpacity>
+                                                    <View style={styles.historyActionsRow}>
+                                                        <TouchableOpacity
+                                                            style={[styles.historyActionBtn, { borderColor: colors.borderLight, backgroundColor: colors.surface }]}
+                                                            onPress={() => handleOpenEditHistory(item)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <Ionicons name="create-outline" size={13} color={colors.primary} style={{ marginRight: 3 }} />
+                                                            <Text style={[styles.historyActionBtnText, { color: colors.primary, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
+                                                                {isUrdu ? 'ترمیم' : 'Edit'}
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity
+                                                            style={[styles.historyActionBtn, { borderColor: isDark ? '#7F1D1D' : '#FEE2E2', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2' }]}
+                                                            onPress={() => handleDeleteHistoryRecord(item)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <Ionicons name="trash-outline" size={13} color={colors.danger} style={{ marginRight: 3 }} />
+                                                            <Text style={[styles.historyActionBtnText, { color: colors.danger, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
+                                                                {isUrdu ? 'حذف' : 'Delete'}
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                    </View>
                                                 </View>
                                             ))}
                                         </View>
@@ -1305,22 +1699,34 @@ export default function QazaScreen({ navigation }: any) {
                                                     </View>
                                                     <View style={{ flex: 1 }}>
                                                         <Text style={[styles.historyItemText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
-                                                            {item.prayerName} • 1 {isUrdu ? 'ادا کی' : 'made up'}
+                                                            {item.prayerName} • {item.count || 1} {isUrdu ? 'ادا کی' : 'made up'}
                                                         </Text>
                                                         <Text style={[styles.historyItemTime, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                                             {item.dateString} - {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                         </Text>
                                                     </View>
-                                                    <TouchableOpacity
-                                                        style={[styles.historyRevertBtn, { borderColor: colors.borderLight }]}
-                                                        onPress={() => handleRevertHistoryRecord(item)}
-                                                        activeOpacity={0.7}
-                                                    >
-                                                        <Ionicons name="arrow-undo-outline" size={13} color={colors.secondaryText} style={{ marginRight: 3 }} />
-                                                        <Text style={[styles.historyRevertBtnText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
-                                                            {isUrdu ? 'واپس لیں' : 'Revert'}
-                                                        </Text>
-                                                    </TouchableOpacity>
+                                                    <View style={styles.historyActionsRow}>
+                                                        <TouchableOpacity
+                                                            style={[styles.historyActionBtn, { borderColor: colors.borderLight, backgroundColor: colors.surface }]}
+                                                            onPress={() => handleOpenEditHistory(item)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <Ionicons name="create-outline" size={13} color={colors.primary} style={{ marginRight: 3 }} />
+                                                            <Text style={[styles.historyActionBtnText, { color: colors.primary, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
+                                                                {isUrdu ? 'ترمیم' : 'Edit'}
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity
+                                                            style={[styles.historyActionBtn, { borderColor: isDark ? '#7F1D1D' : '#FEE2E2', backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2' }]}
+                                                            onPress={() => handleDeleteHistoryRecord(item)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <Ionicons name="trash-outline" size={13} color={colors.danger} style={{ marginRight: 3 }} />
+                                                            <Text style={[styles.historyActionBtnText, { color: colors.danger, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
+                                                                {isUrdu ? 'حذف' : 'Delete'}
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                    </View>
                                                 </View>
                                             ))}
                                         </View>
@@ -1342,6 +1748,94 @@ export default function QazaScreen({ navigation }: any) {
                         </ScrollView>
                     </View>
                 </SafeAreaView>
+            </Modal>
+
+            {/* =========================================================================
+                EDIT HISTORY RECORD MODAL (Standardized Bottom Sheet)
+               ========================================================================= */}
+            <Modal visible={editingRecord !== null} transparent={true} animationType="slide" onRequestClose={() => setEditingRecord(null)}>
+                <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+                    <View style={[styles.editModalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        {/* Centered Grab Handle Bar */}
+                        <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
+                        <View style={styles.editModalHeader}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                <Ionicons name="create-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
+                                <Text style={[styles.editModalTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18 }]}>
+                                    {isUrdu ? 'ہسٹری ریکارڈ میں ترمیم کریں' : 'Edit History Entry'}
+                                </Text>
+                            </View>
+                            <TouchableOpacity onPress={() => setEditingRecord(null)} style={{ padding: 4 }} activeOpacity={0.7}>
+                                <Ionicons name="close" size={22} color={colors.secondaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <Text style={[styles.editFieldLabel, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                            {isUrdu ? 'نماز کا نام / تفصیل:' : 'Prayer / Label:'}
+                        </Text>
+                        <TextInput
+                            style={[
+                                styles.editModalInput,
+                                {
+                                    backgroundColor: colors.background,
+                                    borderColor: colors.border,
+                                    color: colors.text,
+                                    fontFamily: fonts.regular,
+                                    includeFontPadding: false,
+                                },
+                            ]}
+                            value={editPrayerName}
+                            onChangeText={setEditPrayerName}
+                            placeholder={isUrdu ? 'نماز کا نام درج کریں' : 'Enter prayer name'}
+                            placeholderTextColor={colors.textPlaceholder}
+                        />
+
+                        <Text style={[styles.editFieldLabel, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false, marginTop: 12 }, isUrdu && { fontSize: 13 }]}>
+                            {isUrdu ? 'ادا شدہ تعداد:' : 'Prayed Count:'}
+                        </Text>
+                        <TextInput
+                            style={[
+                                styles.editModalInput,
+                                {
+                                    backgroundColor: colors.background,
+                                    borderColor: colors.border,
+                                    color: colors.text,
+                                    fontFamily: fonts.regular,
+                                    includeFontPadding: false,
+                                },
+                            ]}
+                            value={editCount}
+                            onChangeText={setEditCount}
+                            keyboardType="numeric"
+                            placeholder="1"
+                            placeholderTextColor={colors.textPlaceholder}
+                        />
+
+                        <View style={styles.editModalButtonsRow}>
+                            <TouchableOpacity
+                                style={[styles.editModalCancelBtn, { borderColor: colors.border }]}
+                                onPress={() => setEditingRecord(null)}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={[styles.editModalCancelText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
+                                    {isUrdu ? 'منسوخ' : 'Cancel'}
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[styles.editModalSaveBtn, { backgroundColor: colors.primary }]}
+                                onPress={handleSaveEditHistory}
+                                activeOpacity={0.8}
+                            >
+                                <Ionicons name="checkmark" size={16} color="#FFFFFF" style={{ marginRight: 4 }} />
+                                <Text style={[styles.editModalSaveText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
+                                    {isUrdu ? 'محفوظ کریں' : 'Save'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </KeyboardAvoidingView>
             </Modal>
         </View>
     );
@@ -1410,34 +1904,29 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     ringWrapper: {
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    ringOuter: {
         width: 96,
         height: 96,
-        borderRadius: 48,
-        borderWidth: 4,
-        alignItems: 'center',
         justifyContent: 'center',
-        padding: 3,
+        alignItems: 'center',
+        position: 'relative',
     },
-    ringInner: {
-        width: '100%',
-        height: '100%',
-        borderRadius: 42,
-        borderWidth: 2,
-        alignItems: 'center',
+    ringInnerContent: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
         justifyContent: 'center',
+        alignItems: 'center',
     },
     ringPercentText: {
         fontSize: 20,
         lineHeight: 24,
     },
     ringLabelText: {
-        fontSize: 9.5,
+        fontSize: 10,
         letterSpacing: 0.3,
-        marginTop: -1,
+        marginTop: 0,
     },
     metricsColumn: {
         flex: 1,
@@ -1620,6 +2109,17 @@ const styles = StyleSheet.create({
     quickActionBtnText: {
         fontSize: 12,
     },
+    autoSaveNoticeRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginHorizontal: 16,
+        marginTop: 14,
+        marginBottom: 6,
+    },
+    autoSaveNoticeText: {
+        fontSize: 12.5,
+    },
     saveAllButton: {
         height: 50,
         flexDirection: 'row',
@@ -1636,17 +2136,25 @@ const styles = StyleSheet.create({
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.65)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 32,
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
+        justifyContent: 'flex-end',
+    },
+    sheetGrabHandle: {
+        width: 44,
+        height: 5,
+        borderRadius: 2.5,
+        alignSelf: 'center',
+        marginVertical: 10,
     },
     detailModalCard: {
         width: '100%',
-        maxHeight: '88%',
-        borderRadius: 18,
-        padding: 18,
+        maxHeight: '85%',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+        paddingHorizontal: 18,
+        paddingBottom: 28,
         borderWidth: 1,
     },
     detailModalHeader: {
@@ -1791,12 +2299,14 @@ const styles = StyleSheet.create({
     historyModalCard: {
         width: '100%',
         maxHeight: '85%',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
         borderWidth: 1,
         paddingHorizontal: 18,
-        paddingTop: 16,
-        paddingBottom: 24,
+        paddingTop: 8,
+        paddingBottom: 28,
     },
     historyModalHeader: {
         flexDirection: 'row',
@@ -1928,5 +2438,100 @@ const styles = StyleSheet.create({
     undoButtonText: {
         fontSize: 12.5,
         color: '#FBBF24',
+    },
+    undoSnackbarInModal: {
+        bottom: 16,
+        left: 12,
+        right: 12,
+        zIndex: 999,
+        elevation: 10,
+    },
+    prayedDateBtnOutline: {
+        backgroundColor: 'transparent',
+        borderWidth: 1.5,
+    },
+    prayedDateBtnFilled: {
+        backgroundColor: '#10B981',
+        borderWidth: 1.5,
+        borderColor: '#10B981',
+    },
+    historyActionsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginLeft: 8,
+    },
+    historyActionBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 8,
+        paddingVertical: 5,
+        borderRadius: 6,
+        borderWidth: 1,
+    },
+    historyActionBtnText: {
+        fontSize: 11.5,
+    },
+    editModalCard: {
+        width: '100%',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+        paddingHorizontal: 20,
+        paddingTop: 8,
+        paddingBottom: 32,
+        borderWidth: 1,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 10,
+        elevation: 8,
+    },
+    editModalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 16,
+    },
+    editModalTitle: {
+        fontSize: 17,
+    },
+    editFieldLabel: {
+        fontSize: 12.5,
+        marginBottom: 6,
+    },
+    editModalInput: {
+        borderWidth: 1,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        fontSize: 14,
+    },
+    editModalButtonsRow: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        marginTop: 20,
+        gap: 10,
+    },
+    editModalCancelBtn: {
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 8,
+        borderWidth: 1,
+    },
+    editModalCancelText: {
+        fontSize: 13.5,
+    },
+    editModalSaveBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    editModalSaveText: {
+        fontSize: 13.5,
+        color: '#FFFFFF',
     },
 });

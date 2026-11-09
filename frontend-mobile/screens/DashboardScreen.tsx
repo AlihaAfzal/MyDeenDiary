@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -8,6 +8,10 @@ import {
     TextInput,
     ActivityIndicator,
     Image,
+    Modal,
+    KeyboardAvoidingView,
+    Platform,
+    Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +19,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from './config';
+import {
+    getLocalDateStr,
+    getEmailKey,
+    loadTodayPrayers,
+    loadTodayAzkar,
+    savePrayerCheck,
+    saveAzkarCheck,
+    saveCustomHabitCheck,
+} from '../services/trackingService';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
@@ -23,8 +36,83 @@ import { getDailyAyah } from '../data/dailyAyahs';
 import { getUnreadNotificationCount, registerNotificationReceivedListener } from '../services/notificationService';
 import SideDrawer from '../components/SideDrawer';
 import WalkthroughModal from '../components/WalkthroughModal';
+import { MOOD_OPTIONS, LETTER_PROMPTS, getHijriDateString, LetterMood } from './ReflectionDiaryScreen';
+import {
+    calculateLivePrayerTimes,
+    scheduleDailyPrayerAlerts,
+    CalculatedPrayerTimes,
+    PrayerKey,
+} from '../services/prayerTimeService';
 
 const PRAYERS_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+const PRAYER_DETAILS: Record<string, {
+    titleEn: string;
+    titleUr: string;
+    icon: string;
+    rakatsEn: string;
+    rakatsUr: string;
+    breakdownEn: string;
+    breakdownUr: string;
+    timeEn: string;
+    timeUr: string;
+}> = {
+    fajr: {
+        titleEn: 'Fajr',
+        titleUr: 'فجر',
+        icon: 'sunny-outline',
+        rakatsEn: '4 Rakats Total',
+        rakatsUr: 'کل ۴ رکعات',
+        breakdownEn: '2 Sunnah Muakkadah + 2 Farz',
+        breakdownUr: '۲ رکعت سنت مؤکدہ + ۲ رکعت فرض',
+        timeEn: 'Dawn until just before sunrise',
+        timeUr: 'صبح صادق سے طلوع آفتاب سے پہلے تک',
+    },
+    dhuhr: {
+        titleEn: 'Dhuhr',
+        titleUr: 'ظہر',
+        icon: 'sunny',
+        rakatsEn: '12 Rakats Total',
+        rakatsUr: 'کل ۱۲ رکعات',
+        breakdownEn: '4 Sunnah Muakkadah + 4 Farz + 2 Sunnah Muakkadah + 2 Nafl',
+        breakdownUr: '۴ رکعت سنت مؤکدہ + ۴ رکعت فرض + ۲ سنت مؤکدہ + ۲ نفل',
+        timeEn: 'After midday until mid-afternoon',
+        timeUr: 'زوال آفتاب کے بعد سے عصر تک',
+    },
+    asr: {
+        titleEn: 'Asr',
+        titleUr: 'عصر',
+        icon: 'cloud-outline',
+        rakatsEn: '8 Rakats Total',
+        rakatsUr: 'کل ۸ رکعات',
+        breakdownEn: '4 Sunnah Ghair Muakkadah + 4 Farz',
+        breakdownUr: '۴ رکعت سنت غیر مؤکدہ + ۴ رکعت فرض',
+        timeEn: 'Late afternoon until sunset',
+        timeUr: 'سایہ دو مثل ہونے سے غروب آفتاب تک',
+    },
+    maghrib: {
+        titleEn: 'Maghrib',
+        titleUr: 'مغرب',
+        icon: 'moon-outline',
+        rakatsEn: '7 Rakats Total',
+        rakatsUr: 'کل ۷ رکعات',
+        breakdownEn: '3 Farz + 2 Sunnah Muakkadah + 2 Nafl',
+        breakdownUr: '۳ رکعت فرض + ۲ سنت مؤکدہ + ۲ نفل',
+        timeEn: 'Immediately after sunset',
+        timeUr: 'غروب آفتاب کے فوراً بعد شفق غائب ہونے تک',
+    },
+    isha: {
+        titleEn: 'Isha',
+        titleUr: 'عشاء',
+        icon: 'moon',
+        rakatsEn: '17 Rakats Total',
+        rakatsUr: 'کل ۱۷ رکعات',
+        breakdownEn: '4 Sunnah + 4 Farz + 2 Sunnah + 2 Nafl + 3 Witr Wajib + 2 Nafl',
+        breakdownUr: '۴ سنت + ۴ فرض + ۲ سنت + ۲ نفل + ۳ وتر واجب + ۲ نفل',
+        timeEn: 'Nightfall until midnight / Fajr',
+        timeUr: 'شفق غائب ہونے سے فجر تک',
+    },
+};
 
 export default function DashboardScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
@@ -39,6 +127,8 @@ export default function DashboardScreen({ navigation }: any) {
     const [bestStreak, setBestStreak] = useState(14);
     const [drawerVisible, setDrawerVisible] = useState(false);
     const [walkthroughVisible, setWalkthroughVisible] = useState(false);
+    const [selectedPrayerDetail, setSelectedPrayerDetail] = useState<string | null>(null);
+    const [reflectionDrawerVisible, setReflectionDrawerVisible] = useState(false);
 
     const [prayers, setPrayers] = useState<Record<string, boolean>>({
         fajr: false,
@@ -50,8 +140,31 @@ export default function DashboardScreen({ navigation }: any) {
     const [azkar, setAzkar] = useState<Record<string, boolean>>({ morning: false, evening: false });
     const [counter, setCounter] = useState(0);
     const [reflection, setReflection] = useState('');
+    const [todayMood, setTodayMood] = useState<string | undefined>(undefined);
+    const [prayerTimesData, setPrayerTimesData] = useState<CalculatedPrayerTimes | null>(null);
     const [uiMessage, setUiMessage] = useState('');
     const [loading, setLoading] = useState(false);
+    const [reflectionSaving, setReflectionSaving] = useState(false);
+
+    // Subtle tactile card pulse on checkbox save
+    const prayerCardPulse = useRef(new Animated.Value(1)).current;
+    const azkarCardPulse = useRef(new Animated.Value(1)).current;
+    const habitCardPulse = useRef(new Animated.Value(1)).current;
+
+    const triggerCardPulse = (anim: Animated.Value) => {
+        Animated.sequence([
+            Animated.timing(anim, {
+                toValue: 0.88,
+                duration: 65,
+                useNativeDriver: true,
+            }),
+            Animated.timing(anim, {
+                toValue: 1,
+                duration: 110,
+                useNativeDriver: true,
+            }),
+        ]).start();
+    };
 
     const [customHabits, setCustomHabits] = useState<Array<{ id: string; name: string; checked: boolean }>>([]);
     const [newHabitText, setNewHabitText] = useState('');
@@ -127,13 +240,37 @@ export default function DashboardScreen({ navigation }: any) {
                     setCustomHabits([]);
                 }
 
+                // Load today's prayers and azkar from local storage immediately (instant reactivity)
+                const todayPrayers = await loadTodayPrayers(email);
+                setPrayers(todayPrayers);
+
+                const todayAzkar = await loadTodayAzkar(email);
+                setAzkar(todayAzkar);
+
                 // Dynamically fetch unread notification count
                 const unread = await getUnreadNotificationCount(email || undefined);
                 setUnreadCount(unread);
 
+                // Interactive Walkthrough Guide check: displays only after user completes onboarding
+                const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
+                const hasSeen = await AsyncStorage.getItem('hasSeenWalkthrough');
+                if (shouldShow === 'true' && !hasSeen) {
+                    setTimeout(() => {
+                        setWalkthroughVisible(true);
+                    }, 700);
+                    await AsyncStorage.removeItem('shouldShowWalkthrough');
+                }
+
+                // Fetch dynamic live prayer timings & sync prayer alerts
+                try {
+                    const times = await calculateLivePrayerTimes(isUrdu);
+                    setPrayerTimesData(times);
+                    scheduleDailyPrayerAlerts().catch(() => {});
+                } catch {}
+
                 // Load today's saved reflection if available
                 try {
-                    const todayStr = new Date().toISOString().split('T')[0];
+                    const todayStr = getLocalDateStr();
                     const reflKey = `userReflections_${email || 'guest'}`;
                     const rawRefls = await AsyncStorage.getItem(reflKey);
                     if (rawRefls) {
@@ -141,9 +278,51 @@ export default function DashboardScreen({ navigation }: any) {
                         const match = parsedRefls.find((r: any) => r.date === todayStr);
                         if (match && match.text) {
                             setReflection(match.text);
+                            setTodayMood(match.mood);
+                        } else {
+                            setReflection('');
+                            setTodayMood(undefined);
                         }
                     }
                 } catch {}
+
+                // Fetch cloud progress for today in background if logged in
+                if (email) {
+                    try {
+                        const todayStr = getLocalDateStr();
+                        const cloudRes = await fetch(`${API_BASE_URL}/today-progress/${email}/${todayStr}`);
+                        if (cloudRes.ok) {
+                            const cloudData = await cloudRes.json();
+                            if (cloudData?.data) {
+                                const d = cloudData.data;
+                                setPrayers((prev) => {
+                                    const merged = {
+                                        fajr: prev.fajr || !!d.fajr,
+                                        dhuhr: prev.dhuhr || !!d.dhuhr,
+                                        asr: prev.asr || !!d.asr,
+                                        maghrib: prev.maghrib || !!d.maghrib,
+                                        isha: prev.isha || !!d.isha,
+                                    };
+                                    AsyncStorage.setItem(`todayPrayers_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                                    AsyncStorage.setItem(`todayPrayers_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                                    return merged;
+                                });
+                                setAzkar((prev) => {
+                                    const merged = {
+                                        morning: prev.morning || !!d.morning_azkar,
+                                        evening: prev.evening || !!d.evening_azkar,
+                                    };
+                                    AsyncStorage.setItem(`todayAzkar_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                                    AsyncStorage.setItem(`todayAzkar_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                                    return merged;
+                                });
+                                if (d.reflection_text && !reflection) {
+                                    setReflection(d.reflection_text);
+                                }
+                            }
+                        }
+                    } catch {}
+                }
             };
             loadUserData();
         }, [])
@@ -156,35 +335,107 @@ export default function DashboardScreen({ navigation }: any) {
             setUnreadCount(unread);
         });
 
-        // First-time user onboarding walkthrough check
-        AsyncStorage.getItem('hasSeenWalkthrough').then((seen) => {
-            if (!seen) {
-                setWalkthroughVisible(true);
+        // First-time user onboarding walkthrough check (triggers only when user arrives from completed onboarding)
+        const checkInitialWalkthrough = async () => {
+            try {
+                const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
+                const hasSeen = await AsyncStorage.getItem('hasSeenWalkthrough');
+                if (shouldShow === 'true' && !hasSeen) {
+                    setTimeout(() => {
+                        setWalkthroughVisible(true);
+                    }, 700);
+                    await AsyncStorage.removeItem('shouldShowWalkthrough');
+                }
+            } catch {
+                // Non-blocking fallback
             }
-        }).catch(() => {});
+        };
+        checkInitialWalkthrough();
 
         return () => {
             sub.remove();
         };
     }, []);
 
-    const togglePrayer = (name: string) => {
-        soundHapticService.triggerFeedback();
-        setPrayers((prev) => ({ ...prev, [name]: !prev[name] }));
-    };
+    // Refresh dynamic prayer times and countdown every 60 seconds
+    useEffect(() => {
+        const updateTimes = async () => {
+            try {
+                const times = await calculateLivePrayerTimes(isUrdu);
+                setPrayerTimesData(times);
+            } catch {}
+        };
+        const timer = setInterval(updateTimes, 60000);
+        return () => clearInterval(timer);
+    }, [isUrdu]);
 
-    const toggleAzkar = (name: string) => {
-        soundHapticService.triggerFeedback();
-        setAzkar((prev) => ({ ...prev, [name]: !prev[name] }));
-    };
+    const togglePrayer = async (name: string) => {
+        soundHapticService.triggerFeedback(25);
+        triggerCardPulse(prayerCardPulse);
+        const nextVal = !prayers[name];
+        const updated = {
+            ...prayers,
+            [name]: nextVal,
+        };
+        setPrayers(updated);
 
-    const toggleCustomHabit = (id: string) => {
-        soundHapticService.triggerFeedback();
-        setCustomHabits((prev) => {
-            const updated = prev.map((h) => (h.id === id ? { ...h, checked: !h.checked } : h));
-            AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
-            return updated;
+        const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+
+        // Instant local persistence, monthly matrix cache & cloud sync
+        await savePrayerCheck(name as any, nextVal, prayers as any, email, {
+            azkar: azkar as any,
+            customHabits,
+            counter,
+            reflection,
         });
+
+        // Streak check
+        const allPrayersDone = updated.fajr && updated.dhuhr && updated.asr && updated.maghrib && updated.isha;
+        if (allPrayersDone && email) {
+            const todayStr = getLocalDateStr();
+            const lastStreakDate = await AsyncStorage.getItem(`lastStreakDate_${email}`);
+            if (lastStreakDate !== todayStr) {
+                const newStreak = streak + 1;
+                const newBest = Math.max(bestStreak, newStreak);
+                setStreak(newStreak);
+                setBestStreak(newBest);
+                await AsyncStorage.setItem(`userStreak_${email}`, newStreak.toString());
+                await AsyncStorage.setItem(`userBestStreak_${email}`, newBest.toString());
+                await AsyncStorage.setItem(`lastStreakDate_${email}`, todayStr);
+            }
+        }
+    };
+
+    const toggleAzkar = async (name: string) => {
+        soundHapticService.triggerFeedback(25);
+        triggerCardPulse(azkarCardPulse);
+        const nextVal = !azkar[name];
+        const updated = {
+            ...azkar,
+            [name]: nextVal,
+        };
+        setAzkar(updated);
+
+        const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+        await saveAzkarCheck(name as any, nextVal, azkar as any, email, prayers as any);
+    };
+
+    const toggleCustomHabit = async (id: string) => {
+        soundHapticService.triggerFeedback(25);
+        triggerCardPulse(habitCardPulse);
+        let toggledVal = false;
+        const updated = customHabits.map((h) => {
+            if (h.id === id) {
+                toggledVal = !h.checked;
+                return { ...h, checked: toggledVal };
+            }
+            return h;
+        });
+        setCustomHabits(updated);
+
+        const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+        await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => {});
+        await saveCustomHabitCheck(id, toggledVal, email);
     };
 
     const handleAddHabit = async () => {
@@ -207,88 +458,50 @@ export default function DashboardScreen({ navigation }: any) {
         await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
     };
 
-    const handleSaveChanges = async () => {
-        if (!userEmail) return;
+    const handleSaveReflection = async () => {
+        if (!reflection.trim()) return;
         soundHapticService.triggerFeedback();
-        setLoading(true);
-        setUiMessage('');
-
-        const todayDateStr = new Date().toISOString().split('T')[0];
-
-        const customPayload: Record<string, boolean> = {};
-        customHabits.forEach((h) => {
-            customPayload[h.id] = h.checked;
-        });
-
-        const payload = {
-            email: userEmail,
-            date_str: todayDateStr,
-            fajr: prayers.fajr,
-            dhuhr: prayers.dhuhr,
-            asr: prayers.asr,
-            maghrib: prayers.maghrib,
-            isha: prayers.isha,
-            morning_azkar: azkar.morning,
-            evening_azkar: azkar.evening,
-            quran_connect: customHabits.find((h) => h.id === 'quran')?.checked || false,
-            tasbehat_count: counter,
-            reflection_text: reflection,
-            ...customPayload,
-        };
+        setReflectionSaving(true);
+        const todayDateStr = getLocalDateStr();
+        const emailKey = getEmailKey(userEmail);
 
         try {
-            const response = await fetch(`${API_BASE_URL}/save-progress`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                setUiMessage(t('progressUpdated'));
-
-                // Save reflection entry into local Reflection Diary history
-                if (reflection && reflection.trim()) {
-                    try {
-                        const reflKey = `userReflections_${userEmail || 'guest'}`;
-                        const rawRefls = await AsyncStorage.getItem(reflKey);
-                        let reflList = rawRefls ? JSON.parse(rawRefls) : [];
-                        const existingIdx = reflList.findIndex((r: any) => r.date === todayDateStr);
-                        const item = {
-                            id: existingIdx >= 0 ? reflList[existingIdx].id : `refl_${Date.now()}`,
-                            date: todayDateStr,
-                            text: reflection.trim(),
-                            updatedAt: new Date().toISOString(),
-                        };
-                        if (existingIdx >= 0) {
-                            reflList[existingIdx] = item;
-                        } else {
-                            reflList = [item, ...reflList];
-                        }
-                        await AsyncStorage.setItem(reflKey, JSON.stringify(reflList));
-                    } catch {}
-                }
-
-                // If all 5 prayers checked, update streak
-                const allPrayersDone = prayers.fajr && prayers.dhuhr && prayers.asr && prayers.maghrib && prayers.isha;
-                if (allPrayersDone) {
-                    const newStreak = streak + 1;
-                    const newBest = Math.max(bestStreak, newStreak);
-                    setStreak(newStreak);
-                    setBestStreak(newBest);
-                    await AsyncStorage.setItem(`userStreak_${userEmail}`, newStreak.toString());
-                    await AsyncStorage.setItem(`userBestStreak_${userEmail}`, newBest.toString());
-                }
+            const reflKey = `userReflections_${emailKey}`;
+            const rawRefls = await AsyncStorage.getItem(reflKey);
+            let reflList = rawRefls ? JSON.parse(rawRefls) : [];
+            const existingIdx = reflList.findIndex((r: any) => r.date === todayDateStr);
+            const item = {
+                id: existingIdx >= 0 ? reflList[existingIdx].id : `letter_${Date.now()}`,
+                date: todayDateStr,
+                text: reflection.trim(),
+                mood: todayMood,
+                hijriDate: getHijriDateString(new Date(), isUrdu),
+                updatedAt: new Date().toISOString(),
+            };
+            if (existingIdx >= 0) {
+                reflList[existingIdx] = item;
             } else {
-                setUiMessage(data.detail || 'Failed to save progress.');
+                reflList = [item, ...reflList];
             }
-        } catch {
-            setUiMessage('Network error. Unable to connect to server.');
-        } finally {
-            setLoading(false);
-            setTimeout(() => setUiMessage(''), 3500);
+            await AsyncStorage.setItem(reflKey, JSON.stringify(reflList));
+        } catch {}
+
+        if (userEmail) {
+            try {
+                await fetch(`${API_BASE_URL}/save-progress`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: userEmail,
+                        date_str: todayDateStr,
+                        reflection_text: reflection.trim(),
+                    }),
+                });
+            } catch {}
         }
+        setReflectionSaving(false);
+        setUiMessage(isUrdu ? 'خط کامیابی سے محفوظ ہو گیا' : 'Letter saved successfully');
+        setTimeout(() => setUiMessage(''), 3000);
     };
 
     return (
@@ -473,7 +686,75 @@ export default function DashboardScreen({ navigation }: any) {
                             <Ionicons name="chevron-forward" size={18} color={colors.primary} />
                         </TouchableOpacity>
 
-                        {/* Monthly Prayer Log & History Shortcut Banner */}
+                        {/* Interactive Qibla Compass Entry Banner */}
+                        <TouchableOpacity
+                            style={[styles.qazaBannerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                            onPress={() => {
+                                soundHapticService.triggerFeedback();
+                                navigation.navigate('QiblaFinderScreen');
+                            }}
+                            activeOpacity={0.85}
+                        >
+                            <View style={styles.qazaBannerLeft}>
+                                <View style={[styles.qazaBannerIconCircle, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE', borderColor: colors.primary }]}>
+                                    <Ionicons name="compass" size={20} color={colors.primary} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                        <Text style={[styles.qazaBannerTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                                            {isUrdu ? 'قبلہ رخ کمپاس' : 'Qibla Finder'}
+                                        </Text>
+                                        <View style={[styles.qazaPillBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary, marginLeft: 8 }]}>
+                                            <Text style={[styles.qazaPillText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                                                {isUrdu ? 'لائیو' : 'LIVE'}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    <Text style={[styles.qazaBannerSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
+                                        {prayerTimesData
+                                            ? (isUrdu
+                                                ? `${prayerTimesData.locationName} سے قبلہ کا درست رخ اور لائیو کمپاس`
+                                                : `Live compass direction towards Makkah from ${prayerTimesData.locationName}`)
+                                            : (isUrdu
+                                                ? 'مکہ مکرمہ کی سمت لائیو سینسر کمپاس'
+                                                : 'Live sensor compass & bearing toward Makkah')}
+                                    </Text>
+                                </View>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+                        </TouchableOpacity>
+
+                        {/* The Quran Entry Banner */}
+                        <TouchableOpacity
+                            style={[styles.qazaBannerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                            onPress={() => {
+                                soundHapticService.triggerFeedback();
+                                navigation.navigate('QuranScreen');
+                            }}
+                            activeOpacity={0.85}
+                        >
+                            <View style={styles.qazaBannerLeft}>
+                                <View style={[styles.qazaBannerIconCircle, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE', borderColor: colors.primary }]}>
+                                    <Ionicons name="book" size={20} color={colors.primary} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                        <Text style={[styles.qazaBannerTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                                            {isUrdu ? 'قرآن مجید' : 'The Quran'}
+                                        </Text>
+                                        <View style={[styles.qazaPillBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary, marginLeft: 8 }]}>
+                                            <Text style={[styles.qazaPillText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                                                114 SURAHS
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    <Text style={[styles.qazaBannerSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
+                                        {isUrdu ? 'تلاوت قرآن اور مستند اردو ترجمہ' : 'Read with Indo-Pak script and authentic Urdu translation'}
+                                    </Text>
+                                </View>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+                        </TouchableOpacity>
                         <TouchableOpacity
                             style={[
                                 styles.monthlyLogBanner,
@@ -518,118 +799,263 @@ export default function DashboardScreen({ navigation }: any) {
 
                         {/* Farz Prayers */}
                         <View style={styles.sectionHeaderRow}>
-                            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                {t('farzPrayers')}
-                            </Text>
+                            <View style={{ flex: 1, marginRight: 10 }}>
+                                <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                                    {t('farzPrayers')}
+                                </Text>
+                                {prayerTimesData && (
+                                    <View style={styles.prayerSubtitleRow}>
+                                        <Ionicons name="time-outline" size={12} color={colors.primary} />
+                                        <Text style={[styles.countdownLabel, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 11.5 }]}>
+                                            {isUrdu ? prayerTimesData.countdownTextUr : prayerTimesData.countdownTextEn}
+                                        </Text>
+                                        <Text style={[styles.locationLabel, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                            • {prayerTimesData.locationName}
+                                        </Text>
+                                    </View>
+                                )}
+                            </View>
                             <TouchableOpacity
-                                style={[styles.sectionHeaderPill, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+                                style={styles.headerTextAction}
                                 onPress={() => {
                                     soundHapticService.triggerFeedback();
                                     navigation.navigate('Monthly');
                                 }}
                                 activeOpacity={0.7}
                             >
-                                <Ionicons name="calendar-outline" size={13} color={colors.primary} style={{ marginRight: 4 }} />
-                                <Text style={[styles.sectionHeaderPillText, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
-                                    {isUrdu ? 'ماہانہ لاگ' : 'Monthly Log'}
+                                <Text style={[styles.headerTextActionLabel, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                    {isUrdu ? 'ماہانہ لاگ ›' : 'Monthly Log ›'}
                                 </Text>
-                                <Ionicons name="chevron-forward" size={12} color={colors.primary} style={{ marginLeft: 2 }} />
                             </TouchableOpacity>
                         </View>
-                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                            {PRAYERS_KEYS.map((key) => (
+                        <Animated.View
+                            style={[
+                                styles.card,
+                                {
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                    opacity: prayerCardPulse,
+                                    transform: [{
+                                        scale: prayerCardPulse.interpolate({
+                                            inputRange: [0.88, 1],
+                                            outputRange: [0.992, 1],
+                                        }),
+                                    }],
+                                },
+                            ]}
+                        >
+                            {PRAYERS_KEYS.map((key) => {
+                                const isUpcoming = prayerTimesData?.nextPrayerKey === key;
+                                const prayerTimeFormatted = prayerTimesData?.formatted[key as PrayerKey] || PRAYER_DETAILS[key]?.timeEn;
+
+                                return (
+                                    <View
+                                        key={key}
+                                        style={[
+                                            styles.prayerRowContainer,
+                                            isUpcoming && [
+                                                styles.upcomingPrayerRow,
+                                                {
+                                                    backgroundColor: isDark ? '#1C2922' : '#F0F8F3',
+                                                    borderColor: colors.primary,
+                                                },
+                                            ],
+                                        ]}
+                                    >
+                                        {/* Left: Prayer Name & Next Pill */}
+                                        <TouchableOpacity
+                                            style={styles.prayerNameLeft}
+                                            onPress={() => {
+                                                soundHapticService.triggerFeedback();
+                                                setSelectedPrayerDetail(key);
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.prayerNameText,
+                                                    { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false },
+                                                    isUrdu && { fontSize: 16.5 },
+                                                    prayers[key] && { color: colors.primary, fontFamily: fonts.bold },
+                                                ]}
+                                            >
+                                                {t(key)}
+                                            </Text>
+                                            {isUpcoming && (
+                                                <View style={[styles.upcomingBadgePill, { backgroundColor: colors.primaryLight, borderColor: colors.primary, marginLeft: 8 }]}>
+                                                    <Text style={[styles.upcomingBadgeText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                                        {isUrdu ? 'اگلی' : 'NEXT'}
+                                                    </Text>
+                                                </View>
+                                            )}
+                                        </TouchableOpacity>
+
+                                        {/* Middle / Right: Prayer Time, Sound Indicator, Checkbox */}
+                                        <View style={styles.prayerControlsRight}>
+                                            <View style={[styles.prayerTimeBadge, { backgroundColor: isDark ? '#233028' : '#F2EFEB', borderColor: colors.borderLight }]}>
+                                                <Ionicons name="time-outline" size={11} color={colors.secondaryText} style={{ marginRight: 3.5 }} />
+                                                <Text style={[styles.prayerTimeText, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                                    {prayerTimeFormatted}
+                                                </Text>
+                                            </View>
+
+                                            <TouchableOpacity
+                                                style={[styles.prayerSoundBtn, { backgroundColor: colors.background, borderColor: colors.borderLight }]}
+                                                onPress={() => {
+                                                    soundHapticService.triggerFeedback();
+                                                    setSelectedPrayerDetail(key);
+                                                }}
+                                                activeOpacity={0.7}
+                                            >
+                                                <Ionicons name="volume-medium-outline" size={15} color={colors.secondaryText} />
+                                            </TouchableOpacity>
+
+                                            <TouchableOpacity
+                                                style={styles.prayerCheckboxTarget}
+                                                onPress={() => togglePrayer(key)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <View
+                                                    style={[
+                                                        styles.checkbox,
+                                                        { borderColor: colors.primary, backgroundColor: colors.surface, marginRight: 0 },
+                                                        prayers[key] && { backgroundColor: colors.primary },
+                                                    ]}
+                                                >
+                                                    {prayers[key] && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
+                                                </View>
+                                            </TouchableOpacity>
+                                        </View>
+                                    </View>
+                                );
+                            })}
+                        </Animated.View>
+
+                        {/* Daily Azkar */}
+                        <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                            {t('dailyAzkar')}
+                        </Text>
+                        <Animated.View
+                            style={[
+                                styles.card,
+                                {
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                    opacity: azkarCardPulse,
+                                    transform: [{
+                                        scale: azkarCardPulse.interpolate({
+                                            inputRange: [0.88, 1],
+                                            outputRange: [0.992, 1],
+                                        }),
+                                    }],
+                                },
+                            ]}
+                        >
+                            {/* Morning Azkar Row */}
+                            <View style={styles.azkarRowContainer}>
                                 <TouchableOpacity
-                                    key={key}
-                                    style={styles.checkboxRow}
-                                    onPress={() => togglePrayer(key)}
+                                    style={styles.azkarCheckboxArea}
+                                    onPress={() => toggleAzkar('morning')}
                                     activeOpacity={0.7}
                                 >
                                     <View
                                         style={[
                                             styles.checkbox,
                                             { borderColor: colors.primary, backgroundColor: colors.surface },
-                                            prayers[key] && { backgroundColor: colors.primary },
+                                            azkar.morning && { backgroundColor: colors.primary },
                                         ]}
                                     >
-                                        {prayers[key] && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
+                                        {azkar.morning && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
                                     </View>
                                     <Text
                                         style={[
                                             styles.checkboxLabel,
                                             { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false },
                                             isUrdu && { fontSize: 16 },
-                                            prayers[key] && { color: colors.primary, fontFamily: fonts.bold },
+                                            azkar.morning && { color: colors.primary, fontFamily: fonts.bold },
                                         ]}
                                     >
-                                        {t(key)}
+                                        {t('morningAzkar')}
                                     </Text>
                                 </TouchableOpacity>
-                            ))}
-                        </View>
 
-                        {/* Daily Azkar */}
-                        <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                            {t('dailyAzkar')}
-                        </Text>
-                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                            <TouchableOpacity
-                                style={styles.checkboxRow}
-                                onPress={() => toggleAzkar('morning')}
-                                activeOpacity={0.7}
-                            >
-                                <View
-                                    style={[
-                                        styles.checkbox,
-                                        { borderColor: colors.primary, backgroundColor: colors.surface },
-                                        azkar.morning && { backgroundColor: colors.primary },
-                                    ]}
+                                <TouchableOpacity
+                                    style={styles.azkarReadNowBtn}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        navigation.navigate('Azkar', { screen: 'AzkarScreen', params: { category: 'morning', initialTab: 'morning' } });
+                                    }}
+                                    activeOpacity={0.7}
                                 >
-                                    {azkar.morning && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
-                                </View>
-                                <Text
-                                    style={[
-                                        styles.checkboxLabel,
-                                        { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false },
-                                        isUrdu && { fontSize: 16 },
-                                        azkar.morning && { color: colors.primary, fontFamily: fonts.bold },
-                                    ]}
-                                >
-                                    {t('morningAzkar')}
-                                </Text>
-                            </TouchableOpacity>
+                                    <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12.5 }]}>
+                                        {isUrdu ? 'ابھی پڑھیں ›' : 'Read Now ›'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
 
-                            <TouchableOpacity
-                                style={styles.checkboxRow}
-                                onPress={() => toggleAzkar('evening')}
-                                activeOpacity={0.7}
-                            >
-                                <View
-                                    style={[
-                                        styles.checkbox,
-                                        { borderColor: colors.primary, backgroundColor: colors.surface },
-                                        azkar.evening && { backgroundColor: colors.primary },
-                                    ]}
+                            {/* Evening Azkar Row */}
+                            <View style={[styles.azkarRowContainer, { borderBottomWidth: 0 }]}>
+                                <TouchableOpacity
+                                    style={styles.azkarCheckboxArea}
+                                    onPress={() => toggleAzkar('evening')}
+                                    activeOpacity={0.7}
                                 >
-                                    {azkar.evening && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
-                                </View>
-                                <Text
-                                    style={[
-                                        styles.checkboxLabel,
-                                        { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false },
-                                        isUrdu && { fontSize: 16 },
-                                        azkar.evening && { color: colors.primary, fontFamily: fonts.bold },
-                                    ]}
+                                    <View
+                                        style={[
+                                            styles.checkbox,
+                                            { borderColor: colors.primary, backgroundColor: colors.surface },
+                                            azkar.evening && { backgroundColor: colors.primary },
+                                        ]}
+                                    >
+                                        {azkar.evening && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
+                                    </View>
+                                    <Text
+                                        style={[
+                                            styles.checkboxLabel,
+                                            { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false },
+                                            isUrdu && { fontSize: 16 },
+                                            azkar.evening && { color: colors.primary, fontFamily: fonts.bold },
+                                        ]}
+                                    >
+                                        {t('eveningAzkar')}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={styles.azkarReadNowBtn}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        navigation.navigate('Azkar', { screen: 'AzkarScreen', params: { category: 'evening', initialTab: 'evening' } });
+                                    }}
+                                    activeOpacity={0.7}
                                 >
-                                    {t('eveningAzkar')}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
+                                    <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12.5 }]}>
+                                        {isUrdu ? 'ابھی پڑھیں ›' : 'Read Now ›'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </Animated.View>
 
                         {/* Custom Routine & Good Deeds */}
                         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
                             {t('customRoutine')}
                         </Text>
-                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <Animated.View
+                            style={[
+                                styles.card,
+                                {
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                    opacity: habitCardPulse,
+                                    transform: [{
+                                        scale: habitCardPulse.interpolate({
+                                            inputRange: [0.88, 1],
+                                            outputRange: [0.992, 1],
+                                        }),
+                                    }],
+                                },
+                            ]}
+                        >
                             {customHabits.map((h) => (
                                 <View key={h.id} style={styles.customRowContainer}>
                                     <TouchableOpacity
@@ -689,21 +1115,23 @@ export default function DashboardScreen({ navigation }: any) {
                                     </Text>
                                 </TouchableOpacity>
                             </View>
-                        </View>
+                        </Animated.View>
 
                         {/* Quick Tasbih Counter */}
-                        <View style={styles.tasbeehSectionRow}>
-                            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                        <View style={styles.sectionHeaderRow}>
+                            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
                                 {t('dailyTasbih')}
                             </Text>
                             <TouchableOpacity
+                                style={styles.headerTextAction}
                                 onPress={() => {
                                     soundHapticService.triggerFeedback();
                                     navigation.navigate('Tasbeeh');
                                 }}
+                                activeOpacity={0.7}
                             >
-                                <Text style={[styles.viewCounterLink, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
-                                    {t('openFullScreen')}
+                                <Text style={[styles.headerTextActionLabel, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                    {isUrdu ? 'مکمل اسکرین ›' : 'Full Screen ›'}
                                 </Text>
                             </TouchableOpacity>
                         </View>
@@ -735,58 +1163,127 @@ export default function DashboardScreen({ navigation }: any) {
                             </View>
                         </View>
 
-                        {/* Daily Reflection */}
+                        {/* Letters to Allah */}
                         <View style={styles.sectionHeaderRow}>
-                            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                {t('dailyReflection')}
-                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                                <Ionicons name="mail-outline" size={19} color={colors.primary} />
+                                <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                                    {isUrdu ? 'اللہ کے حضور خطوط' : 'Letters to Allah'}
+                                </Text>
+                            </View>
                             <TouchableOpacity
-                                style={[styles.sectionHeaderPill, { backgroundColor: isDark ? '#2C2719' : '#FCF8EE', borderColor: colors.gold }]}
+                                style={styles.headerTextAction}
                                 onPress={() => {
                                     soundHapticService.triggerFeedback();
                                     navigation.navigate('ReflectionDiary');
                                 }}
                                 activeOpacity={0.7}
                             >
-                                <Ionicons name="journal-outline" size={13} color={colors.goldDark} style={{ marginRight: 4 }} />
-                                <Text style={[styles.sectionHeaderPillText, { color: colors.goldDark, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
-                                    {isUrdu ? 'فکر و ڈائری' : 'Reflection Diary'}
+                                <Text style={[styles.headerTextActionLabel, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                    {isUrdu ? 'تمام خطوط ›' : 'All Letters ›'}
                                 </Text>
-                                <Ionicons name="chevron-forward" size={12} color={colors.goldDark} style={{ marginLeft: 2 }} />
                             </TouchableOpacity>
                         </View>
-                        <TextInput
+
+                        {/* Letters to Allah Home Card (Contemplative Ivory / Forest Green theme) */}
+                        <View
                             style={[
-                                styles.journalInput,
+                                styles.lettersHomeCard,
                                 {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    color: colors.text,
-                                    fontFamily: fonts.regular,
+                                    backgroundColor: isDark ? '#1A231E' : '#FCFAF7',
+                                    borderColor: isDark ? '#2E3B33' : '#E8E3D8',
                                 },
                             ]}
-                            placeholder={t('reflectionPlaceholder')}
-                            placeholderTextColor={colors.textPlaceholder}
-                            multiline
-                            value={reflection}
-                            onChangeText={setReflection}
-                        />
-
-                        {/* Save Progress Button */}
-                        <TouchableOpacity
-                            style={[styles.saveButton, { backgroundColor: colors.primary }]}
-                            onPress={handleSaveChanges}
-                            disabled={loading}
-                            activeOpacity={0.85}
                         >
-                            {loading ? (
-                                <ActivityIndicator color="#FFFFFF" />
+                            {reflection.trim() ? (
+                                <View>
+                                    <View style={styles.lettersCardTopRow}>
+                                        <Text style={[styles.lettersCardDateHint, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                                            {isUrdu ? 'آج کا تحریر کردہ خط' : "Today's Written Letter"}
+                                        </Text>
+                                        {todayMood ? (
+                                            <View style={[styles.moodMiniPill, { backgroundColor: isDark ? '#22332A' : '#EAF5EE', borderColor: colors.primary }]}>
+                                                <Ionicons name="heart-outline" size={11} color={colors.primary} style={{ marginRight: 4 }} />
+                                                <Text style={[styles.moodMiniPillText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                                                    {todayMood}
+                                                </Text>
+                                            </View>
+                                        ) : null}
+                                    </View>
+                                    <Text
+                                        style={[
+                                            styles.lettersExcerptText,
+                                            { color: colors.text, fontFamily: fonts.regular },
+                                            isUrdu && { textAlign: 'right', fontSize: 15, lineHeight: 24 },
+                                        ]}
+                                        numberOfLines={3}
+                                    >
+                                        {reflection}
+                                    </Text>
+                                    <View style={styles.lettersCardBottomRow}>
+                                        <TouchableOpacity
+                                            style={styles.cardInlineLink}
+                                            onPress={() => {
+                                                soundHapticService.triggerFeedback();
+                                                setReflectionDrawerVisible(true);
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={[styles.cardInlineLinkText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                                                {isUrdu ? 'مکمل خط دیکھیں اور ترمیم کریں ›' : 'View & Edit Letter ›'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
                             ) : (
-                                <Text style={[styles.saveButtonText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                                    {t('saveProgress')}
-                                </Text>
+                                <View>
+                                    <Text style={[styles.promptTeaserLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                        {isUrdu ? 'آج کے دن کا اشارہ:' : "Today's Prompt:"}
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.promptTeaserBox,
+                                            {
+                                                backgroundColor: isDark ? '#233028' : '#F5F2EB',
+                                                borderColor: isDark ? '#2F3F36' : '#E2DDCF',
+                                            },
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setReflection(isUrdu ? 'شکر گزاری: یا اللہ، میں تیرے اس احسان پر شکر گزار ہوں کہ ' : 'Gratitude: Ya Allah, I am grateful for ');
+                                            setReflectionDrawerVisible(true);
+                                        }}
+                                        activeOpacity={0.75}
+                                    >
+                                        <Ionicons name="pencil-outline" size={14} color={colors.primary} style={{ marginRight: 8 }} />
+                                        <Text style={[styles.promptTeaserText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 13 }]}>
+                                            {isUrdu
+                                                ? 'شکر گزاری: یا اللہ، میں تیرے اس احسان پر شکر گزار ہوں کہ...'
+                                                : 'Gratitude: Ya Allah, I am grateful for...'}
+                                        </Text>
+                                    </TouchableOpacity>
+
+                                    <View style={styles.promptTeaserFooter}>
+                                        <Text style={[styles.promptTeaserSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                            {isUrdu ? 'اپنے رب سے دل کی باتیں کریں' : 'A private conversation with your Creator'}
+                                        </Text>
+                                        <TouchableOpacity
+                                            style={[styles.writeLetterBtn, { backgroundColor: colors.primary }]}
+                                            onPress={() => {
+                                                soundHapticService.triggerFeedback();
+                                                setReflectionDrawerVisible(true);
+                                            }}
+                                            activeOpacity={0.85}
+                                        >
+                                            <Ionicons name="pencil" size={13} color="#FFFFFF" style={{ marginRight: 5 }} />
+                                            <Text style={[styles.writeLetterBtnText, { fontFamily: fonts.bold }]}>
+                                                {isUrdu ? 'خط لکھیں' : 'Write Letter'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
                             )}
-                        </TouchableOpacity>
+                        </View>
                     </View>
                 </ScrollView>
             </SafeAreaView>
@@ -806,6 +1303,256 @@ export default function DashboardScreen({ navigation }: any) {
                 visible={walkthroughVisible}
                 onClose={() => setWalkthroughVisible(false)}
             />
+
+            {/* =========================================================================
+                PRAYER DETAIL BOTTOM SHEET (Standardized Drawer)
+               ========================================================================= */}
+            <Modal
+                visible={selectedPrayerDetail !== null}
+                animationType="slide"
+                transparent={true}
+                onRequestClose={() => setSelectedPrayerDetail(null)}
+            >
+                <TouchableOpacity
+                    style={styles.sheetOverlay}
+                    activeOpacity={1}
+                    onPress={() => setSelectedPrayerDetail(null)}
+                >
+                    <TouchableOpacity
+                        activeOpacity={1}
+                        style={[styles.sheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    >
+                        {/* Centered Grab Handle Bar */}
+                        <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
+                        {selectedPrayerDetail && PRAYER_DETAILS[selectedPrayerDetail] && (
+                            <>
+                                <View style={styles.sheetHeaderRow}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                        <View style={[styles.prayerSheetIconWrap, { backgroundColor: colors.primaryLight }]}>
+                                            <Ionicons name={PRAYER_DETAILS[selectedPrayerDetail].icon as any} size={22} color={colors.primary} />
+                                        </View>
+                                        <View>
+                                            <Text style={[styles.sheetTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 20 }]}>
+                                                {isUrdu ? PRAYER_DETAILS[selectedPrayerDetail].titleUr : PRAYER_DETAILS[selectedPrayerDetail].titleEn}
+                                            </Text>
+                                            <Text style={[styles.sheetSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                                {isUrdu ? PRAYER_DETAILS[selectedPrayerDetail].rakatsUr : PRAYER_DETAILS[selectedPrayerDetail].rakatsEn}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    <TouchableOpacity onPress={() => setSelectedPrayerDetail(null)} style={styles.sheetCloseBtn}>
+                                        <Ionicons name="close" size={24} color={colors.secondaryText} />
+                                    </TouchableOpacity>
+                                </View>
+
+                                {/* Rakats Breakdown Card */}
+                                <View style={[styles.prayerInfoCard, { backgroundColor: colors.background, borderColor: colors.borderLight }]}>
+                                    <Text style={[styles.prayerInfoCardLabel, { color: colors.primary, fontFamily: fonts.bold }, isUrdu && { fontSize: 13 }]}>
+                                        {isUrdu ? 'رکعات کی تفصیل:' : 'Rakat Breakdown:'}
+                                    </Text>
+                                    <Text style={[styles.prayerInfoCardVal, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 14.5 }]}>
+                                        {isUrdu ? PRAYER_DETAILS[selectedPrayerDetail].breakdownUr : PRAYER_DETAILS[selectedPrayerDetail].breakdownEn}
+                                    </Text>
+
+                                    <View style={[styles.sheetDivider, { backgroundColor: colors.borderLight }]} />
+
+                                    <Text style={[styles.prayerInfoCardLabel, { color: colors.secondaryText, fontFamily: fonts.bold }, isUrdu && { fontSize: 13 }]}>
+                                        {isUrdu ? 'وقت کی مدت:' : 'Time Window:'}
+                                    </Text>
+                                    <Text style={[styles.prayerInfoCardVal, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 13 }]}>
+                                        {prayerTimesData?.formatted[selectedPrayerDetail as PrayerKey]
+                                            ? `${isUrdu ? 'آج کا وقت: ' : 'Today: '}${prayerTimesData.formatted[selectedPrayerDetail as PrayerKey]} (${prayerTimesData.locationName})`
+                                            : (isUrdu ? PRAYER_DETAILS[selectedPrayerDetail].timeUr : PRAYER_DETAILS[selectedPrayerDetail].timeEn)}
+                                    </Text>
+                                </View>
+
+                                {/* Status & Toggle Button */}
+                                <TouchableOpacity
+                                    style={[
+                                        styles.sheetActionBtn,
+                                        prayers[selectedPrayerDetail]
+                                            ? { backgroundColor: '#10B981' }
+                                            : { backgroundColor: colors.primary },
+                                    ]}
+                                    onPress={() => {
+                                        togglePrayer(selectedPrayerDetail);
+                                    }}
+                                    activeOpacity={0.8}
+                                >
+                                    <Ionicons
+                                        name={prayers[selectedPrayerDetail] ? 'checkmark-circle' : 'ellipse-outline'}
+                                        size={20}
+                                        color="#FFFFFF"
+                                        style={{ marginRight: 8 }}
+                                    />
+                                    <Text style={[styles.sheetActionBtnText, { fontFamily: fonts.bold }]}>
+                                        {prayers[selectedPrayerDetail]
+                                            ? (isUrdu ? 'نماز ادا ہو چکی ہے (مکمل)' : 'Prayer Completed')
+                                            : (isUrdu ? 'نماز ادا کر لی ہے (نشان لگائیں)' : 'Mark as Prayed')}
+                                    </Text>
+                                </TouchableOpacity>
+                            </>
+                        )}
+                    </TouchableOpacity>
+                </TouchableOpacity>
+            </Modal>
+
+            {/* =========================================================================
+                LETTERS TO ALLAH DRAWER BOTTOM SHEET (Standardized Drawer)
+               ========================================================================= */}
+            <Modal
+                visible={reflectionDrawerVisible}
+                animationType="slide"
+                transparent={true}
+                onRequestClose={() => setReflectionDrawerVisible(false)}
+            >
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                    style={styles.sheetOverlay}
+                >
+                    <View style={[styles.sheetContainer, { backgroundColor: isDark ? '#1C2621' : '#FCFAF7', borderColor: isDark ? '#2E3B33' : '#E8E3D8' }]}>
+                        {/* Centered Grab Handle Bar */}
+                        <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
+                        <View style={styles.sheetHeaderRow}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                <View style={[styles.prayerSheetIconWrap, { backgroundColor: isDark ? '#22332A' : '#EAF5EE' }]}>
+                                    <Ionicons name="mail-outline" size={20} color={colors.primary} />
+                                </View>
+                                <View>
+                                    <Text style={[styles.sheetTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 18 }]}>
+                                        {isUrdu ? 'اللہ کے حضور خط' : 'Letter to Allah'}
+                                    </Text>
+                                    <Text style={[styles.sheetSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                        {formattedDate} • {getHijriDateString(new Date(), isUrdu)}
+                                    </Text>
+                                </View>
+                            </View>
+                            <TouchableOpacity onPress={() => setReflectionDrawerVisible(false)} style={styles.sheetCloseBtn}>
+                                <Ionicons name="close" size={24} color={colors.secondaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Interactive Prompts */}
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.drawerPromptsScroll}>
+                            {LETTER_PROMPTS.map((p) => (
+                                <TouchableOpacity
+                                    key={p.id}
+                                    style={[
+                                        styles.drawerPromptChip,
+                                        {
+                                            backgroundColor: isDark ? '#24332B' : '#F3EFE7',
+                                            borderColor: isDark ? '#33473D' : '#DDD8CB',
+                                        },
+                                    ]}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        const starter = isUrdu ? p.starterUr : p.starterEn;
+                                        if (!reflection.trim()) {
+                                            setReflection(starter);
+                                        } else if (reflection.endsWith('\n') || reflection.endsWith(' ')) {
+                                            setReflection(reflection + starter);
+                                        } else {
+                                            setReflection(reflection + '\n\n' + starter);
+                                        }
+                                    }}
+                                >
+                                    <Text style={[styles.drawerPromptChipText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                                        + {isUrdu ? p.chipUr : p.chipEn}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+
+                        {/* Mood Selector */}
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.drawerMoodRow}>
+                            {MOOD_OPTIONS.map((m) => {
+                                const isSelected = todayMood === m.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={m.id}
+                                        style={[
+                                            styles.drawerMoodChip,
+                                            {
+                                                borderColor: isSelected ? m.color : isDark ? '#2E3B33' : '#DDD8CB',
+                                                backgroundColor: isSelected
+                                                    ? isDark
+                                                        ? '#22382C'
+                                                        : '#EAF5EE'
+                                                    : isDark
+                                                    ? '#1F2A24'
+                                                    : '#F9F7F3',
+                                            },
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setTodayMood(isSelected ? undefined : m.id);
+                                        }}
+                                        activeOpacity={0.75}
+                                    >
+                                        <Ionicons
+                                            name={m.icon}
+                                            size={13}
+                                            color={isSelected ? m.color : colors.secondaryText}
+                                            style={{ marginRight: 4 }}
+                                        />
+                                        <Text
+                                            style={[
+                                                styles.drawerMoodChipText,
+                                                {
+                                                    color: isSelected ? m.color : colors.text,
+                                                    fontFamily: isSelected ? fonts.bold : fonts.regular,
+                                                },
+                                            ]}
+                                        >
+                                            {isUrdu ? m.labelUr : m.labelEn}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+
+                        <TextInput
+                            style={[
+                                styles.drawerReflectionInput,
+                                {
+                                    backgroundColor: isDark ? '#141D18' : '#FFFFFF',
+                                    borderColor: isDark ? '#2E3B33' : '#E8E3D8',
+                                    color: colors.text,
+                                    fontFamily: fonts.regular,
+                                },
+                                isUrdu && { textAlign: 'right', fontSize: 16, lineHeight: 26 },
+                            ]}
+                            placeholder={t('reflectionPlaceholder')}
+                            placeholderTextColor={colors.textPlaceholder}
+                            multiline
+                            value={reflection}
+                            onChangeText={setReflection}
+                        />
+
+                        <View style={styles.reflectionFooterRow}>
+                            <Text style={[styles.charCountText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                {reflection.length} {isUrdu ? 'حروف' : 'characters'}
+                            </Text>
+                            <TouchableOpacity
+                                style={[styles.saveReflectionBtn, { backgroundColor: colors.primary }]}
+                                onPress={async () => {
+                                    await handleSaveReflection();
+                                    setReflectionDrawerVisible(false);
+                                }}
+                                disabled={reflectionSaving}
+                                activeOpacity={0.85}
+                            >
+                                <Ionicons name="save-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                                <Text style={[styles.saveReflectionBtnText, { fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'خط محفوظ کریں' : 'Save Letter'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
         </View>
     );
 }
@@ -829,7 +1576,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 12,
     },
     menuButton: {
         width: 40,
@@ -1205,6 +1952,13 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: 10,
     },
+    headerTextAction: {
+        paddingVertical: 4,
+        paddingHorizontal: 2,
+    },
+    headerTextActionLabel: {
+        fontSize: 13,
+    },
     sectionHeaderPill: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1215,5 +1969,327 @@ const styles = StyleSheet.create({
     },
     sectionHeaderPillText: {
         fontSize: 12,
+    },
+    prayerRowContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 10,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: 'rgba(0,0,0,0.06)',
+    },
+    prayerNameLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+        paddingVertical: 4,
+    },
+    prayerNameText: {
+        fontSize: 15,
+    },
+    prayerControlsRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    prayerSoundBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+    },
+    prayerCheckboxTarget: {
+        paddingVertical: 4,
+        paddingLeft: 4,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    azkarRowContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 10,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: 'rgba(0,0,0,0.06)',
+    },
+    azkarCheckboxArea: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+    },
+    azkarReadNowBtn: {
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+    },
+    azkarReadNowText: {
+        fontSize: 12.5,
+    },
+    prayerDetailBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+        borderRadius: 8,
+        borderWidth: 1,
+    },
+    prayerDetailRakatText: {
+        fontSize: 12,
+    },
+    sheetOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'flex-end',
+    },
+    sheetContainer: {
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        paddingHorizontal: 20,
+        paddingTop: 12,
+        paddingBottom: 36,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+    },
+    sheetGrabHandle: {
+        width: 40,
+        height: 4,
+        borderRadius: 2,
+        alignSelf: 'center',
+        marginBottom: 14,
+    },
+    sheetHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 16,
+    },
+    sheetCloseBtn: {
+        padding: 4,
+    },
+    sheetTitle: {
+        fontSize: 18,
+    },
+    sheetSub: {
+        fontSize: 12.5,
+        marginTop: 2,
+    },
+    prayerSheetIconWrap: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    prayerInfoCard: {
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        marginBottom: 16,
+    },
+    prayerInfoCardLabel: {
+        fontSize: 12,
+        marginBottom: 4,
+    },
+    prayerInfoCardVal: {
+        fontSize: 13.5,
+        lineHeight: 19,
+    },
+    sheetDivider: {
+        height: 1,
+        marginVertical: 10,
+    },
+    sheetActionBtn: {
+        height: 48,
+        borderRadius: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    sheetActionBtnText: {
+        color: '#FFFFFF',
+        fontSize: 15,
+    },
+    drawerReflectionInput: {
+        borderRadius: 12,
+        padding: 14,
+        fontSize: 14,
+        borderWidth: 1,
+        textAlignVertical: 'top',
+        height: 160,
+        marginBottom: 14,
+    },
+    reflectionFooterRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    charCountText: {
+        fontSize: 12,
+    },
+    saveReflectionBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 12,
+        paddingHorizontal: 18,
+        borderRadius: 10,
+    },
+    saveReflectionBtnText: {
+        color: '#FFFFFF',
+        fontSize: 14,
+    },
+    lettersHomeCard: {
+        borderWidth: 1,
+        borderRadius: 14,
+        padding: 16,
+        marginBottom: 16,
+        elevation: 1,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 3,
+    },
+    lettersCardTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    lettersCardDateHint: {
+        fontSize: 12.5,
+    },
+    moodMiniPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 12,
+        borderWidth: 1,
+    },
+    moodMiniPillText: {
+        fontSize: 11,
+    },
+    lettersExcerptText: {
+        fontSize: 14,
+        lineHeight: 22,
+    },
+    lettersCardBottomRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginTop: 10,
+    },
+    cardInlineLink: {
+        paddingVertical: 2,
+    },
+    cardInlineLinkText: {
+        fontSize: 12.5,
+    },
+    promptTeaserLabel: {
+        fontSize: 12,
+        marginBottom: 6,
+    },
+    promptTeaserBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 10,
+        borderWidth: 1,
+    },
+    promptTeaserText: {
+        fontSize: 13,
+        flex: 1,
+    },
+    promptTeaserFooter: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginTop: 12,
+    },
+    promptTeaserSub: {
+        fontSize: 12,
+        flex: 1,
+        marginRight: 10,
+    },
+    writeLetterBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 10,
+    },
+    writeLetterBtnText: {
+        color: '#FFFFFF',
+        fontSize: 12.5,
+    },
+    drawerPromptsScroll: {
+        marginBottom: 10,
+    },
+    drawerPromptChip: {
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 14,
+        borderWidth: 1,
+        marginRight: 6,
+    },
+    drawerPromptChipText: {
+        fontSize: 11.5,
+    },
+    drawerMoodRow: {
+        marginBottom: 12,
+    },
+    drawerMoodChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 9,
+        paddingVertical: 5,
+        borderRadius: 14,
+        borderWidth: 1,
+        marginRight: 6,
+    },
+    drawerMoodChipText: {
+        fontSize: 11.5,
+    },
+    prayerSubtitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        marginTop: 2,
+    },
+    countdownLabel: {
+        fontSize: 12,
+    },
+    locationLabel: {
+        fontSize: 11.5,
+    },
+    upcomingPrayerRow: {
+        borderWidth: 1.5,
+        borderRadius: 10,
+        paddingHorizontal: 8,
+        marginHorizontal: -4,
+        marginVertical: 2,
+    },
+    upcomingBadgePill: {
+        paddingHorizontal: 6,
+        paddingVertical: 1.5,
+        borderRadius: 6,
+        borderWidth: 1,
+    },
+    upcomingBadgeText: {
+        fontSize: 9.5,
+        letterSpacing: 0.5,
+    },
+    prayerTimeBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 7,
+        paddingVertical: 4,
+        borderRadius: 8,
+        borderWidth: 1,
+    },
+    prayerTimeText: {
+        fontSize: 11.5,
     },
 });

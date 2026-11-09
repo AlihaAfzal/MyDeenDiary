@@ -195,6 +195,7 @@ export async function syncScheduledNotifications(settings: ReminderSetting[]): P
                         priority: Notifications.AndroidNotificationPriority.MAX,
                         data: {
                             reminderId: rem.id,
+                            category: rem.id === 'morning_azkar' ? 'morning' : 'evening',
                             title: reminderTitle,
                             timestamp: Date.now(),
                             channelId: REMINDER_CHANNEL_ID,

@@ -390,13 +390,26 @@ export default function NotificationScreen({ navigation }: any) {
                             </View>
                         ) : (
                             notifications.map((item) => (
-                                <View
+                                <TouchableOpacity
                                     key={item.id}
                                     style={[
                                         styles.notifCard,
                                         { backgroundColor: colors.surface, borderColor: colors.border },
                                         !item.read && { borderColor: colors.primary, backgroundColor: colors.primaryLight },
                                     ]}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        const text = `${item.title} ${item.message}`.toLowerCase();
+                                        const isEvening = text.includes('evening') || text.includes('شام');
+                                        const isAzkar = item.type === 'azkar' || text.includes('azkar') || text.includes('اذکار');
+                                        if (isAzkar) {
+                                            navigation.navigate('Azkar', {
+                                                screen: 'AzkarScreen',
+                                                params: { category: isEvening ? 'evening' : 'morning' },
+                                            });
+                                        }
+                                    }}
+                                    activeOpacity={0.8}
                                 >
                                     <View style={[styles.notifIconCircle, { backgroundColor: colors.background, borderColor: colors.border }]}>
                                         <Ionicons name={getIconForType(item.type) as any} size={20} color={colors.primary} />
@@ -418,7 +431,7 @@ export default function NotificationScreen({ navigation }: any) {
                                             {item.timestamp}
                                         </Text>
                                     </View>
-                                </View>
+                                </TouchableOpacity>
                             ))
                         )}
                     </ScrollView>

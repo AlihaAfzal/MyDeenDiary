@@ -1,0 +1,11 @@
+# The original app we studied and its decompiled output: reference only, never part of our project.
+*.apk
+*.xapk
+*.apks
+analysis/
+
+# Raw QUL downloads (re-downloadable from qul.tarteel.ai; the app bundles data built from them).
+qul-data/
+
+# Tool dependencies
+node_modules/

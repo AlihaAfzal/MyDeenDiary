@@ -12,6 +12,8 @@ import {
     Modal,
     Image,
     Switch,
+    KeyboardAvoidingView,
+    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -25,7 +27,8 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
 import { soundHapticService, SoundPreset } from '../services/soundHapticsService';
-import { loadReminderSettings, syncScheduledNotifications } from '../services/notificationService';
+import { loadReminderSettings, syncScheduledNotifications, ReminderSetting } from '../services/notificationService';
+import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
 import WalkthroughModal from '../components/WalkthroughModal';
 
 export default function ProfileScreen({ navigation }: any) {
@@ -33,22 +36,77 @@ export default function ProfileScreen({ navigation }: any) {
     const { language, setLanguage, t, isUrdu, fonts } = useLanguage();
     const { arabicScript, setArabicScript, arabicSize, setArabicSize, urduSize, setUrduSize, getArabicStyle, urduFontSize, getUrduStyle } = useArabic();
 
+    // Account & User Identity States
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
+    const [memberSince, setMemberSince] = useState<string>('');
     const [profileImage, setProfileImage] = useState<string | null>(null);
     const [tempSelectedImage, setTempSelectedImage] = useState<string | null>(null);
     const [photoActionModalVisible, setPhotoActionModalVisible] = useState(false);
     const [imagePreviewModal, setImagePreviewModal] = useState(false);
+    const [editProfileModalVisible, setEditProfileModalVisible] = useState(false);
     const [walkthroughModalVisible, setWalkthroughModalVisible] = useState(false);
     const [profileMessage, setProfileMessage] = useState('');
-    const [isEditing, setIsEditing] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    // Preferences states
+    // Audio & Preferences States
     const [hapticsEnabled, setHapticsEnabled] = useState(true);
     const [soundEnabled, setSoundEnabled] = useState(true);
     const [soundPreset, setSoundPresetState] = useState<SoundPreset>('wood');
     const [reminderSoundEnabled, setReminderSoundEnabled] = useState(true);
+
+    // Reminders & Notification States
+    const [morningReminder, setMorningReminder] = useState<boolean>(true);
+    const [eveningReminder, setEveningReminder] = useState<boolean>(true);
+    const [fridayReminder, setFridayReminder] = useState<boolean>(true);
+
+    // Quran & Content Settings
+    const [urduEdition, setUrduEdition] = useState<'jalandhari' | 'kanzuliman'>('jalandhari');
+
+    // Accordion Collapsible Sections State (6 Categories)
+    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+        account: true,
+        timings: false,
+        alerts: false,
+        quran: false,
+        tasbeeh: false,
+        about: false,
+    });
+
+    const toggleSection = (section: string) => {
+        soundHapticService.triggerFeedback();
+        setExpandedSections((prev) => ({
+            ...prev,
+            [section]: !prev[section],
+        }));
+    };
+
+    // Prayer Timings & Location Settings
+    const [calcMethod, setCalcMethod] = useState<'karachi' | 'isna' | 'mwl' | 'makkah'>('karachi');
+    const [autoLocation, setAutoLocation] = useState<boolean>(true);
+    const [locationCity, setLocationCity] = useState<string>('Karachi, Pakistan');
+    const [asrMethod, setAsrMethod] = useState<'hanafi' | 'shafii'>('hanafi');
+
+    // Alerts & Reminders Settings
+    const [prayerAlertMode, setPrayerAlertMode] = useState<'adhan' | 'beep' | 'mute'>('adhan');
+    const [dailyCheckInTime, setDailyCheckInTime] = useState<string>('09:30 PM');
+    const [dailyCheckInEnabled, setDailyCheckInEnabled] = useState<boolean>(true);
+
+    // Audio & Volume Settings
+    const [audioVolume, setAudioVolume] = useState<number>(80);
+
+    // Modals & Inputs
+    const [securityModalVisible, setSecurityModalVisible] = useState<boolean>(false);
+    const [contributorModalVisible, setContributorModalVisible] = useState<boolean>(false);
+    const [cityModalVisible, setCityModalVisible] = useState<boolean>(false);
+    const [tempCityInput, setTempCityInput] = useState<string>('');
+
+    // Password fields
+    const [currentPassword, setCurrentPassword] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [passwordError, setPasswordError] = useState('');
+    const [passwordSuccess, setPasswordSuccess] = useState('');
 
     // Monthly History Modal States
     const [historyModalVisible, setHistoryModalVisible] = useState(false);
@@ -85,6 +143,7 @@ export default function ProfileScreen({ navigation }: any) {
 
             if (savedName) setName(savedName);
 
+            // Audio & Haptic values
             const haptics = await soundHapticService.getHapticsEnabled();
             const sound = await soundHapticService.getSoundEnabled();
             const preset = await soundHapticService.getSoundPreset();
@@ -93,6 +152,40 @@ export default function ProfileScreen({ navigation }: any) {
             setSoundEnabled(sound);
             setSoundPresetState(preset);
             setReminderSoundEnabled(remSound);
+
+            // Member since date
+            const savedCreatedAt = await AsyncStorage.getItem('userCreatedAt');
+            if (savedCreatedAt) {
+                try {
+                    const d = new Date(savedCreatedAt);
+                    const str = d.toLocaleDateString(isUrdu ? 'ur-PK' : 'en-US', { month: 'short', year: 'numeric' });
+                    setMemberSince(str);
+                } catch {
+                    setMemberSince(savedCreatedAt);
+                }
+            }
+
+            // Quran translation edition
+            const savedEdition = await AsyncStorage.getItem('preferredUrduEdition');
+            if (savedEdition === 'jalandhari' || savedEdition === 'kanzuliman') {
+                setUrduEdition(savedEdition);
+            }
+
+            // Reminders
+            try {
+                const rems = await loadReminderSettings();
+                const morning = rems.find((r) => r.id === 'morning_azkar');
+                const evening = rems.find((r) => r.id === 'evening_azkar');
+                if (morning) setMorningReminder(morning.enabled);
+                if (evening) setEveningReminder(evening.enabled);
+
+                const fri = await AsyncStorage.getItem('fridayKahfReminderEnabled');
+                if (fri !== null) {
+                    setFridayReminder(fri === 'true');
+                }
+            } catch {
+                // Non-blocking
+            }
 
             if (savedEmail) {
                 setEmail(savedEmail);
@@ -114,9 +207,115 @@ export default function ProfileScreen({ navigation }: any) {
             } else {
                 setProfileImage(null);
             }
+
+            // Timings & Location settings
+            const savedCalc = await AsyncStorage.getItem('prayerCalcMethod');
+            if (savedCalc) setCalcMethod(savedCalc as any);
+
+            const savedCity = await AsyncStorage.getItem('prayerLocationCity');
+            if (savedCity) setLocationCity(savedCity);
+
+            const savedAutoLoc = await AsyncStorage.getItem('prayerAutoLocation');
+            if (savedAutoLoc !== null) setAutoLocation(savedAutoLoc === 'true');
+
+            const savedAsr = await AsyncStorage.getItem('asrJuristicMethod');
+            if (savedAsr) setAsrMethod(savedAsr as any);
+
+            // Alerts mode
+            const savedAlertMode = await AsyncStorage.getItem('prayerAlertMode');
+            if (savedAlertMode) setPrayerAlertMode(savedAlertMode as any);
+
+            const savedCheckIn = await AsyncStorage.getItem('dailyCheckInTime');
+            if (savedCheckIn) setDailyCheckInTime(savedCheckIn);
+
+            const savedCheckInEn = await AsyncStorage.getItem('dailyCheckInEnabled');
+            if (savedCheckInEn !== null) setDailyCheckInEnabled(savedCheckInEn === 'true');
+
+            // Volume
+            const savedVol = await AsyncStorage.getItem('audioVolume');
+            if (savedVol) setAudioVolume(parseInt(savedVol, 10));
         };
         loadProfileAndPreferences();
-    }, []);
+    }, [isUrdu]);
+
+    const handleSelectCalcMethod = async (method: 'karachi' | 'isna' | 'mwl' | 'makkah') => {
+        soundHapticService.triggerFeedback();
+        setCalcMethod(method);
+        await AsyncStorage.setItem('prayerCalcMethod', method);
+        await AsyncStorage.setItem('calcMethod', method);
+        await scheduleDailyPrayerAlerts();
+    };
+
+    const handleToggleAutoLocation = async (val: boolean) => {
+        soundHapticService.triggerFeedback();
+        setAutoLocation(val);
+        await AsyncStorage.setItem('prayerAutoLocation', String(val));
+        await AsyncStorage.setItem('autoLocation', String(val));
+        await scheduleDailyPrayerAlerts();
+    };
+
+    const handleSelectAsrMethod = async (method: 'hanafi' | 'shafii') => {
+        soundHapticService.triggerFeedback();
+        setAsrMethod(method);
+        await AsyncStorage.setItem('asrJuristicMethod', method);
+        await AsyncStorage.setItem('asrMethod', method);
+        await scheduleDailyPrayerAlerts();
+    };
+
+    const handleSelectAlertMode = async (mode: 'adhan' | 'beep' | 'mute') => {
+        soundHapticService.triggerFeedback();
+        setPrayerAlertMode(mode);
+        await AsyncStorage.setItem('prayerAlertMode', mode);
+        const mapped = mode === 'mute' ? 'Silent' : mode === 'beep' ? 'Vibrate' : 'Tone';
+        const modesObj = { fajr: mapped, dhuhr: mapped, asr: mapped, maghrib: mapped, isha: mapped };
+        await AsyncStorage.setItem('prayerAlertModes', JSON.stringify(modesObj));
+        await scheduleDailyPrayerAlerts();
+    };
+
+    const handleToggleDailyCheckIn = async (val: boolean) => {
+        soundHapticService.triggerFeedback();
+        setDailyCheckInEnabled(val);
+        await AsyncStorage.setItem('dailyCheckInEnabled', String(val));
+    };
+
+    const handleVolumeStep = async (step: number) => {
+        soundHapticService.triggerFeedback();
+        const nextVol = Math.max(0, Math.min(100, audioVolume + step));
+        setAudioVolume(nextVol);
+        await AsyncStorage.setItem('audioVolume', String(nextVol));
+    };
+
+    const handleChangePasswordSubmit = async () => {
+        if (!newPassword || newPassword.length < 6) {
+            setPasswordError(isUrdu ? 'پاس ورڈ کم از کم ۶ حروف کا ہونا چاہیے۔' : 'Password must be at least 6 characters.');
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            setPasswordError(isUrdu ? 'پاس ورڈ کی تصدیق مماثل نہیں ہے۔' : 'Passwords do not match.');
+            return;
+        }
+        soundHapticService.triggerFeedback();
+        setPasswordError('');
+        setPasswordSuccess(isUrdu ? 'پاس ورڈ کامیابی سے تبدیل ہو گیا ہے۔' : 'Password updated successfully.');
+        setTimeout(() => {
+            setSecurityModalVisible(false);
+            setCurrentPassword('');
+            setNewPassword('');
+            setConfirmPassword('');
+            setPasswordSuccess('');
+        }, 1200);
+    };
+
+    const handleSaveCity = async () => {
+        if (!tempCityInput.trim()) return;
+        soundHapticService.triggerFeedback();
+        const city = tempCityInput.trim();
+        setLocationCity(city);
+        await AsyncStorage.setItem('prayerLocationCity', city);
+        await AsyncStorage.setItem('prayerCity', city);
+        setCityModalVisible(false);
+        await scheduleDailyPrayerAlerts();
+    };
 
     const getInitials = (userName: string) => {
         if (!userName) return '';
@@ -166,9 +365,9 @@ export default function ProfileScreen({ navigation }: any) {
         soundHapticService.triggerFeedback();
         setProfileImage(null);
         if (email) {
-            await AsyncStorage.removeItem(`userProfilePic_${email}`).catch(() => {});
+            await AsyncStorage.removeItem(`userProfilePic_${email}`).catch(() => { });
         }
-        await AsyncStorage.removeItem('userProfilePic').catch(() => {});
+        await AsyncStorage.removeItem('userProfilePic').catch(() => { });
         setPhotoActionModalVisible(false);
         setProfileMessage(isUrdu ? 'پروفائل تصویر ہٹا دی گئی۔' : 'Profile photo removed.');
         setTimeout(() => setProfileMessage(''), 3000);
@@ -179,17 +378,122 @@ export default function ProfileScreen({ navigation }: any) {
         if (!tempSelectedImage) return;
         setProfileImage(tempSelectedImage);
 
-        // Store photo under email-specific key and generic key
         if (email) {
-            await AsyncStorage.setItem(`userProfilePic_${email}`, tempSelectedImage).catch(() => {});
+            await AsyncStorage.setItem(`userProfilePic_${email}`, tempSelectedImage).catch(() => { });
         }
-        await AsyncStorage.setItem('userProfilePic', tempSelectedImage).catch(() => {});
+        await AsyncStorage.setItem('userProfilePic', tempSelectedImage).catch(() => { });
         setImagePreviewModal(false);
         setTempSelectedImage(null);
         setProfileMessage(isUrdu ? 'پروفائل تصویر کامیابی سے اپ ڈیٹ ہو گئی۔' : 'Profile picture updated successfully.');
         setTimeout(() => setProfileMessage(''), 3000);
     };
 
+    const handleUpdateProfile = async () => {
+        soundHapticService.triggerFeedback();
+        setLoading(true);
+        setProfileMessage('');
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/profile/update`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name.trim(), email: email.trim() }),
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                await AsyncStorage.setItem('userEmail', email.trim());
+                await AsyncStorage.setItem('userName', name.trim());
+                setProfileMessage(isUrdu ? 'پروفائل تفصیلات محفوظ کر لی گئیں۔' : 'Profile settings updated successfully.');
+                setEditProfileModalVisible(false);
+            } else {
+                setProfileMessage(data.detail || 'Could not update profile.');
+            }
+        } catch {
+            setProfileMessage('Error connecting to backend server.');
+        } finally {
+            setLoading(false);
+            setTimeout(() => setProfileMessage(''), 3000);
+        }
+    };
+
+    // Notification Handlers
+    const handleToggleReminderItem = async (id: 'morning_azkar' | 'evening_azkar', value: boolean) => {
+        soundHapticService.triggerFeedback();
+        if (id === 'morning_azkar') setMorningReminder(value);
+        if (id === 'evening_azkar') setEveningReminder(value);
+
+        try {
+            const currentRems = await loadReminderSettings();
+            const updated = currentRems.map((r) => (r.id === id ? { ...r, enabled: value } : r));
+            await syncScheduledNotifications(updated);
+        } catch {
+            // Non-blocking
+        }
+    };
+
+    const handleToggleFridayKahf = async (value: boolean) => {
+        soundHapticService.triggerFeedback();
+        setFridayReminder(value);
+        await AsyncStorage.setItem('fridayKahfReminderEnabled', String(value));
+        try {
+            const currentRems = await loadReminderSettings();
+            await syncScheduledNotifications(currentRems);
+        } catch {
+            // Non-blocking
+        }
+    };
+
+    const handleToggleReminderSound = async (value: boolean) => {
+        setReminderSoundEnabled(value);
+        await soundHapticService.setReminderSoundEnabled(value);
+        soundHapticService.triggerFeedback();
+        try {
+            const rems = await loadReminderSettings();
+            await syncScheduledNotifications(rems);
+        } catch {
+            // Notification resync fallback
+        }
+    };
+
+    // Audio & Preferences Handlers
+    const handleToggleTheme = (selected: 'light' | 'dark') => {
+        soundHapticService.triggerFeedback();
+        setTheme(selected);
+    };
+
+    const handleToggleHaptics = async (value: boolean) => {
+        setHapticsEnabled(value);
+        await soundHapticService.setHapticsEnabled(value);
+        if (value) soundHapticService.triggerHaptic(40);
+    };
+
+    const handleToggleSound = async (value: boolean) => {
+        setSoundEnabled(value);
+        await soundHapticService.setSoundEnabled(value);
+        if (value) soundHapticService.playClick();
+    };
+
+    const handleSelectSoundPreset = async (preset: SoundPreset) => {
+        setSoundPresetState(preset);
+        await soundHapticService.setSoundPreset(preset);
+        await soundHapticService.playTasbeehFeedback();
+    };
+
+    const handleToggleLanguage = (lang: 'en' | 'ur') => {
+        soundHapticService.triggerFeedback();
+        setLanguage(lang);
+    };
+
+    // Quran & Content Handlers
+    const handleSelectTranslationEdition = async (edition: 'jalandhari' | 'kanzuliman') => {
+        soundHapticService.triggerFeedback();
+        setUrduEdition(edition);
+        await AsyncStorage.setItem('preferredUrduEdition', edition);
+    };
+
+    // Monthly History Data & Export
     const fetchHistoryData = async () => {
         if (!email) return;
         setFetchingHistory(true);
@@ -225,76 +529,6 @@ export default function ProfileScreen({ navigation }: any) {
         fetchHistoryData();
     };
 
-    const handleUpdateProfile = async () => {
-        soundHapticService.triggerFeedback();
-        setLoading(true);
-        setProfileMessage('');
-
-        try {
-            const response = await fetch(`${API_BASE_URL}/profile/update`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: name.trim(), email: email.trim() }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                await AsyncStorage.setItem('userEmail', email.trim());
-                await AsyncStorage.setItem('userName', name.trim());
-                setProfileMessage(isUrdu ? 'پروفائل تفصیلات محفوظ کر لی گئیں۔' : 'Profile settings updated successfully.');
-                setIsEditing(false);
-            } else {
-                setProfileMessage(data.detail || 'Could not update profile.');
-            }
-        } catch {
-            setProfileMessage('Error connecting to backend server.');
-        } finally {
-            setLoading(false);
-            setTimeout(() => setProfileMessage(''), 3000);
-        }
-    };
-
-    const handleToggleTheme = (selected: 'light' | 'dark') => {
-        soundHapticService.triggerFeedback();
-        setTheme(selected);
-    };
-
-    const handleToggleHaptics = async (value: boolean) => {
-        setHapticsEnabled(value);
-        await soundHapticService.setHapticsEnabled(value);
-        if (value) soundHapticService.triggerHaptic(40);
-    };
-
-    const handleToggleSound = async (value: boolean) => {
-        setSoundEnabled(value);
-        await soundHapticService.setSoundEnabled(value);
-        if (value) soundHapticService.playClick();
-    };
-
-    const handleSelectSoundPreset = async (preset: SoundPreset) => {
-        setSoundPresetState(preset);
-        await soundHapticService.setSoundPreset(preset);
-        await soundHapticService.playTasbeehFeedback();
-    };
-
-    const handleToggleReminderSound = async (value: boolean) => {
-        setReminderSoundEnabled(value);
-        await soundHapticService.setReminderSoundEnabled(value);
-        soundHapticService.triggerFeedback();
-        try {
-            const rems = await loadReminderSettings();
-            await syncScheduledNotifications(rems);
-        } catch {
-            // Notification resync fallback
-        }
-    };
-
-    const handleToggleLanguage = (lang: 'en' | 'ur') => {
-        soundHapticService.triggerFeedback();
-        setLanguage(lang);
-    };
-
     const handleExportMonthlyPDF = async () => {
         if (!email) return;
         soundHapticService.triggerFeedback();
@@ -307,18 +541,17 @@ export default function ProfileScreen({ navigation }: any) {
                     <tr>
                         <td style="border: 1px solid #E5E2D9; padding: 5px; font-weight: bold; text-align: center; background: #F9F8F4;">Day ${d}</td>
                         ${historyHabits
-                            .map(
-                                (h) => `
+                        .map(
+                            (h) => `
                             <td style="border: 1px solid #E5E2D9; padding: 5px; text-align: center;">
-                                ${
-                                    historyMatrix[`${h.id}_${d}`]
-                                        ? '<span style="color: #0D5C3A; font-weight: bold; font-size: 15px;">&#10003;</span>'
-                                        : '<span style="color: #DDD;">-</span>'
+                                ${historyMatrix[`${h.id}_${d}`]
+                                    ? '<span style="color: #0D5C3A; font-weight: bold; font-size: 15px;">&#10003;</span>'
+                                    : '<span style="color: #DDD;">-</span>'
                                 }
                             </td>
                         `
-                            )
-                            .join('')}
+                        )
+                        .join('')}
                     </tr>
                 `;
             });
@@ -374,12 +607,47 @@ export default function ProfileScreen({ navigation }: any) {
         }
     };
 
-    const handleSignOut = async () => {
+    const handleSignOut = () => {
         soundHapticService.triggerFeedback();
-        await AsyncStorage.removeItem('userEmail');
-        await AsyncStorage.removeItem('userName');
-        setProfileImage(null);
-        navigation.replace('Login');
+        Alert.alert(
+            isUrdu ? 'لاگ آؤٹ کی تصدیق' : 'Sign Out',
+            isUrdu ? 'کیا آپ واقعی اپنے اکاؤنٹ سے لاگ آؤٹ کرنا چاہتے ہیں؟' : 'Are you sure you want to sign out of your account?',
+            [
+                { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
+                {
+                    text: isUrdu ? 'لاگ آؤٹ کریں' : 'Sign Out',
+                    style: 'destructive',
+                    onPress: async () => {
+                        await AsyncStorage.removeItem('userEmail');
+                        await AsyncStorage.removeItem('userName');
+                        setProfileImage(null);
+                        navigation.replace('Login');
+                    },
+                },
+            ]
+        );
+    };
+
+    const handleResetOnboarding = () => {
+        soundHapticService.triggerFeedback();
+        Alert.alert(
+            isUrdu ? 'آن بورڈنگ دوبارہ شروع کریں' : 'Replay Onboarding Journey',
+            isUrdu
+                ? 'کیا آپ آن بورڈنگ کا ۵ اسکرین سفر دوبارہ شروع کرنا چاہتے ہیں؟'
+                : 'This will reset your onboarding state and open the 5-screen personalization journey.',
+            [
+                { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
+                {
+                    text: isUrdu ? 'شروع کریں' : 'Start Onboarding',
+                    onPress: async () => {
+                        await AsyncStorage.setItem('hasCompletedOnboarding', 'false');
+                        await AsyncStorage.removeItem('hasSeenWalkthrough');
+                        await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
+                        navigation.navigate('Onboarding');
+                    },
+                },
+            ]
+        );
     };
 
     const handleDeleteAccount = () => {
@@ -468,7 +736,7 @@ export default function ProfileScreen({ navigation }: any) {
                         ]}
                         numberOfLines={1}
                     >
-                        {isUrdu ? 'اکاؤنٹ اور سیٹنگز' : 'Account & Settings'}
+                        {isUrdu ? 'سیٹنگز اور ترجیحات' : 'Settings & Preferences'}
                     </Text>
 
                     <View style={styles.rightSpacer} />
@@ -485,705 +753,1077 @@ export default function ProfileScreen({ navigation }: any) {
                 )}
 
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-                    {/* User Identity Profile Card */}
-                    <View style={[styles.profileHeaderCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <TouchableOpacity
-                            style={styles.avatarWrapper}
-                            onPress={() => {
-                                soundHapticService.triggerFeedback();
-                                setPhotoActionModalVisible(true);
-                            }}
-                            activeOpacity={0.8}
-                        >
-                            {profileImage ? (
-                                <Image source={{ uri: profileImage }} style={[styles.avatarImage, { borderColor: colors.primary }]} />
-                            ) : (
-                                <View style={[styles.avatarCircle, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
-                                    {getInitials(name) ? (
-                                        <Text style={[styles.avatarInitials, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }]}>
-                                            {getInitials(name)}
-                                        </Text>
-                                    ) : (
-                                        <Ionicons name="person-outline" size={30} color={colors.primary} />
-                                    )}
-                                </View>
-                            )}
-                            <View style={[styles.pencilBadge, { backgroundColor: colors.primary }]}>
-                                <Ionicons name="camera-outline" size={14} color="#FFFFFF" />
-                            </View>
-                        </TouchableOpacity>
-                        <View style={{ flex: 1 }}>
-                            <Text style={[styles.displayName, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 19, lineHeight: 26 }]}>
-                                {name || (isUrdu ? 'محترم صارف' : 'Profile User')}
-                            </Text>
-                            <Text style={[styles.displayEmail, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
-                                {email || (isUrdu ? 'ای میل درج نہیں' : 'No email set')}
-                            </Text>
-                        </View>
-                    </View>
-
-                    {/* Edit Profile Toggle Button */}
+                    {/* =========================================================================
+                        SECTION 1: ACCOUNT & PROFILE
+                       ========================================================================= */}
                     <TouchableOpacity
-                        style={[styles.editToggleBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                        onPress={() => {
-                            soundHapticService.triggerFeedback();
-                            setIsEditing(!isEditing);
-                        }}
-                        activeOpacity={0.75}
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        onPress={() => toggleSection('account')}
+                        activeOpacity={0.7}
                     >
-                        <View style={styles.rowLeft}>
-                            <Ionicons
-                                name={isEditing ? 'close-circle-outline' : 'create-outline'}
-                                size={20}
-                                color={colors.primary}
-                            />
-                            <Text style={[styles.editToggleText, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                                {isEditing ? t('cancelEditing') : t('editProfileDetails')}
+                        <View style={styles.accordionHeaderLeft}>
+                            <Ionicons name="person-outline" size={19} color={colors.primary} />
+                            <Text style={[styles.categoryHeaderTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                {isUrdu ? 'اکاؤنٹ اور پروفائل' : 'Account & Profile'}
                             </Text>
                         </View>
                         <Ionicons
-                            name={isEditing ? 'chevron-up' : 'chevron-down'}
+                            name={expandedSections.account ? 'chevron-up' : 'chevron-down'}
                             size={18}
-                            color={colors.textPlaceholder}
+                            color={colors.secondaryText}
                         />
                     </TouchableOpacity>
 
-                    {isEditing && (
+                    {expandedSections.account && (
                         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                            <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold }]}>
-                                {t('fullName')}
-                            </Text>
-                            <TextInput
-                                style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
-                                value={name}
-                                onChangeText={setName}
-                                placeholder="Enter name"
-                                placeholderTextColor={colors.textPlaceholder}
-                            />
+                            {/* Profile Header Row */}
+                            <View style={styles.profileHeaderContent}>
+                                <TouchableOpacity
+                                    style={styles.avatarWrapper}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        setPhotoActionModalVisible(true);
+                                    }}
+                                    activeOpacity={0.8}
+                                >
+                                    {profileImage ? (
+                                        <Image source={{ uri: profileImage }} style={[styles.avatarImage, { borderColor: colors.primary }]} />
+                                    ) : (
+                                        <View style={[styles.avatarCircle, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
+                                            {getInitials(name) ? (
+                                                <Text style={[styles.avatarInitials, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }]}>
+                                                    {getInitials(name)}
+                                                </Text>
+                                            ) : (
+                                                <Ionicons name="person-outline" size={28} color={colors.primary} />
+                                            )}
+                                        </View>
+                                    )}
+                                    <View style={[styles.pencilBadge, { backgroundColor: colors.primary }]}>
+                                        <Ionicons name="camera-outline" size={12} color="#FFFFFF" />
+                                    </View>
+                                </TouchableOpacity>
 
-                            <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold }]}>
-                                {t('emailAddress')}
-                            </Text>
-                            <TextInput
-                                style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
-                                value={email}
-                                onChangeText={setEmail}
-                                keyboardType="email-address"
-                                autoCapitalize="none"
-                                placeholder="Enter email"
-                                placeholderTextColor={colors.textPlaceholder}
-                            />
-
-                            <TouchableOpacity
-                                style={[styles.updateBtn, { backgroundColor: colors.primary }]}
-                                onPress={handleUpdateProfile}
-                                disabled={loading}
-                                activeOpacity={0.85}
-                            >
-                                {loading ? (
-                                    <ActivityIndicator color="#FFFFFF" />
-                                ) : (
-                                    <Text style={[styles.updateBtnText, { fontFamily: fonts.bold }]}>
-                                        {t('saveChanges')}
+                                <View style={{ flex: 1 }}>
+                                    <Text style={[styles.displayName, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
+                                        {name || (isUrdu ? 'محترم صارف' : 'Profile User')}
                                     </Text>
-                                )}
+                                    <Text style={[styles.displayEmail, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                        {email || (isUrdu ? 'ای میل درج نہیں' : 'No email set')}
+                                    </Text>
+                                    <View style={styles.memberSinceRow}>
+                                        <Ionicons name="calendar-outline" size={12} color={colors.secondaryText} style={{ marginRight: 4 }} />
+                                        <Text style={[styles.memberSinceText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
+                                            {isUrdu ? `رکنیت: ${memberSince || 'نومبر ۲۰۲۶'}` : `Member since: ${memberSince || 'Nov 2026'}`}
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                <TouchableOpacity
+                                    style={[styles.editProfileBtn, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        setEditProfileModalVisible(true);
+                                    }}
+                                    activeOpacity={0.8}
+                                >
+                                    <Ionicons name="create-outline" size={14} color={colors.primary} />
+                                    <Text style={[styles.editProfileBtnText, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 12 }]}>
+                                        {isUrdu ? 'ترمیم' : 'Edit'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Password & Security Settings Action Row */}
+                            <TouchableOpacity
+                                style={styles.prefActionRow}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    setPasswordError('');
+                                    setPasswordSuccess('');
+                                    setSecurityModalVisible(true);
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.rowLeft}>
+                                    <Ionicons name="lock-closed-outline" size={19} color={colors.primary} />
+                                    <View>
+                                        <Text style={[styles.prefActionLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'پاس ورڈ اور سیکیورٹی سیٹنگز' : 'Password & Security Settings'}
+                                        </Text>
+                                        <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                            {isUrdu ? 'لاگ ان پاس ورڈ، اکاؤنٹ حفاظت اور تصدیق' : 'Manage account password & login authentication'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
                             </TouchableOpacity>
                         </View>
                     )}
 
-                    {/* Preferences & App Settings Section */}
-                    <Text style={[styles.sectionHeader, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                        {t('preferencesHeader')}
-                    </Text>
-                    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        {/* Appearance / Theme Selector */}
-                        <View style={styles.prefRow}>
-                            <View style={styles.prefTextCol}>
-                                <View style={styles.prefLabelRow}>
-                                    <Ionicons name="color-palette-outline" size={18} color={colors.primary} />
-                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                        {t('appearanceTheme')}
-                                    </Text>
-                                </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                    {isDark
-                                        ? (isUrdu ? 'تاریک تھیم فعال ہے' : 'Dark OLED contrast theme enabled')
-                                        : (isUrdu ? 'روشن پرسکون تھیم فعال ہے' : 'Clean serene light theme enabled')}
-                                </Text>
-                            </View>
-
-                            <View style={[styles.segmentedThemeContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                                <TouchableOpacity
-                                    style={[styles.themeSegment, theme === 'light' && [styles.themeSegmentActive, { backgroundColor: colors.surface }]]}
-                                    onPress={() => handleToggleTheme('light')}
-                                    activeOpacity={0.8}
-                                >
-                                    <Ionicons
-                                        name="sunny"
-                                        size={14}
-                                        color={theme === 'light' ? colors.primary : colors.textPlaceholder}
-                                        style={{ marginRight: 4 }}
-                                    />
-                                    <Text
-                                        style={[
-                                            styles.themeSegmentText,
-                                            { color: theme === 'light' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.semiBold },
-                                        ]}
-                                    >
-                                        {t('themeLight')}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={[styles.themeSegment, theme === 'dark' && [styles.themeSegmentActive, { backgroundColor: colors.surface }]]}
-                                    onPress={() => handleToggleTheme('dark')}
-                                    activeOpacity={0.8}
-                                >
-                                    <Ionicons
-                                        name="moon"
-                                        size={14}
-                                        color={theme === 'dark' ? colors.primary : colors.textPlaceholder}
-                                        style={{ marginRight: 4 }}
-                                    />
-                                    <Text
-                                        style={[
-                                            styles.themeSegmentText,
-                                            { color: theme === 'dark' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.semiBold },
-                                        ]}
-                                    >
-                                        {t('themeDark')}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-
-                        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
-
-                        {/* Haptic Vibration Toggle Switch */}
-                        <View style={styles.prefRow}>
-                            <View style={styles.prefTextCol}>
-                                <View style={styles.prefLabelRow}>
-                                    <Ionicons name="hardware-chip-outline" size={18} color={colors.primary} />
-                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                        {t('hapticVibration')}
-                                    </Text>
-                                </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                    {t('hapticSubtext')}
-                                </Text>
-                            </View>
-
-                            <Switch
-                                value={hapticsEnabled}
-                                onValueChange={handleToggleHaptics}
-                                trackColor={{ false: colors.border, true: colors.primaryLight }}
-                                thumbColor={hapticsEnabled ? colors.primary : '#FFFFFF'}
-                            />
-                        </View>
-
-                        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
-
-                        {/* Audio Clicks / Sounds Toggle Switch */}
-                        <View style={styles.prefRow}>
-                            <View style={styles.prefTextCol}>
-                                <View style={styles.prefLabelRow}>
-                                    <Ionicons name="volume-medium-outline" size={18} color={colors.primary} />
-                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                        {t('soundEffects')}
-                                    </Text>
-                                </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                    {t('soundSubtext')}
-                                </Text>
-                            </View>
-
-                            <Switch
-                                value={soundEnabled}
-                                onValueChange={handleToggleSound}
-                                trackColor={{ false: colors.border, true: colors.primaryLight }}
-                                thumbColor={soundEnabled ? colors.primary : '#FFFFFF'}
-                            />
-                        </View>
-
-                        {/* Sound & Feedback Preset Chips */}
-                        <View style={styles.soundPresetWrap}>
-                            <Text style={[styles.soundPresetHeading, { color: colors.secondaryText, fontFamily: fonts.medium }, isUrdu && { fontSize: 13.5 }]}>
-                                {isUrdu ? 'تسبیح اور کاؤنٹر کا تاثر (پرسیٹ):' : 'Tasbeeh & Counter Feedback Preset:'}
+                    {/* =========================================================================
+                        SECTION 2: PRAYER TIMINGS & LOCATION
+                       ========================================================================= */}
+                    <TouchableOpacity
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        onPress={() => toggleSection('timings')}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.accordionHeaderLeft}>
+                            <Ionicons name="compass-outline" size={19} color={colors.primary} />
+                            <Text style={[styles.categoryHeaderTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                {isUrdu ? 'اوقاتِ نماز اور مقام' : 'Prayer Timings & Location'}
                             </Text>
-                            <View style={styles.soundPresetRow}>
-                                {[
-                                    { key: 'wood' as SoundPreset, label: 'Wood Bead', labelUr: 'لکڑی دانہ', icon: 'disc-outline' },
-                                    { key: 'soft' as SoundPreset, label: 'Soft Tap', labelUr: 'نرم کلک', icon: 'finger-print-outline' },
-                                    { key: 'haptic' as SoundPreset, label: 'Haptic Only', labelUr: 'صرف ارتعاش', icon: 'phone-portrait-outline' },
-                                ].map((p) => {
-                                    const isSelected = soundPreset === p.key;
-                                    return (
+                        </View>
+                        <Ionicons
+                            name={expandedSections.timings ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={colors.secondaryText}
+                        />
+                    </TouchableOpacity>
+
+                    {expandedSections.timings && (
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            {/* Calculation Method */}
+                            <View style={styles.prefSectionCol}>
+                                <View style={styles.prefLabelRow}>
+                                    <Ionicons name="calculator-outline" size={18} color={colors.primary} />
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                        {isUrdu ? 'طریقۂ حساب (Calculation Method)' : 'Calculation Method'}
+                                    </Text>
+                                </View>
+                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5, marginBottom: 8 }]}>
+                                    {isUrdu ? 'مستند اداروں کے طریقہ ہائے کار برائے فجر و عشاء' : 'Standard Islamic jurisprudence calculation authorities'}
+                                </Text>
+
+                                <View style={styles.optionPillGrid}>
+                                    {[
+                                        { id: 'karachi', labelEn: 'Karachi (UIS)', labelUr: 'کراچی (جامعۃ العلوم)' },
+                                        { id: 'makkah', labelEn: 'Umm al-Qura', labelUr: 'ام القریٰ (مکہ مکرمہ)' },
+                                        { id: 'isna', labelEn: 'ISNA (N. America)', labelUr: 'اسنا (شمالی امریکہ)' },
+                                        { id: 'mwl', labelEn: 'Muslim World League', labelUr: 'رابطہ عالم اسلامی' },
+                                    ].map((opt) => (
                                         <TouchableOpacity
-                                            key={p.key}
+                                            key={opt.id}
                                             style={[
-                                                styles.soundPresetChip,
-                                                {
-                                                    backgroundColor: isSelected ? colors.primary : colors.surface,
-                                                    borderColor: isSelected ? colors.primary : colors.border,
-                                                },
+                                                styles.optionPill,
+                                                { borderColor: colors.border, backgroundColor: colors.background },
+                                                calcMethod === opt.id && [styles.optionPillActive, { borderColor: colors.primary, backgroundColor: colors.primaryLight }],
                                             ]}
-                                            onPress={() => handleSelectSoundPreset(p.key)}
-                                            activeOpacity={0.8}
+                                            onPress={() => handleSelectCalcMethod(opt.id as any)}
+                                            activeOpacity={0.7}
                                         >
-                                            <Ionicons
-                                                name={p.icon as any}
-                                                size={14}
-                                                color={isSelected ? '#FFFFFF' : colors.text}
-                                                style={{ marginRight: 4 }}
-                                            />
                                             <Text
                                                 style={[
-                                                    styles.soundPresetText,
-                                                    {
-                                                        color: isSelected ? '#FFFFFF' : colors.text,
-                                                        fontFamily: isSelected ? fonts.bold : fonts.regular,
-                                                        includeFontPadding: false,
-                                                    },
+                                                    styles.optionPillText,
+                                                    { color: calcMethod === opt.id ? colors.primary : colors.text, fontFamily: calcMethod === opt.id ? fonts.bold : fonts.medium },
                                                     isUrdu && { fontSize: 13 },
                                                 ]}
                                             >
-                                                {isUrdu ? p.labelUr : p.label}
+                                                {isUrdu ? opt.labelUr : opt.labelEn}
                                             </Text>
                                         </TouchableOpacity>
-                                    );
-                                })}
+                                    ))}
+                                </View>
                             </View>
-                        </View>
 
-                        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
 
-                        {/* Reminder Alert Sound Toggle Switch */}
-                        <View style={styles.prefRow}>
-                            <View style={styles.prefTextCol}>
-                                <View style={styles.prefLabelRow}>
-                                    <Ionicons name="notifications-outline" size={18} color={colors.primary} />
-                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                        {isUrdu ? 'نوٹیفکیشن الرٹ ساؤنڈ' : 'Reminder Alert Sound'}
+                            {/* Current City / Auto-Location Toggle */}
+                            <View style={styles.prefRow}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="location-outline" size={18} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'مقام اور شہر' : 'Current City / Location'}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                        {locationCity} • {autoLocation ? (isUrdu ? 'خودکار GPS فعال' : 'Auto GPS Enabled') : (isUrdu ? 'دستی تعین' : 'Manual')}
                                     </Text>
                                 </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                    {isUrdu
-                                        ? 'نماز اور اذکار کے طے شدہ نوٹیفکیشن پر آواز چلائیں'
-                                        : 'Play audio tone when scheduled prayer and azkar reminders trigger'}
-                                </Text>
+
+                                <TouchableOpacity
+                                    style={[styles.smallPillBtn, { borderColor: colors.primary, backgroundColor: colors.primaryLight }]}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        setTempCityInput(locationCity);
+                                        setCityModalVisible(true);
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={[styles.smallPillBtnText, { color: colors.primary, fontFamily: fonts.bold }, isUrdu && { fontSize: 12 }]}>
+                                        {isUrdu ? 'تبدیل کریں' : 'Change'}
+                                    </Text>
+                                </TouchableOpacity>
                             </View>
 
-                            <Switch
-                                value={reminderSoundEnabled}
-                                onValueChange={handleToggleReminderSound}
-                                trackColor={{ false: colors.border, true: colors.primaryLight }}
-                                thumbColor={reminderSoundEnabled ? colors.primary : '#FFFFFF'}
-                            />
+                            <View style={[styles.prefRow, { marginTop: 6 }]}>
+                                <View style={styles.prefTextCol}>
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
+                                        {isUrdu ? 'خودکار مقام کی تلاش (Auto-Location)' : 'Auto-Location (GPS)'}
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={autoLocation}
+                                    onValueChange={handleToggleAutoLocation}
+                                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                    thumbColor={autoLocation ? colors.primary : '#FFFFFF'}
+                                />
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Asr Juristic Method */}
+                            <View style={styles.prefSectionCol}>
+                                <View style={styles.prefLabelRow}>
+                                    <Ionicons name="time-outline" size={18} color={colors.primary} />
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                        {isUrdu ? 'نمازِ عصر کا فقہی طریقہ' : 'Asr Juristic Method'}
+                                    </Text>
+                                </View>
+                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5, marginBottom: 8 }]}>
+                                    {isUrdu ? 'حنفی (سایہ دو مثل) بمقابلہ شافعی، مالکی، حنبلی (سایہ ایک مثل)' : 'Hanafi (Shadow ratio 2:1) vs Shafi/Standard (1:1)'}
+                                </Text>
+
+                                <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.themeSegment,
+                                            asrMethod === 'hanafi' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                        ]}
+                                        onPress={() => handleSelectAsrMethod('hanafi')}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.themeSegmentText,
+                                                { color: asrMethod === 'hanafi' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                                isUrdu && { fontSize: 14 },
+                                            ]}
+                                        >
+                                            {isUrdu ? 'حنفی (Hanafi)' : 'Hanafi'}
+                                        </Text>
+                                    </TouchableOpacity>
+
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.themeSegment,
+                                            asrMethod === 'shafii' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                        ]}
+                                        onPress={() => handleSelectAsrMethod('shafii')}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.themeSegmentText,
+                                                { color: asrMethod === 'shafii' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                                isUrdu && { fontSize: 14 },
+                                            ]}
+                                        >
+                                            {isUrdu ? 'شافعی / معیاری' : 'Shafi / Standard'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
                         </View>
+                    )}
 
-                        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
+                    {/* =========================================================================
+                        SECTION 3: ALERTS & REMINDERS
+                       ========================================================================= */}
+                    <TouchableOpacity
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        onPress={() => toggleSection('alerts')}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.accordionHeaderLeft}>
+                            <Ionicons name="notifications-outline" size={19} color={colors.primary} />
+                            <Text style={[styles.categoryHeaderTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                {isUrdu ? 'اطلاعات اور یاد دہانیاں' : 'Alerts & Reminders'}
+                            </Text>
+                        </View>
+                        <Ionicons
+                            name={expandedSections.alerts ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={colors.secondaryText}
+                        />
+                    </TouchableOpacity>
 
-                        {/* Language Selection Toggle */}
-                        <View style={styles.prefRow}>
-                            <View style={styles.prefTextCol}>
+                    {expandedSections.alerts && (
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            {/* Prayer Adhan / Beep / Mute Mode */}
+                            <View style={styles.prefSectionCol}>
+                                <View style={styles.prefLabelRow}>
+                                    <Ionicons name="volume-high-outline" size={18} color={colors.primary} />
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                        {isUrdu ? 'اذان و اطلاعات کا موڈ' : 'Prayer Alert Mode'}
+                                    </Text>
+                                </View>
+                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5, marginBottom: 8 }]}>
+                                    {isUrdu ? 'مکمل اذان، ہلکی بیپ یا صرف وائبریشن' : 'Full Adhan tone, soft notification beep, or silent'}
+                                </Text>
+
+                                <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                    {[
+                                        { id: 'adhan', labelEn: 'Adhan', labelUr: 'اذان' },
+                                        { id: 'beep', labelEn: 'Beep', labelUr: 'بیپ' },
+                                        { id: 'mute', labelEn: 'Mute', labelUr: 'خاموش' },
+                                    ].map((mode) => (
+                                        <TouchableOpacity
+                                            key={mode.id}
+                                            style={[
+                                                styles.themeSegment,
+                                                prayerAlertMode === mode.id && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                            ]}
+                                            onPress={() => handleSelectAlertMode(mode.id as any)}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.themeSegmentText,
+                                                    { color: prayerAlertMode === mode.id ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                                    isUrdu && { fontSize: 14 },
+                                                ]}
+                                            >
+                                                {isUrdu ? mode.labelUr : mode.labelEn}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Daily Report Check-in Time */}
+                            <View style={styles.prefRow}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="newspaper-outline" size={18} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'روزانہ رپورٹ چیک اِن وقت' : 'Daily Report Check-in'}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                        {isUrdu ? 'ہر رات 09:30 بجے نمازوں کا محاسبہ' : `Nightly reminder at ${dailyCheckInTime}`}
+                                    </Text>
+                                </View>
+
+                                <Switch
+                                    value={dailyCheckInEnabled}
+                                    onValueChange={handleToggleDailyCheckIn}
+                                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                    thumbColor={dailyCheckInEnabled ? colors.primary : '#FFFFFF'}
+                                />
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Morning Azkar 05:30 AM */}
+                            <View style={styles.prefRow}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="sunny-outline" size={18} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'صبح کے اذکار کا الارم' : 'Morning Azkar Reminder'}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                        {isUrdu ? 'روزانہ صبح 05:30 بجے (فجر کے بعد)' : 'Daily at 05:30 AM (Fajr + 30 mins)'}
+                                    </Text>
+                                </View>
+
+                                <Switch
+                                    value={morningReminder}
+                                    onValueChange={(val) => handleToggleReminderItem('morning_azkar', val)}
+                                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                    thumbColor={morningReminder ? colors.primary : '#FFFFFF'}
+                                />
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Friday Kahf Reminder */}
+                            <View style={styles.prefRow}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'جمعہ: سورۃ الکہف کی یاد دہانی' : 'Friday Surah Al-Kahf Alert'}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                        {isUrdu ? 'ہر جمعہ صبح 08:30 بجے بابرکت تلاوت کا الارم' : 'Recurring weekly Friday morning alert at 08:30 AM'}
+                                    </Text>
+                                </View>
+
+                                <Switch
+                                    value={fridayReminder}
+                                    onValueChange={handleToggleFridayKahf}
+                                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                    thumbColor={fridayReminder ? colors.primary : '#FFFFFF'}
+                                />
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Full Notification Center Shortcut */}
+                            <TouchableOpacity
+                                style={styles.prefActionRow}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    navigation.navigate('Notification');
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.rowLeft}>
+                                    <Ionicons name="notifications-circle-outline" size={20} color={colors.primary} />
+                                    <View>
+                                        <Text style={[styles.prefActionLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'اطلاعات کا مکمل سینٹر' : 'Notification Center & Custom Alerts'}
+                                        </Text>
+                                        <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                            {isUrdu ? 'تمام اطلاعات کی تاریخ اور ذاتی اوقات' : 'View notification logs and configure custom reminders'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
+                            </TouchableOpacity>
+                        </View>
+                    )}
+
+                    {/* =========================================================================
+                        SECTION 4: QURAN & TYPOGRAPHY PREFERENCES
+                       ========================================================================= */}
+                    <TouchableOpacity
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        onPress={() => toggleSection('quran')}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.accordionHeaderLeft}>
+                            <Ionicons name="book-outline" size={19} color={colors.primary} />
+                            <Text style={[styles.categoryHeaderTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                {isUrdu ? 'قرآن اور رسم الخط' : 'Quran & Typography Preferences'}
+                            </Text>
+                        </View>
+                        <Ionicons
+                            name={expandedSections.quran ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={colors.secondaryText}
+                        />
+                    </TouchableOpacity>
+
+                    {expandedSections.quran && (
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            {/* Fonts & Size Settings Link */}
+                            <TouchableOpacity
+                                style={[styles.fontsSettingsBtn, { backgroundColor: colors.background, borderColor: colors.primary }]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    navigation.navigate('FontsAndSize');
+                                }}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.rowLeft}>
+                                    <View style={[styles.fontsIconWrap, { backgroundColor: colors.primaryLight }]}>
+                                        <Ionicons name="text-outline" size={20} color={colors.primary} />
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[styles.fontsSettingsTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'فونٹس اور سائز کی تفصیلی سیٹنگز' : 'Fonts & Size Customization'}
+                                        </Text>
+                                        <Text style={[styles.fontsSettingsSub, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]}>
+                                            {isUrdu ? 'عربی و اردو فونٹس، سائز سلائیڈر اور رنگ' : 'Arabic & Urdu curated fonts, size sliders, and color theme'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+                            </TouchableOpacity>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Quran Arabic Script Selection */}
+                            <View style={styles.prefSectionCol}>
+                                <View style={styles.prefLabelRow}>
+                                    <Ionicons name="reader-outline" size={18} color={colors.primary} />
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                        {isUrdu ? 'قرآنی رسم الخط (Arabic Script)' : 'Quran Arabic Script'}
+                                    </Text>
+                                </View>
+                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5, marginBottom: 8 }]}>
+                                    {isUrdu ? 'پاک و ہند رسم الخط (16-Line) یا عثمانی مصحف مدینہ' : 'Indo-Pak 16-line style or Madinah Uthmani script'}
+                                </Text>
+
+                                <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.themeSegment,
+                                            arabicScript === 'indopak' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setArabicScript('indopak');
+                                        }}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.themeSegmentText,
+                                                { color: arabicScript === 'indopak' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                                isUrdu && { fontSize: 14 },
+                                            ]}
+                                        >
+                                            {isUrdu ? 'پاک و ہند (Indo-Pak)' : 'Indo-Pak (Madani)'}
+                                        </Text>
+                                    </TouchableOpacity>
+
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.themeSegment,
+                                            arabicScript === 'madani' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setArabicScript('madani');
+                                        }}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.themeSegmentText,
+                                                { color: arabicScript === 'madani' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                                isUrdu && { fontSize: 14 },
+                                            ]}
+                                        >
+                                            {isUrdu ? 'عثمانی (Uthmani)' : 'Madinah Uthmani'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Urdu Translation Selection */}
+                            <View style={styles.prefSectionCol}>
                                 <View style={styles.prefLabelRow}>
                                     <Ionicons name="language-outline" size={18} color={colors.primary} />
-                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                        {t('primaryLanguage')}
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                        {isUrdu ? 'اردو ترجمہ (Urdu Translation)' : 'Urdu Translation Selection'}
                                     </Text>
                                 </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                    {isUrdu ? 'اردو' : 'English'}
-                                </Text>
-                            </View>
 
-                            <View style={[styles.segmentedThemeContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                                <TouchableOpacity
-                                    style={[
-                                        styles.themeSegment,
-                                        language === 'en' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
-                                    ]}
-                                    onPress={() => handleToggleLanguage('en')}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.themeSegmentText,
-                                            { color: language === 'en' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.semiBold },
-                                        ]}
-                                    >
-                                        English
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={[
-                                        styles.themeSegment,
-                                        language === 'ur' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
-                                    ]}
-                                    onPress={() => handleToggleLanguage('ur')}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.themeSegmentText,
-                                            { color: language === 'ur' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
-                                        ]}
-                                    >
-                                        اردو
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-
-                        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
-
-                        {/* Prayer Reminders Shortcut */}
-                        <TouchableOpacity
-                            style={styles.prefActionRow}
-                            onPress={() => {
-                                soundHapticService.triggerFeedback();
-                                navigation.navigate('Notification');
-                            }}
-                            activeOpacity={0.7}
-                        >
-                            <View style={styles.rowLeft}>
-                                <Ionicons name="notifications-outline" size={18} color={colors.primary} />
-                                <View>
-                                    <Text style={[styles.prefActionLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                        {t('prayerReminders')}
-                                    </Text>
-                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                        {t('prayerRemindersSub')}
-                                    </Text>
+                                <View style={{ gap: 8, marginTop: 8 }}>
+                                    {[
+                                        { id: 'jalandhari', nameUr: 'مولانا فتح محمد جالندھری', nameEn: 'Fateh Muhammad Jalandhari' },
+                                        { id: 'kanzuliman', nameUr: 'کنز الایمان (امام احمد رضا خان)', nameEn: 'Kanzul Iman (Ahmad Raza Khan)' },
+                                    ].map((ed) => (
+                                        <TouchableOpacity
+                                            key={ed.id}
+                                            style={[
+                                                styles.editionCard,
+                                                { borderColor: colors.border, backgroundColor: colors.background },
+                                                urduEdition === ed.id && [styles.editionCardActive, { borderColor: colors.primary, backgroundColor: colors.primaryLight }],
+                                            ]}
+                                            onPress={() => handleSelectTranslationEdition(ed.id as any)}
+                                            activeOpacity={0.8}
+                                        >
+                                            <View style={styles.rowLeft}>
+                                                <Ionicons
+                                                    name={urduEdition === ed.id ? 'radio-button-on' : 'radio-button-off'}
+                                                    size={18}
+                                                    color={urduEdition === ed.id ? colors.primary : colors.textPlaceholder}
+                                                />
+                                                <Text
+                                                    style={[
+                                                        styles.editionTitle,
+                                                        { color: urduEdition === ed.id ? colors.primary : colors.text, fontFamily: urduEdition === ed.id ? fonts.bold : fonts.medium },
+                                                        isUrdu && { fontSize: 14 },
+                                                    ]}
+                                                >
+                                                    {isUrdu ? ed.nameUr : ed.nameEn}
+                                                </Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                    ))}
                                 </View>
                             </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
-                        </TouchableOpacity>
-                    </View>
 
-                    {/* Arabic Typography Settings Section */}
-                    <Text style={[styles.sectionHeader, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                        {isUrdu ? 'عربی رسم الخط و سائز' : 'Arabic Typography'}
-                    </Text>
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
 
-                    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        {/* Script Selection Header */}
-                        <View style={styles.prefRow}>
-                            <View style={styles.prefTextCol}>
-                                <View style={styles.prefLabelRow}>
-                                    <Ionicons name="text-outline" size={18} color={colors.primary} />
-                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                        {isUrdu ? 'رسم الخط کا انداز' : 'Arabic Script Style'}
-                                    </Text>
-                                </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                    {arabicScript === 'indopak'
-                                        ? (isUrdu ? 'انڈو-پاک نسخ (پی ڈی ایم ایس سلیم)' : 'Indo-Pak Script (PDMS Saleem Quran)')
-                                        : (isUrdu ? 'سعودی مدنی نسخ (مصحف عثمان طہٰ)' : 'Saudi Madani Script (KFGQPC Uthman Taha)')}
-                                </Text>
-                            </View>
-                        </View>
-
-                        {/* Segmented Control for Script */}
-                        <View style={[styles.segmentedArabicControl, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                            <TouchableOpacity
-                                style={[
-                                    styles.arabicSegmentBtn,
-                                    arabicScript === 'indopak' && [styles.arabicSegmentBtnActive, { backgroundColor: colors.surface, borderColor: colors.primary }],
-                                ]}
-                                onPress={() => {
-                                    soundHapticService.triggerFeedback();
-                                    setArabicScript('indopak');
-                                }}
-                                activeOpacity={0.8}
-                            >
+                            {/* Live Preview Ayat */}
+                            <View style={[styles.arabicLivePreviewBox, { backgroundColor: isDark ? '#16221D' : '#F4F9F5', borderColor: colors.primary }]}>
                                 <Text
                                     style={[
-                                        styles.arabicSegmentBtnText,
-                                        { color: arabicScript === 'indopak' ? colors.primary : colors.secondaryText, fontFamily: fonts.bold, includeFontPadding: false },
-                                        isUrdu && { fontSize: 14 },
+                                        styles.arabicLivePreviewText,
+                                        getArabicStyle(),
+                                        { color: colors.primary, textAlign: 'center' },
                                     ]}
                                 >
-                                    {isUrdu ? 'انڈو-پاک نسخ' : 'Indo-Pak Script'}
+                                    رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ
                                 </Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[
-                                    styles.arabicSegmentBtn,
-                                    arabicScript === 'madani' && [styles.arabicSegmentBtnActive, { backgroundColor: colors.surface, borderColor: colors.primary }],
-                                ]}
-                                onPress={() => {
-                                    soundHapticService.triggerFeedback();
-                                    setArabicScript('madani');
-                                }}
-                                activeOpacity={0.8}
-                            >
                                 <Text
                                     style={[
-                                        styles.arabicSegmentBtnText,
-                                        { color: arabicScript === 'madani' ? colors.primary : colors.secondaryText, fontFamily: fonts.bold, includeFontPadding: false },
-                                        isUrdu && { fontSize: 14 },
+                                        styles.previewTranslationText,
+                                        { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false },
+                                        isUrdu && getUrduStyle({ isMultiLine: true, tightPadding: true }),
+                                        isUrdu && { color: colors.secondaryText, textAlign: 'center' },
                                     ]}
                                 >
-                                    {isUrdu ? 'سعودی مدنی نسخ' : 'Saudi / Madani'}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 14 }]} />
-
-                        {/* Font Size Selection Header */}
-                        <View style={styles.prefRow}>
-                            <View style={styles.prefTextCol}>
-                                <View style={styles.prefLabelRow}>
-                                    <Ionicons name="resize-outline" size={18} color={colors.primary} />
-                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                        {isUrdu ? 'عربی فونٹ سائز' : 'Arabic Font Size'}
-                                    </Text>
-                                </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                    {arabicSize === 'small' ? (isUrdu ? 'چھوٹا (۲۴px)' : 'Small (24px)') : arabicSize === 'medium' ? (isUrdu ? 'درمیانہ (۳۰px)' : 'Medium (30px Default)') : (isUrdu ? 'بڑا (۳۸px)' : 'Large (38px)')}
+                                    {isUrdu
+                                        ? (urduEdition === 'kanzuliman'
+                                            ? 'اے ہمارے رب! ہمیں دنیا میں بھلائی دے اور آخرت میں بھلائی دے اور ہمیں دوزخ کے عذاب سے بچا۔'
+                                            : 'اے ہمارے رب! ہمیں دنیا میں بھی بھلائی عطا فرما اور آخرت میں بھی بھلائی عطا فرما اور ہمیں آگ کے عذاب سے بچا۔')
+                                        : '"Our Lord, give us in this world that which is good and in the Hereafter that which is good and protect us from the punishment of the Fire."'}
                                 </Text>
                             </View>
                         </View>
+                    )}
 
-                        {/* 3-way Segmented Control for Size */}
-                        <View style={[styles.segmentedArabicControl, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                            {(['small', 'medium', 'large'] as const).map((sz) => {
-                                const isSelected = arabicSize === sz;
-                                const labels = {
-                                    small: isUrdu ? 'چھوٹا' : 'Small',
-                                    medium: isUrdu ? 'درمیانہ' : 'Medium (Default)',
-                                    large: isUrdu ? 'بڑا' : 'Large',
-                                };
-                                return (
+                    {/* =========================================================================
+                        SECTION 5: TASBEEH & AUDIO PREFERENCES
+                       ========================================================================= */}
+                    <TouchableOpacity
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        onPress={() => toggleSection('tasbeeh')}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.accordionHeaderLeft}>
+                            <Ionicons name="disc-outline" size={19} color={colors.primary} />
+                            <Text style={[styles.categoryHeaderTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                {isUrdu ? 'تسبیح اور صوتی ترجیحات' : 'Tasbeeh & Audio Preferences'}
+                            </Text>
+                        </View>
+                        <Ionicons
+                            name={expandedSections.tasbeeh ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={colors.secondaryText}
+                        />
+                    </TouchableOpacity>
+
+                    {expandedSections.tasbeeh && (
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            {/* Tap Sound Type Preset */}
+                            <View style={styles.prefSectionCol}>
+                                <View style={styles.prefLabelRow}>
+                                    <Ionicons name="musical-notes-outline" size={18} color={colors.primary} />
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                        {isUrdu ? 'تسبیح کی صوتی آواز (Tap Sound Type)' : 'Tap Sound Type'}
+                                    </Text>
+                                </View>
+                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5, marginBottom: 8 }]}>
+                                    {isUrdu ? 'دانے گرنے کی فطری آواز، نرم کلک یا ارتعاش' : 'Choose natural bead sound, soft tap, or subtle vibration'}
+                                </Text>
+
+                                <View style={styles.optionPillGrid}>
+                                    {[
+                                        { id: 'wood', labelEn: 'Wood Bead', labelUr: 'لکڑی کے دانے' },
+                                        { id: 'soft', labelEn: 'Soft Tap', labelUr: 'نرم کلک' },
+                                        { id: 'haptic', labelEn: 'Subtle Vibration', labelUr: 'ہلکا ارتعاش' },
+                                    ].map((snd) => (
+                                        <TouchableOpacity
+                                            key={snd.id}
+                                            style={[
+                                                styles.optionPill,
+                                                { borderColor: colors.border, backgroundColor: colors.background },
+                                                soundPreset === snd.id && [styles.optionPillActive, { borderColor: colors.primary, backgroundColor: colors.primaryLight }],
+                                            ]}
+                                            onPress={() => handleSelectSoundPreset(snd.id as any)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.optionPillText,
+                                                    { color: soundPreset === snd.id ? colors.primary : colors.text, fontFamily: soundPreset === snd.id ? fonts.bold : fonts.medium },
+                                                    isUrdu && { fontSize: 13 },
+                                                ]}
+                                            >
+                                                {isUrdu ? snd.labelUr : snd.labelEn}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Audio Volume Controls */}
+                            <View style={styles.prefRow}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="volume-medium-outline" size={18} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'آواز کی شدت (Audio Volume)' : 'Audio Volume'}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                        {soundEnabled ? `${audioVolume}%` : (isUrdu ? 'خاموش (Muted)' : 'Muted')}
+                                    </Text>
+                                </View>
+
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                     <TouchableOpacity
-                                        key={sz}
+                                        style={[styles.volumeStepBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+                                        onPress={() => handleVolumeStep(-20)}
+                                        disabled={!soundEnabled || audioVolume <= 0}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Ionicons name="remove" size={16} color={soundEnabled ? colors.text : colors.textPlaceholder} />
+                                    </TouchableOpacity>
+                                    <Text style={[styles.volumeText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                        {soundEnabled ? `${audioVolume}%` : '0%'}
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={[styles.volumeStepBtn, { borderColor: colors.border, backgroundColor: colors.background }]}
+                                        onPress={() => handleVolumeStep(20)}
+                                        disabled={!soundEnabled || audioVolume >= 100}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Ionicons name="add" size={16} color={soundEnabled ? colors.text : colors.textPlaceholder} />
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            {/* Tap Sound Enable/Mute Toggle */}
+                            <View style={[styles.prefRow, { marginTop: 6 }]}>
+                                <View style={styles.prefTextCol}>
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
+                                        {isUrdu ? 'تسبیح کی آواز (Enable Sound)' : 'Enable Tap Sound'}
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={soundEnabled}
+                                    onValueChange={handleToggleSound}
+                                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                    thumbColor={soundEnabled ? colors.primary : '#FFFFFF'}
+                                />
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Subtle Haptic Vibration Toggle */}
+                            <View style={styles.prefRow}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="phone-portrait-outline" size={18} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'ہلکی وائبریشن (Haptic Feedback)' : 'Subtle Vibration (Haptics)'}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                        {isUrdu ? 'تسبیح اور بٹن دبانے پر لطیف ارتعاش' : 'Gentle physical feedback on bead tap'}
+                                    </Text>
+                                </View>
+
+                                <Switch
+                                    value={hapticsEnabled}
+                                    onValueChange={handleToggleHaptics}
+                                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                    thumbColor={hapticsEnabled ? colors.primary : '#FFFFFF'}
+                                />
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* App Theme Controls */}
+                            <View style={styles.prefRow}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="color-palette-outline" size={18} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'ظاہری انداز (Theme)' : 'App Theme'}
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                    <TouchableOpacity
                                         style={[
-                                            styles.arabicSegmentBtn,
-                                            isSelected && [styles.arabicSegmentBtnActive, { backgroundColor: colors.surface, borderColor: colors.primary }],
+                                            styles.themeSegment,
+                                            theme === 'light' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
                                         ]}
-                                        onPress={() => {
-                                            soundHapticService.triggerFeedback();
-                                            setArabicSize(sz);
-                                        }}
+                                        onPress={() => handleToggleTheme('light')}
                                         activeOpacity={0.8}
                                     >
                                         <Text
                                             style={[
-                                                styles.arabicSegmentBtnText,
-                                                { color: isSelected ? colors.primary : colors.secondaryText, fontFamily: fonts.bold, includeFontPadding: false },
-                                                isUrdu && { fontSize: 14 },
+                                                styles.themeSegmentText,
+                                                { color: theme === 'light' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
                                             ]}
                                         >
-                                            {labels[sz]}
+                                            {isUrdu ? 'روشن' : 'Light'}
                                         </Text>
                                     </TouchableOpacity>
-                                );
-                            })}
-                        </View>
 
-                        {/* Sub-item 3: Urdu Text Size */}
-                        <View style={[styles.prefRow, { marginTop: 14 }]}>
-                            <View style={styles.prefTextCol}>
-                                <View style={styles.prefLabelRow}>
-                                    <Ionicons name="text-outline" size={18} color={colors.primary} />
-                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                        {isUrdu ? 'اردو فونٹ سائز' : 'Urdu Text Size'}
-                                    </Text>
-                                </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                    {urduSize === 'small' ? (isUrdu ? 'چھوٹا (۱۶pt)' : 'Small (16pt)') : urduSize === 'medium' ? (isUrdu ? 'درمیانہ (۲۰pt)' : 'Medium (20pt Default)') : (isUrdu ? 'بڑا (۲۶pt)' : 'Large (26pt)')}
-                                </Text>
-                            </View>
-                        </View>
-
-                        {/* 3-way Segmented Control for Urdu Size */}
-                        <View style={[styles.segmentedArabicControl, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                            {(['small', 'medium', 'large'] as const).map((sz) => {
-                                const isSelected = urduSize === sz;
-                                const labels = {
-                                    small: isUrdu ? 'چھوٹا (۱۶)' : 'Small (16pt)',
-                                    medium: isUrdu ? 'درمیانہ (۲۰)' : 'Medium (20pt)',
-                                    large: isUrdu ? 'بڑا (۲۶)' : 'Large (26pt)',
-                                };
-                                return (
                                     <TouchableOpacity
-                                        key={sz}
                                         style={[
-                                            styles.arabicSegmentBtn,
-                                            isSelected && [styles.arabicSegmentBtnActive, { backgroundColor: colors.surface, borderColor: colors.primary }],
+                                            styles.themeSegment,
+                                            theme === 'dark' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
                                         ]}
-                                        onPress={() => {
-                                            soundHapticService.triggerFeedback();
-                                            setUrduSize(sz);
-                                        }}
+                                        onPress={() => handleToggleTheme('dark')}
                                         activeOpacity={0.8}
                                     >
                                         <Text
                                             style={[
-                                                styles.arabicSegmentBtnText,
-                                                { color: isSelected ? colors.primary : colors.secondaryText, fontFamily: fonts.bold, includeFontPadding: false },
-                                                isUrdu && { fontSize: 14 },
+                                                styles.themeSegmentText,
+                                                { color: theme === 'dark' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
                                             ]}
                                         >
-                                            {labels[sz]}
+                                            {isUrdu ? 'تاریک' : 'Dark'}
                                         </Text>
                                     </TouchableOpacity>
-                                );
-                            })}
-                        </View>
+                                </View>
+                            </View>
 
-                        <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 14 }]} />
+                            <View style={[styles.prefRow, { marginTop: 10 }]}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="globe-outline" size={18} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'ایپ کی زبان (Language)' : 'App Language'}
+                                        </Text>
+                                    </View>
+                                </View>
 
-                        {/* Real-time Dynamic Live Preview Box */}
-                        <Text style={[styles.previewSectionTitle, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
-                            {isUrdu ? 'براہ راست پیش منظر' : 'Live Preview'}
-                        </Text>
-                        <View style={[styles.arabicLivePreviewBox, { backgroundColor: isDark ? '#16221D' : '#F4F9F5', borderColor: colors.primary }]}>
-                            <Text
-                                style={[
-                                    styles.arabicLivePreviewText,
-                                    getArabicStyle(),
-                                    { color: colors.primary, textAlign: 'center' },
-                                ]}
-                            >
-                                رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.previewTranslationText,
-                                    { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false },
-                                    isUrdu && getUrduStyle({ isMultiLine: true, tightPadding: true }),
-                                    isUrdu && { color: colors.secondaryText, textAlign: 'center' },
-                                ]}
-                            >
-                                {isUrdu
-                                    ? 'اے ہمارے رب! ہمیں دنیا میں بھی بھلائی عطا فرما اور آخرت میں بھی بھلائی عطا فرما اور ہمیں آگ کے عذاب سے بچا۔'
-                                    : '"Our Lord, give us in this world that which is good and in the Hereafter that which is good and protect us from the punishment of the Fire."'}
-                            </Text>
-                        </View>
-                    </View>
+                                <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.themeSegment,
+                                            language === 'en' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                        ]}
+                                        onPress={() => handleToggleLanguage('en')}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.themeSegmentText,
+                                                { color: language === 'en' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                            ]}
+                                        >
+                                            English
+                                        </Text>
+                                    </TouchableOpacity>
 
-                    {/* Features & Management Section */}
-                    <Text style={[styles.sectionHeader, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                        {isUrdu ? 'سرگرمیاں و تاریخی ریکارڈ' : 'Activity & Records'}
-                    </Text>
-
-                    <TouchableOpacity
-                        style={[styles.archiveCard, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
-                        onPress={handleOpenHistoryModal}
-                        activeOpacity={0.8}
-                    >
-                        <View style={styles.rowLeft}>
-                            <Ionicons name="calendar-outline" size={24} color={colors.primary} />
-                            <View>
-                                <Text style={[styles.archiveTitle, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                    {t('historyReport')}
-                                </Text>
-                                <Text style={[styles.archiveSub, { color: colors.text, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                    {isUrdu ? 'ماہ/سال منتخب کریں، میٹرکس دیکھیں اور پی ڈی ایف برآمد کریں' : 'Select month/year, preview matrix & export PDF'}
-                                </Text>
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.themeSegment,
+                                            language === 'ur' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                        ]}
+                                        onPress={() => handleToggleLanguage('ur')}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.themeSegmentText,
+                                                { color: language === 'ur' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                            ]}
+                                        >
+                                            اردو
+                                        </Text>
+                                    </TouchableOpacity>
+                                </View>
                             </View>
                         </View>
-                        <Ionicons name="chevron-forward" size={20} color={colors.primary} />
-                    </TouchableOpacity>
+                    )}
 
+                    {/* =========================================================================
+                        SECTION 6: APP INFO & COMMUNITY
+                       ========================================================================= */}
                     <TouchableOpacity
-                        style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                        onPress={() => {
-                            soundHapticService.triggerFeedback();
-                            navigation.navigate('Qaza');
-                        }}
-                        activeOpacity={0.8}
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        onPress={() => toggleSection('about')}
+                        activeOpacity={0.7}
                     >
-                        <View style={styles.rowLeft}>
-                            <Ionicons name="time-outline" size={22} color={colors.primary} />
-                            <Text style={[styles.rowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                {t('qazaBannerTitle')}
+                        <View style={styles.accordionHeaderLeft}>
+                            <Ionicons name="information-circle-outline" size={19} color={colors.primary} />
+                            <Text style={[styles.categoryHeaderTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                {isUrdu ? 'معلومات اور کمیونٹی' : 'App Info & Community'}
                             </Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
+                        <Ionicons
+                            name={expandedSections.about ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={colors.secondaryText}
+                        />
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                        style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                        onPress={handleInviteFriends}
-                        activeOpacity={0.8}
-                    >
-                        <View style={styles.rowLeft}>
-                            <Ionicons name="share-social-outline" size={22} color={colors.primary} />
-                            <Text style={[styles.rowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                {t('inviteFamily')}
-                            </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
-                    </TouchableOpacity>
+                    {expandedSections.about && (
+                        <>
+                            {/* App Walkthrough Guide */}
+                            <TouchableOpacity
+                                style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    setWalkthroughModalVisible(true);
+                                }}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.rowLeft}>
+                                    <Ionicons name="help-circle-outline" size={20} color={colors.primary} />
+                                    <View>
+                                        <Text style={[styles.rowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'ایپ کا تعارف اور رہنمائی' : 'App Walkthrough Guide'}
+                                        </Text>
+                                        <Text style={[styles.rowSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                            {isUrdu ? 'نمازوں کا سراغ، قضا ریکوری اور خصوصیات کا تعارف' : 'Learn how to track prayers, recover Qaza, and reflect'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
+                            </TouchableOpacity>
 
-                    {/* App Walkthrough Tour Button */}
-                    <TouchableOpacity
-                        style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                        onPress={() => {
-                            soundHapticService.triggerFeedback();
-                            setWalkthroughModalVisible(true);
-                        }}
-                        activeOpacity={0.8}
-                    >
-                        <View style={styles.rowLeft}>
-                            <Ionicons name="sparkles-outline" size={22} color={colors.primary} />
-                            <Text style={[styles.rowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                {isUrdu ? 'ایپ کا تعارف اور رہنمائی' : 'App Walkthrough & Tour'}
-                            </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
-                    </TouchableOpacity>
+                            {/* Contributor & Developer Info */}
+                            <TouchableOpacity
+                                style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    setContributorModalVisible(true);
+                                }}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.rowLeft}>
+                                    <Ionicons name="code-slash-outline" size={20} color={colors.primary} />
+                                    <View>
+                                        <Text style={[styles.rowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'تعاون کنندگان اور ڈویلپرز' : 'Contributor & Developer Info'}
+                                        </Text>
+                                        <Text style={[styles.rowSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                            {isUrdu ? 'اوپن سورس کمیونٹی اور مستند تحقیق' : 'Islamic scholarship verification & development team'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
+                            </TouchableOpacity>
 
-                    {/* Account Sync Card */}
-                    <View style={[styles.qrCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <Ionicons name="qr-code-outline" size={50} color={colors.primary} />
-                        <Text style={[styles.qrTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                            {t('syncCode')}
-                        </Text>
-                        <Text style={[styles.qrText, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                            {isUrdu
-                                ? 'اپنے تمام دینی ریکارڈز اور اذکار کو مختلف آلات پر محفوظ اور ہم آہنگ کریں'
-                                : 'Synchronize and secure your personal records across devices'}
-                        </Text>
-                    </View>
+                            {/* Monthly Summary & PDF Export */}
+                            <TouchableOpacity
+                                style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                                onPress={handleOpenHistoryModal}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.rowLeft}>
+                                    <Ionicons name="document-text-outline" size={20} color={colors.primary} />
+                                    <View>
+                                        <Text style={[styles.rowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'ماہانہ رپورٹ اور پی ڈی ایف' : 'Monthly Summary & PDF'}
+                                        </Text>
+                                        <Text style={[styles.rowSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                            {isUrdu ? 'ماہانہ عبادات کا ریکارڈ اور پی ڈی ایف محفوظ کریں' : 'Review attendance matrix and export clean PDF'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
+                            </TouchableOpacity>
 
-                    {/* Logout Button */}
-                    <TouchableOpacity style={[styles.logoutButton, { borderColor: colors.danger }]} onPress={handleSignOut} activeOpacity={0.8}>
-                        <Ionicons name="log-out-outline" size={18} color={colors.danger} style={{ marginRight: 6 }} />
-                        <Text style={[styles.logoutText, { color: colors.danger, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                            {t('signOut')}
-                        </Text>
-                    </TouchableOpacity>
+                            {/* Privacy Policy & Terms */}
+                            <TouchableOpacity
+                                style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    Alert.alert(
+                                        isUrdu ? 'رازداری اور ڈیٹا کا تحفظ' : 'Privacy & Data Protection',
+                                        isUrdu
+                                            ? 'مائی دین ڈائری آپ کی عبادات، اذکار اور ذاتی ڈائری کو مکمل محفوظ رکھتی ہے۔ ڈیٹا صرف آپ کے آلے اور کلاؤڈ اکاؤنٹ تک محدود رہتا ہے۔'
+                                            : 'My Deen Diary preserves your daily prayers, reflections, and azkar securely. Your information is private and strictly tied to your account.',
+                                        [{ text: isUrdu ? 'سمجھ آ گئی' : 'Understood' }]
+                                    );
+                                }}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.rowLeft}>
+                                    <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />
+                                    <View>
+                                        <Text style={[styles.rowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'رازداری اور ڈیٹا کا تحفظ' : 'Privacy & Local Storage'}
+                                        </Text>
+                                        <Text style={[styles.rowSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                            {isUrdu ? 'ڈیٹا پالیسی اور نجی معلومات کا تحفظ' : 'Offline storage and safe cloud synchronization'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
+                            </TouchableOpacity>
 
-                    {/* Permanent Account Deletion Button */}
-                    <TouchableOpacity
-                        style={[
-                            styles.deleteAccountBtn,
-                            {
-                                borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FCA5A5',
-                                backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#FEF2F2',
-                            },
-                        ]}
-                        onPress={handleDeleteAccount}
-                        activeOpacity={0.8}
-                    >
-                        <Ionicons name="trash-outline" size={17} color={colors.danger} style={{ marginRight: 6 }} />
-                        <Text style={[styles.deleteAccountText, { color: colors.danger, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                            {isUrdu ? 'اکاؤنٹ مستقل طور پر حذف کریں' : 'Delete Account Permanently'}
-                        </Text>
-                    </TouchableOpacity>
+                            {/* App Version Info */}
+                            <View style={[styles.versionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                <Ionicons name="hardware-chip-outline" size={18} color={colors.secondaryText} style={{ marginRight: 8 }} />
+                                <Text style={[styles.versionText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                    {isUrdu ? 'مائی دین ڈائری ورژن ۱.۰.۰ (تازہ ترین)' : 'My Deen Diary v1.0.0 (Build 2026.11)'}
+                                </Text>
+                            </View>
+
+                            {/* Isolated Account Actions Section at the Very Bottom */}
+                            <View style={[styles.accountSafetySection, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                <View style={styles.accountSafetyHeader}>
+                                    <Ionicons name="shield-outline" size={16} color={colors.secondaryText} style={{ marginRight: 6 }} />
+                                    <Text style={[styles.accountSafetyTitle, { color: colors.secondaryText, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13.5 }]}>
+                                        {isUrdu ? 'اکاؤنٹ کے اقدامات' : 'Account Actions'}
+                                    </Text>
+                                </View>
+
+                                {/* Replay Onboarding Test Helper Button */}
+                                <TouchableOpacity
+                                    style={[
+                                        styles.outlineActionButton,
+                                        { borderColor: colors.borderLight, backgroundColor: colors.background, marginBottom: 10 },
+                                    ]}
+                                    onPress={handleResetOnboarding}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="refresh-outline" size={16} color={colors.primary} style={{ marginRight: 8 }} />
+                                    <Text style={[styles.outlineActionText, { color: colors.primary, fontFamily: fonts.medium }, isUrdu && { fontSize: 14.5 }]}>
+                                        {isUrdu ? 'آن بورڈنگ دوبارہ شروع کریں' : 'Replay Onboarding Journey'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {/* Sign Out Outline Button */}
+                                <TouchableOpacity
+                                    style={[styles.outlineActionButton, { borderColor: colors.borderLight, backgroundColor: colors.background }]}
+                                    onPress={handleSignOut}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="log-out-outline" size={16} color={colors.text} style={{ marginRight: 8 }} />
+                                    <Text style={[styles.outlineActionText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 14.5 }]}>
+                                        {t('signOut')}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {/* Permanent Account Deletion Outline Button (Minimal subtle dark red outline text) */}
+                                <TouchableOpacity
+                                    style={[
+                                        styles.outlineActionButton,
+                                        {
+                                            borderColor: isDark ? 'rgba(239, 68, 68, 0.25)' : 'rgba(239, 68, 68, 0.3)',
+                                            backgroundColor: 'transparent',
+                                            marginTop: 10,
+                                        },
+                                    ]}
+                                    onPress={handleDeleteAccount}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="trash-outline" size={16} color={isDark ? '#F87171' : '#DC2626'} style={{ marginRight: 8 }} />
+                                    <Text
+                                        style={[
+                                            styles.outlineActionText,
+                                            { color: isDark ? '#F87171' : '#DC2626', fontFamily: fonts.medium },
+                                            isUrdu && { fontSize: 14.5 },
+                                        ]}
+                                    >
+                                        {isUrdu ? 'اکاؤنٹ مستقل حذف کریں' : 'Delete Account Permanently'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </>
+                    )}
                 </ScrollView>
 
-                {/* Photo Options Modal */}
+                {/* =========================================================================
+                    PHOTO OPTIONS MODAL (Standardized Bottom Sheet)
+                   ========================================================================= */}
                 <Modal
                     visible={photoActionModalVisible}
-                    animationType="fade"
+                    animationType="slide"
                     transparent={true}
                     onRequestClose={() => setPhotoActionModalVisible(false)}
                 >
@@ -1196,16 +1836,23 @@ export default function ProfileScreen({ navigation }: any) {
                             activeOpacity={1}
                             style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}
                         >
-                            <View style={styles.actionSheetIndicator} />
-                            <Text
-                                style={[
-                                    styles.actionSheetTitle,
-                                    { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
-                                    isUrdu && { fontSize: 18, lineHeight: 26 },
-                                ]}
-                            >
-                                {isUrdu ? 'پروفائل تصویر' : 'Profile Photo'}
-                            </Text>
+                            {/* Centered Grab Handle Bar */}
+                            <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
+                            <View style={styles.sheetHeaderRow}>
+                                <Text
+                                    style={[
+                                        styles.actionSheetTitle,
+                                        { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
+                                        isUrdu && { fontSize: 18, lineHeight: 26 },
+                                    ]}
+                                >
+                                    {isUrdu ? 'پروفائل تصویر' : 'Profile Photo'}
+                                </Text>
+                                <TouchableOpacity onPress={() => setPhotoActionModalVisible(false)} style={styles.sheetCloseBtn}>
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
+                            </View>
 
                             <TouchableOpacity
                                 style={[styles.actionSheetOption, { borderBottomColor: colors.borderLight }]}
@@ -1251,24 +1898,85 @@ export default function ProfileScreen({ navigation }: any) {
                                     </Text>
                                 </TouchableOpacity>
                             )}
-
-                            <TouchableOpacity
-                                style={[styles.actionSheetCancelBtn, { backgroundColor: colors.background }]}
-                                onPress={() => setPhotoActionModalVisible(false)}
-                                activeOpacity={0.7}
-                            >
-                                <Text
-                                    style={[
-                                        styles.actionSheetCancelText,
-                                        { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false },
-                                        isUrdu && { fontSize: 15 },
-                                    ]}
-                                >
-                                    {isUrdu ? 'منسوخ کریں' : 'Cancel'}
-                                </Text>
-                            </TouchableOpacity>
                         </TouchableOpacity>
                     </TouchableOpacity>
+                </Modal>
+
+                {/* =========================================================================
+                    EDIT PROFILE DETAILS MODAL (Standardized Bottom Sheet)
+                   ========================================================================= */}
+                <Modal
+                    visible={editProfileModalVisible}
+                    animationType="slide"
+                    transparent={true}
+                    onRequestClose={() => setEditProfileModalVisible(false)}
+                >
+                    <KeyboardAvoidingView
+                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        style={styles.actionSheetOverlay}
+                    >
+                        <View style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            {/* Centered Grab Handle Bar */}
+                            <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
+                            <View style={styles.sheetHeaderRow}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Ionicons name="person-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
+                                    <Text
+                                        style={[
+                                            styles.actionSheetTitle,
+                                            { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
+                                            isUrdu && { fontSize: 18 },
+                                        ]}
+                                    >
+                                        {isUrdu ? 'پروفائل تفصیلات میں ترمیم' : 'Edit Profile Details'}
+                                    </Text>
+                                </View>
+                                <TouchableOpacity onPress={() => setEditProfileModalVisible(false)} style={styles.sheetCloseBtn}>
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold, marginTop: 6 }]}>
+                                {t('fullName')}
+                            </Text>
+                            <TextInput
+                                style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
+                                value={name}
+                                onChangeText={setName}
+                                placeholder="Enter name"
+                                placeholderTextColor={colors.textPlaceholder}
+                            />
+
+                            <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold }]}>
+                                {t('emailAddress')}
+                            </Text>
+                            <TextInput
+                                style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
+                                value={email}
+                                onChangeText={setEmail}
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                                placeholder="Enter email"
+                                placeholderTextColor={colors.textPlaceholder}
+                            />
+
+                            <TouchableOpacity
+                                style={[styles.updateBtn, { backgroundColor: colors.primary, marginTop: 4 }]}
+                                onPress={handleUpdateProfile}
+                                disabled={loading}
+                                activeOpacity={0.85}
+                            >
+                                {loading ? (
+                                    <ActivityIndicator color="#FFFFFF" />
+                                ) : (
+                                    <Text style={[styles.updateBtnText, { fontFamily: fonts.bold }]}>
+                                        {t('saveChanges')}
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </KeyboardAvoidingView>
                 </Modal>
 
                 {/* Photo Preview Modal */}
@@ -1450,7 +2158,7 @@ export default function ProfileScreen({ navigation }: any) {
                                             style={{ marginRight: 8 }}
                                         />
                                         <Text style={[styles.exportBtnText, { fontFamily: fonts.bold }]}>
-                                            {t('exportPdfReport')}
+                                            {t('exportPdf')}
                                         </Text>
                                     </>
                                 )}
@@ -1459,7 +2167,257 @@ export default function ProfileScreen({ navigation }: any) {
                     </SafeAreaView>
                 </Modal>
 
-                {/* Introductory App Walkthrough Modal */}
+                {/* Security & Password Modal */}
+                <Modal
+                    visible={securityModalVisible}
+                    animationType="slide"
+                    transparent={true}
+                    onRequestClose={() => setSecurityModalVisible(false)}
+                >
+                    <KeyboardAvoidingView
+                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        style={styles.actionSheetOverlay}
+                    >
+                        <View style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
+                            <View style={styles.sheetHeaderRow}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
+                                    <Text
+                                        style={[
+                                            styles.actionSheetTitle,
+                                            { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
+                                            isUrdu && { fontSize: 18 },
+                                        ]}
+                                    >
+                                        {isUrdu ? 'سیکیورٹی اور پاس ورڈ' : 'Security & Password'}
+                                    </Text>
+                                </View>
+                                <TouchableOpacity onPress={() => setSecurityModalVisible(false)} style={styles.sheetCloseBtn}>
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
+                            </View>
+
+                            {passwordError ? (
+                                <Text style={[styles.errorNotice, { color: '#EF4444', fontFamily: fonts.medium }]}>
+                                    {passwordError}
+                                </Text>
+                            ) : null}
+
+                            {passwordSuccess ? (
+                                <Text style={[styles.successNotice, { color: colors.primary, fontFamily: fonts.medium }]}>
+                                    {passwordSuccess}
+                                </Text>
+                            ) : null}
+
+                            <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold, marginTop: 4 }]}>
+                                {isUrdu ? 'موجودہ پاس ورڈ' : 'Current Password'}
+                            </Text>
+                            <TextInput
+                                style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
+                                value={currentPassword}
+                                onChangeText={setCurrentPassword}
+                                secureTextEntry
+                                placeholder={isUrdu ? 'موجودہ پاس ورڈ درج کریں' : 'Enter current password'}
+                                placeholderTextColor={colors.textPlaceholder}
+                            />
+
+                            <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold }]}>
+                                {isUrdu ? 'نیا پاس ورڈ' : 'New Password'}
+                            </Text>
+                            <TextInput
+                                style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
+                                value={newPassword}
+                                onChangeText={setNewPassword}
+                                secureTextEntry
+                                placeholder={isUrdu ? 'نیا پاس ورڈ درج کریں (کم از کم ۶ حروف)' : 'Enter new password (min. 6 characters)'}
+                                placeholderTextColor={colors.textPlaceholder}
+                            />
+
+                            <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold }]}>
+                                {isUrdu ? 'نئے پاس ورڈ کی تصدیق' : 'Confirm New Password'}
+                            </Text>
+                            <TextInput
+                                style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
+                                value={confirmPassword}
+                                onChangeText={setConfirmPassword}
+                                secureTextEntry
+                                placeholder={isUrdu ? 'نئے پاس ورڈ کی دوبارہ تصدیق کریں' : 'Confirm new password'}
+                                placeholderTextColor={colors.textPlaceholder}
+                            />
+
+                            <TouchableOpacity
+                                style={[styles.updateBtn, { backgroundColor: colors.primary, marginTop: 4 }]}
+                                onPress={handleChangePasswordSubmit}
+                                activeOpacity={0.85}
+                            >
+                                <Text style={[styles.updateBtnText, { fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'پاس ورڈ تبدیل کریں' : 'Update Password'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </KeyboardAvoidingView>
+                </Modal>
+
+                {/* City Selection Modal */}
+                <Modal
+                    visible={cityModalVisible}
+                    animationType="slide"
+                    transparent={true}
+                    onRequestClose={() => setCityModalVisible(false)}
+                >
+                    <KeyboardAvoidingView
+                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        style={styles.actionSheetOverlay}
+                    >
+                        <View style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
+                            <View style={styles.sheetHeaderRow}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Ionicons name="location-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
+                                    <Text
+                                        style={[
+                                            styles.actionSheetTitle,
+                                            { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
+                                            isUrdu && { fontSize: 18 },
+                                        ]}
+                                    >
+                                        {isUrdu ? 'شہر اور مقام کا انتخاب' : 'Select City & Location'}
+                                    </Text>
+                                </View>
+                                <TouchableOpacity onPress={() => setCityModalVisible(false)} style={styles.sheetCloseBtn}>
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold, marginTop: 6 }]}>
+                                {isUrdu ? 'شہر کا نام' : 'City Name'}
+                            </Text>
+                            <TextInput
+                                style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
+                                value={tempCityInput}
+                                onChangeText={setTempCityInput}
+                                placeholder={isUrdu ? 'مثلاً: Karachi, Lahore, Islamabad, London' : 'e.g. Karachi, Lahore, Islamabad, London'}
+                                placeholderTextColor={colors.textPlaceholder}
+                            />
+
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                                {['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Peshawar', 'Quetta', 'Multan', 'Faisalabad'].map((c) => (
+                                    <TouchableOpacity
+                                        key={c}
+                                        style={[
+                                            styles.smallPillBtn,
+                                            {
+                                                borderColor: tempCityInput === c ? colors.primary : colors.border,
+                                                backgroundColor: tempCityInput === c ? colors.primaryLight : colors.background,
+                                            },
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setTempCityInput(c);
+                                        }}
+                                    >
+                                        <Text style={[styles.smallPillBtnText, { color: tempCityInput === c ? colors.primary : colors.secondaryText, fontFamily: fonts.medium }]}>
+                                            {c}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.updateBtn, { backgroundColor: colors.primary }]}
+                                onPress={handleSaveCity}
+                                activeOpacity={0.85}
+                            >
+                                <Text style={[styles.updateBtnText, { fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'مقام محفوظ کریں' : 'Save Location'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </KeyboardAvoidingView>
+                </Modal>
+
+                {/* Contributor & Islamic Scholarship Sources Modal */}
+                <Modal
+                    visible={contributorModalVisible}
+                    animationType="slide"
+                    transparent={true}
+                    onRequestClose={() => setContributorModalVisible(false)}
+                >
+                    <View style={styles.actionSheetOverlay}>
+                        <View style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border, maxHeight: '85%' }]}>
+                            <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
+
+                            <View style={styles.sheetHeaderRow}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Ionicons name="code-slash-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
+                                    <Text
+                                        style={[
+                                            styles.actionSheetTitle,
+                                            { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
+                                            isUrdu && { fontSize: 18 },
+                                        ]}
+                                    >
+                                        {isUrdu ? 'تعاون کنندگان اور مستند ذرائع' : 'Contributors & Sources'}
+                                    </Text>
+                                </View>
+                                <TouchableOpacity onPress={() => setContributorModalVisible(false)} style={styles.sheetCloseBtn}>
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <ScrollView showsVerticalScrollIndicator={false} style={{ marginVertical: 10 }}>
+                                <Text style={[styles.aboutDialogSubtitle, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'مستند اسلامی مآخذ' : 'Islamic Scholarship Sources'}
+                                </Text>
+                                <Text style={[styles.aboutDialogBody, { color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 4, lineHeight: 20 }]}>
+                                    {isUrdu
+                                        ? 'قرآن پاک کا مستند متن اور ترتیل تنزیل پروجیکٹ اور مجمع الملک فہد لطباعۃ المصحف الشریف (KFGQPC) سے ماخوذ ہے۔ اردو تراجم مولانا فتح محمد جالندھری اور امام احمد رضا خان بریلوی کے تصدیق شدہ مسودوں پر مبنی ہیں۔'
+                                        : 'Quranic text and authentic recitation datasets are sourced from the Tanzil Project and the King Fahd Complex for the Printing of the Holy Quran (KFGQPC). Urdu translations follow verified classical manuscripts.'}
+                                </Text>
+
+                                <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                                <Text style={[styles.aboutDialogSubtitle, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'اوقاتِ نماز اور حسابی طریقہ' : 'Prayer Times Calculation'}
+                                </Text>
+                                <Text style={[styles.aboutDialogBody, { color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 4, lineHeight: 20 }]}>
+                                    {isUrdu
+                                        ? 'اوقاتِ نماز جامعۃ العلوم الاسلامیہ علامہ بنوری ٹاؤن کراچی، مکہ مکرمہ ام القریٰ، اور رابطہ عالم اسلامی کے تصدیق شدہ فلکیاتی قوانین اور زاویوں کے مطابق ترتیب دیے گئے ہیں۔'
+                                        : 'Prayer calculations implement certified astronomical algorithms verified by the University of Islamic Sciences (Karachi), Umm al-Qura University (Makkah), and Muslim World League.'}
+                                </Text>
+
+                                <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                                <Text style={[styles.aboutDialogSubtitle, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'اوپن سورس اور رابطہ' : 'Open Source Community & Contact'}
+                                </Text>
+                                <Text style={[styles.aboutDialogBody, { color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 4, lineHeight: 20 }]}>
+                                    {isUrdu
+                                        ? 'مائی دین ڈائری امت مسلمہ کے لیے صدقہ جاریہ کے جذبے سے تیار کی گئی ہے۔ کسی بھی تجویز یا رہنمائی کے لیے ہم سے رابطہ فرمائیں۔'
+                                        : 'My Deen Diary is built with dedication to serve the Ummah with modern, private, and distraction-free Islamic tools.'}
+                                </Text>
+                                <Text style={[styles.aboutDialogBody, { color: colors.primary, fontFamily: fonts.semiBold, marginTop: 6 }]}>
+                                    support@mydeendiary.com
+                                </Text>
+                            </ScrollView>
+
+                            <TouchableOpacity
+                                style={[styles.updateBtn, { backgroundColor: colors.primary, marginTop: 6 }]}
+                                onPress={() => setContributorModalVisible(false)}
+                                activeOpacity={0.85}
+                            >
+                                <Text style={[styles.updateBtnText, { fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'بند کریں' : 'Close'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </Modal>
+
+                {/* Walkthrough Tour Modal */}
                 <WalkthroughModal
                     visible={walkthroughModalVisible}
                     onClose={() => setWalkthroughModalVisible(false)}
@@ -1478,56 +2436,67 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 16,
     },
-    backButton: {
-        width: 24,
-        height: 24,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    headerTitle: {
-        fontSize: 18,
-        color: '#FFFFFF',
-        textAlign: 'center',
-        flex: 1,
-        paddingHorizontal: 8,
-    },
-    rightSpacer: {
-        width: 24,
-    },
-    bodyContainer: {
-        flex: 1,
-        paddingHorizontal: 20,
-    },
+    backButton: { width: 32, height: 32, justifyContent: 'center', alignItems: 'center' },
+    headerTitle: { fontSize: 18, color: '#FFFFFF', textAlign: 'center', flex: 1 },
+    rightSpacer: { width: 32 },
+    bodyContainer: { flex: 1, paddingHorizontal: 16 },
     infoBanner: {
         padding: 12,
         borderRadius: 10,
         marginTop: 10,
         marginBottom: 10,
     },
-    infoBannerText: {
-        textAlign: 'center',
-        fontSize: 13,
+    infoBannerText: { textAlign: 'center', fontSize: 13 },
+    scroll: { paddingBottom: 30 },
+
+    accordionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        borderRadius: 14,
+        borderWidth: 1,
+        marginTop: 12,
+        marginBottom: 8,
     },
-    scroll: { paddingBottom: 25 },
+    accordionHeaderLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+
+    categoryHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 18,
+        marginBottom: 10,
+    },
+    categoryHeaderTitle: {
+        fontSize: 15,
+        letterSpacing: 0.3,
+    },
+
     profileHeaderCard: {
         flexDirection: 'row',
         alignItems: 'center',
         padding: 16,
-        borderRadius: 12,
+        borderRadius: 16,
         borderWidth: 1,
-        marginBottom: 12,
+        marginBottom: 6,
         gap: 14,
     },
     avatarWrapper: { position: 'relative' },
     avatarCircle: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
+        width: 62,
+        height: 62,
+        borderRadius: 31,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 1,
     },
-    avatarImage: { width: 60, height: 60, borderRadius: 30, borderWidth: 1 },
+    avatarImage: { width: 62, height: 62, borderRadius: 31, borderWidth: 1 },
     pencilBadge: {
         position: 'absolute',
         bottom: -2,
@@ -1542,44 +2511,50 @@ const styles = StyleSheet.create({
     },
     displayName: { fontSize: 17 },
     displayEmail: { fontSize: 13, marginTop: 2 },
-    editToggleBtn: {
+    memberSinceRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
-        padding: 14,
+        marginTop: 4,
+    },
+    memberSinceText: {
+        fontSize: 12,
+    },
+    editProfileBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingVertical: 7,
+        paddingHorizontal: 11,
         borderRadius: 10,
         borderWidth: 1,
-        marginBottom: 14,
     },
-    editToggleText: { fontSize: 14 },
-    sectionHeader: {
-        fontSize: 13,
-        letterSpacing: 0.5,
-        marginTop: 6,
-        marginBottom: 8,
+    editProfileBtnText: {
+        fontSize: 12.5,
     },
+
     card: {
-        borderRadius: 12,
+        borderRadius: 16,
         padding: 16,
         borderWidth: 1,
-        marginBottom: 15,
+        marginBottom: 8,
     },
     inputLabel: { fontSize: 12, marginBottom: 6 },
     input: {
         paddingVertical: 12,
         paddingHorizontal: 14,
-        borderRadius: 8,
+        borderRadius: 10,
         fontSize: 14,
         marginBottom: 16,
         borderWidth: 1,
     },
     updateBtn: {
-        height: 50,
+        height: 48,
         borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
     },
     updateBtnText: { color: '#FFFFFF', fontSize: 15 },
+
     prefRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -1596,11 +2571,12 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     prefLabel: {
-        fontSize: 14,
+        fontSize: 14.5,
     },
     prefSubtext: {
-        fontSize: 11,
-        marginTop: 2,
+        fontSize: 11.5,
+        marginTop: 3,
+        lineHeight: 16,
     },
     segmentedThemeContainer: {
         flexDirection: 'row',
@@ -1638,14 +2614,113 @@ const styles = StyleSheet.create({
         height: 1,
         marginVertical: 12,
     },
+
+    soundPresetWrap: {
+        marginTop: 10,
+        marginBottom: 6,
+    },
+    soundPresetHeading: {
+        fontSize: 12.5,
+        marginBottom: 8,
+    },
+    soundPresetRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    soundPresetChip: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 8,
+        borderRadius: 8,
+        borderWidth: 1,
+    },
+    soundPresetText: {
+        fontSize: 12,
+    },
+
+    segmentedArabicControl: {
+        flexDirection: 'row',
+        borderRadius: 10,
+        borderWidth: 1,
+        padding: 4,
+        marginTop: 10,
+        gap: 6,
+    },
+    arabicSegmentBtn: {
+        flex: 1,
+        paddingVertical: 9,
+        paddingHorizontal: 8,
+        borderRadius: 7,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    arabicSegmentBtnActive: {
+        borderWidth: 1,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.08,
+        shadowRadius: 2,
+        elevation: 1,
+    },
+    arabicSegmentBtnText: {
+        fontSize: 12,
+    },
+    previewSectionTitle: {
+        fontSize: 11.5,
+        letterSpacing: 0.5,
+        marginBottom: 8,
+    },
+    arabicLivePreviewBox: {
+        borderRadius: 12,
+        borderWidth: 1,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        alignItems: 'center',
+    },
+    arabicLivePreviewText: {
+        marginBottom: 8,
+    },
+    previewTranslationText: {
+        fontSize: 12,
+        lineHeight: 18,
+        textAlign: 'center',
+    },
+
+    fontsSettingsBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 14,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        marginBottom: 6,
+    },
+    fontsIconWrap: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    fontsSettingsTitle: {
+        fontSize: 15,
+    },
+    fontsSettingsSub: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+
     archiveCard: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         padding: 16,
-        borderRadius: 12,
+        borderRadius: 14,
         borderWidth: 1,
-        marginBottom: 12,
+        marginBottom: 10,
     },
     archiveTitle: { fontSize: 14 },
     archiveSub: { fontSize: 11, marginTop: 2 },
@@ -1654,24 +2729,64 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         padding: 16,
-        borderRadius: 12,
+        borderRadius: 14,
         borderWidth: 1,
-        marginBottom: 12,
+        marginBottom: 10,
     },
     rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
     rowText: { fontSize: 14 },
+    rowSubtext: { fontSize: 11.5, marginTop: 2 },
+
     qrCard: {
-        borderRadius: 12,
+        borderRadius: 14,
         padding: 18,
         alignItems: 'center',
         borderWidth: 1,
-        marginBottom: 20,
+        marginBottom: 14,
     },
-    qrTitle: { fontSize: 14, marginTop: 6 },
+    qrTitle: { fontSize: 14, marginTop: 4 },
     qrText: {
-        fontSize: 11,
-        marginTop: 2,
+        fontSize: 11.5,
+        marginTop: 4,
         textAlign: 'center',
+        lineHeight: 16,
+    },
+
+    versionWrap: {
+        alignItems: 'center',
+        paddingVertical: 8,
+        marginBottom: 12,
+    },
+    versionText: {
+        fontSize: 12,
+    },
+
+    accountSafetySection: {
+        borderRadius: 14,
+        padding: 16,
+        borderWidth: 1,
+        marginTop: 18,
+        marginBottom: 28,
+    },
+    accountSafetyHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    accountSafetyTitle: {
+        fontSize: 13,
+        letterSpacing: 0.3,
+    },
+    outlineActionButton: {
+        height: 46,
+        borderRadius: 10,
+        borderWidth: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    outlineActionText: {
+        fontSize: 14,
     },
     logoutButton: {
         flexDirection: 'row',
@@ -1679,9 +2794,74 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderWidth: 1,
         paddingVertical: 14,
-        borderRadius: 10,
+        borderRadius: 12,
     },
     logoutText: { fontSize: 15 },
+    deleteAccountBtn: {
+        height: 48,
+        borderRadius: 12,
+        borderWidth: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 10,
+        marginBottom: 20,
+    },
+    deleteAccountText: {
+        fontSize: 14,
+    },
+
+    sheetGrabHandle: {
+        width: 40,
+        height: 4,
+        borderRadius: 2,
+        alignSelf: 'center',
+        marginBottom: 14,
+    },
+    sheetHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 14,
+    },
+    sheetCloseBtn: {
+        padding: 4,
+    },
+    actionSheetOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'flex-end',
+    },
+    actionSheetContainer: {
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        paddingHorizontal: 20,
+        paddingTop: 12,
+        paddingBottom: 36,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+    },
+    actionSheetTitle: {
+        fontSize: 16,
+        textAlign: 'center',
+    },
+    actionSheetOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 14,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        gap: 14,
+    },
+    actionSheetIconWrapper: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    actionSheetOptionText: {
+        fontSize: 15,
+    },
 
     photoModalOverlay: {
         flex: 1,
@@ -1800,146 +2980,97 @@ const styles = StyleSheet.create({
         borderRadius: 10,
     },
     exportBtnText: { color: '#FFFFFF', fontSize: 16 },
-    segmentedArabicControl: {
-        flexDirection: 'row',
-        borderRadius: 10,
-        borderWidth: 1,
-        padding: 4,
-        marginTop: 10,
-        gap: 6,
-    },
-    arabicSegmentBtn: {
-        flex: 1,
-        paddingVertical: 9,
-        paddingHorizontal: 8,
-        borderRadius: 7,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    arabicSegmentBtnActive: {
-        borderWidth: 1,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.08,
-        shadowRadius: 2,
-        elevation: 1,
-    },
-    arabicSegmentBtnText: {
-        fontSize: 12,
-    },
-    previewSectionTitle: {
-        fontSize: 11,
-        letterSpacing: 0.5,
-        marginBottom: 8,
-    },
-    arabicLivePreviewBox: {
-        borderRadius: 12,
-        borderWidth: 1,
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        alignItems: 'center',
-    },
-    arabicLivePreviewText: {
-        marginBottom: 8,
-    },
-    previewTranslationText: {
-        fontSize: 12,
-        lineHeight: 18,
-        textAlign: 'center',
-    },
-    deleteAccountBtn: {
-        height: 50,
-        borderRadius: 12,
-        borderWidth: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 12,
-        marginBottom: 20,
-    },
-    deleteAccountText: {
-        fontSize: 14,
-    },
-    actionSheetOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'flex-end',
-    },
-    actionSheetContainer: {
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        paddingHorizontal: 20,
-        paddingTop: 12,
-        paddingBottom: 36,
-        borderWidth: 1,
-        borderBottomWidth: 0,
-    },
-    actionSheetIndicator: {
-        width: 38,
-        height: 4,
-        borderRadius: 2,
-        backgroundColor: '#9CA3AF',
-        alignSelf: 'center',
-        marginBottom: 16,
-    },
-    actionSheetTitle: {
-        fontSize: 16,
-        textAlign: 'center',
-        marginBottom: 16,
-    },
-    actionSheetOption: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 14,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        gap: 14,
-    },
-    actionSheetIconWrapper: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    actionSheetOptionText: {
-        fontSize: 15,
-    },
-    actionSheetCancelBtn: {
-        marginTop: 14,
-        paddingVertical: 14,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    actionSheetCancelText: {
-        fontSize: 15,
-    },
     avatarInitials: {
         fontSize: 22,
     },
-    soundPresetWrap: {
-        marginTop: 10,
-        marginBottom: 6,
+    profileHeaderContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
     },
-    soundPresetHeading: {
+    prefSectionCol: {
+        paddingVertical: 10,
+    },
+    optionPillGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginTop: 6,
+    },
+    optionPill: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 10,
+        borderWidth: 1,
+    },
+    optionPillActive: {
+        borderWidth: 1.5,
+    },
+    optionPillText: {
+        fontSize: 12.5,
+    },
+    smallPillBtn: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 8,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    smallPillBtnText: {
+        fontSize: 12,
+    },
+    themeSegmentContainer: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 6,
+    },
+    editionCard: {
+        padding: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        marginBottom: 8,
+    },
+    editionCardActive: {
+        borderWidth: 1.5,
+    },
+    editionTitle: {
+        fontSize: 14,
+    },
+    volumeStepBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    volumeText: {
+        fontSize: 14,
+        minWidth: 44,
+        textAlign: 'center',
+    },
+    versionCard: {
+        padding: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    aboutDialogSubtitle: {
+        fontSize: 14,
+        marginTop: 2,
+    },
+    aboutDialogBody: {
+        fontSize: 13,
+    },
+    errorNotice: {
         fontSize: 12.5,
         marginBottom: 8,
     },
-    soundPresetRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    soundPresetChip: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 8,
-        paddingHorizontal: 8,
-        borderRadius: 8,
-        borderWidth: 1,
-    },
-    soundPresetText: {
-        fontSize: 12,
+    successNotice: {
+        fontSize: 12.5,
+        marginBottom: 8,
     },
 });

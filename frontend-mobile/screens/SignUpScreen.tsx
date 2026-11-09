@@ -83,12 +83,17 @@ export default function SignUpScreen({ navigation }: any) {
 
                 await AsyncStorage.setItem('userEmail', cleanEmail);
                 await AsyncStorage.setItem('userName', cleanName);
+                const signupDateStr = new Date().toISOString().split('T')[0];
+                await AsyncStorage.setItem('userCreatedAt', signupDateStr);
                 // Fresh accounts initialize with clean, empty custom habits (no mock 'water glass' habit)
                 await AsyncStorage.setItem('userCustomHabits', JSON.stringify([]));
                 await AsyncStorage.setItem(`userNotifications_${cleanEmail}`, JSON.stringify([]));
                 await AsyncStorage.setItem('user_notifications_list', JSON.stringify([]));
+                // Freshly registered users must experience the 5-screen onboarding flow
+                await AsyncStorage.setItem('hasCompletedOnboarding', 'false');
+                await AsyncStorage.removeItem('hasSeenWalkthrough');
 
-                navigation.replace('MainHub');
+                navigation.replace('Onboarding');
             } else {
                 const errorMsg = data.detail || 'This email is not authorized or already exists. Please verify your email or sign in directly.';
                 setErrorMessage(errorMsg);
@@ -110,6 +115,7 @@ export default function SignUpScreen({ navigation }: any) {
             <StatusBar style="dark" />
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
                 <View style={styles.headerBlock}>
+                    <Text style={styles.brandTitle}>My Deen Diary</Text>
                     <Text style={styles.title}>Create Account</Text>
                     <Text style={styles.subtitle}>Begin your daily habit and reflection tracker</Text>
                 </View>
@@ -204,6 +210,14 @@ const styles = StyleSheet.create({
     headerBlock: {
         marginBottom: 24,
         alignItems: 'center',
+    },
+    brandTitle: {
+        fontFamily: FONTS.bold,
+        fontSize: 22,
+        color: COLORS.primary,
+        letterSpacing: 0.5,
+        marginBottom: 6,
+        textAlign: 'center',
     },
     title: {
         fontFamily: FONTS.bold,

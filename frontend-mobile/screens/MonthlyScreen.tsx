@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
     Text,
@@ -6,15 +6,26 @@ import {
     ScrollView,
     TouchableOpacity,
     ActivityIndicator,
+    Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from '@react-navigation/native';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { API_BASE_URL } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
+import {
+    getLocalDateStr,
+    getEmailKey,
+    getMonthlyMatrixStorageKey,
+    getTodayPrayersStorageKey,
+    getTodayAzkarStorageKey,
+} from '../services/trackingService';
 
 export default function MonthlyScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
@@ -34,7 +45,13 @@ export default function MonthlyScreen({ navigation }: any) {
     ];
 
     const months = isUrdu ? MONTHS_UR : MONTHS_EN;
-    const year = 2026;
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
+    const currentDay = today.getDate();
+    const todayDateStr = getLocalDateStr(today);
+
+    const year = currentYear;
     const daysCount = new Date(year, selectedMonth + 1, 0).getDate();
     const daysInMonth = Array.from({ length: daysCount }, (_, i) => i + 1);
 
@@ -50,10 +67,13 @@ export default function MonthlyScreen({ navigation }: any) {
 
     const [habits, setHabits] = useState(defaultHabits);
     const [matrixData, setMatrixData] = useState<Record<string, boolean>>({});
+    const [signupDateStr, setSignupDateStr] = useState<string>('');
 
     const fetchMatrixAndHabits = async () => {
         const userEmail = await AsyncStorage.getItem('userEmail');
-        if (!userEmail) return;
+
+        const savedSignup = await AsyncStorage.getItem('userCreatedAt');
+        if (savedSignup) setSignupDateStr(savedSignup);
 
         const savedCustom = await AsyncStorage.getItem('userCustomHabits');
         if (savedCustom) {
@@ -66,23 +86,65 @@ export default function MonthlyScreen({ navigation }: any) {
             }
         }
 
-        setLoading(true);
-        try {
-            const response = await fetch(`${API_BASE_URL}/monthly-matrix/${userEmail}`);
-            const data = await response.json();
-            if (response.ok && data.matrix) {
-                setMatrixData(data.matrix);
+        // 1. Instantly read local matrix from AsyncStorage (zero delay)
+        let localMatrix: Record<string, boolean> = {};
+        const cachedRaw = await AsyncStorage.getItem(getMonthlyMatrixStorageKey(userEmail));
+        if (cachedRaw) {
+            try {
+                localMatrix = JSON.parse(cachedRaw) || {};
+            } catch {}
+        }
+
+        // 2. Also overlay today's prayers and azkar from local storage
+        if (selectedMonth === currentMonth) {
+            const todayPrayersRaw = await AsyncStorage.getItem(getTodayPrayersStorageKey(userEmail, todayDateStr));
+            if (todayPrayersRaw) {
+                try {
+                    const todayPrayers = JSON.parse(todayPrayersRaw);
+                    Object.keys(todayPrayers).forEach((key) => {
+                        localMatrix[`${key}_${currentDay}`] = !!todayPrayers[key];
+                    });
+                } catch {}
             }
-        } catch {
-            // Non-blocking fallback
-        } finally {
-            setLoading(false);
+
+            const todayAzkarRaw = await AsyncStorage.getItem(getTodayAzkarStorageKey(userEmail, todayDateStr));
+            if (todayAzkarRaw) {
+                try {
+                    const todayAzkar = JSON.parse(todayAzkarRaw);
+                    if (todayAzkar.morning !== undefined) {
+                        localMatrix[`morning_azkar_${currentDay}`] = !!todayAzkar.morning;
+                    }
+                    if (todayAzkar.evening !== undefined) {
+                        localMatrix[`evening_azkar_${currentDay}`] = !!todayAzkar.evening;
+                    }
+                } catch {}
+            }
+        }
+
+        // Render immediately with local state!
+        setMatrixData(localMatrix);
+
+        // 3. Cloud background fetch to sync remote matrix
+        if (userEmail) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/monthly-matrix/${userEmail}`);
+                const data = await response.json();
+                if (response.ok && data.matrix) {
+                    const mergedMatrix = { ...data.matrix, ...localMatrix };
+                    setMatrixData(mergedMatrix);
+                    await AsyncStorage.setItem(getMonthlyMatrixStorageKey(userEmail), JSON.stringify(mergedMatrix));
+                }
+            } catch {
+                // Non-blocking fallback
+            }
         }
     };
 
-    useEffect(() => {
-        fetchMatrixAndHabits();
-    }, [selectedMonth]);
+    useFocusEffect(
+        useCallback(() => {
+            fetchMatrixAndHabits();
+        }, [selectedMonth])
+    );
 
     const toggleMatrixCell = async (habitId: string, day: number) => {
         soundHapticService.triggerFeedback();
@@ -90,9 +152,45 @@ export default function MonthlyScreen({ navigation }: any) {
         const currentVal = !!matrixData[key];
         const nextVal = !currentVal;
 
-        setMatrixData((prev) => ({ ...prev, [key]: nextVal }));
+        // 1. Immediately update UI
+        const updatedMatrix = { ...matrixData, [key]: nextVal };
+        setMatrixData(updatedMatrix);
 
         const userEmail = await AsyncStorage.getItem('userEmail');
+
+        // 2. Persist to monthly matrix cache
+        await AsyncStorage.setItem(getMonthlyMatrixStorageKey(userEmail), JSON.stringify(updatedMatrix)).catch(() => {});
+
+        // 3. Real-Time Sync: If toggling today's date in current month, sync to today's prayer/azkar storage!
+        if (day === currentDay && selectedMonth === currentMonth) {
+            if (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(habitId)) {
+                try {
+                    const prayerKey = getTodayPrayersStorageKey(userEmail, todayDateStr);
+                    const raw = await AsyncStorage.getItem(prayerKey);
+                    const prayers = raw ? JSON.parse(raw) : {};
+                    prayers[habitId] = nextVal;
+                    await AsyncStorage.setItem(prayerKey, JSON.stringify(prayers));
+                } catch {}
+            } else if (habitId === 'morning_azkar') {
+                try {
+                    const azkarKey = getTodayAzkarStorageKey(userEmail, todayDateStr);
+                    const raw = await AsyncStorage.getItem(azkarKey);
+                    const azkar = raw ? JSON.parse(raw) : {};
+                    azkar.morning = nextVal;
+                    await AsyncStorage.setItem(azkarKey, JSON.stringify(azkar));
+                } catch {}
+            } else if (habitId === 'evening_azkar') {
+                try {
+                    const azkarKey = getTodayAzkarStorageKey(userEmail, todayDateStr);
+                    const raw = await AsyncStorage.getItem(azkarKey);
+                    const azkar = raw ? JSON.parse(raw) : {};
+                    azkar.evening = nextVal;
+                    await AsyncStorage.setItem(azkarKey, JSON.stringify(azkar));
+                } catch {}
+            }
+        }
+
+        // 4. Background cloud sync
         if (!userEmail) return;
 
         const dateStr = `${year}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -112,28 +210,163 @@ export default function MonthlyScreen({ navigation }: any) {
         }
     };
 
+    const isBeforeSignup = (day: number) => {
+        if (!signupDateStr) return false;
+        const cellDateStr = `${year}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        return cellDateStr < signupDateStr;
+    };
+
+    const isFutureDay = (day: number) => {
+        if (year > currentYear) return true;
+        if (year === currentYear && selectedMonth > currentMonth) return true;
+        if (year === currentYear && selectedMonth === currentMonth && day > currentDay) return true;
+        return false;
+    };
+
     const getRowStats = (habitId: string) => {
         let count = 0;
+        let applicableDays = 0;
         daysInMonth.forEach((d) => {
-            if (matrixData[`${habitId}_${d}`]) {
-                count++;
+            if (!isBeforeSignup(d) && !isFutureDay(d)) {
+                applicableDays++;
+                if (matrixData[`${habitId}_${d}`]) {
+                    count++;
+                }
             }
         });
         return {
-            total: daysCount,
+            total: applicableDays,
             prayed: count,
-            missed: Math.max(0, daysCount - count),
+            missed: Math.max(0, applicableDays - count),
         };
     };
 
     const prayerIds = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-    const totalExpectedPrayers = daysCount * 5;
+    let totalApplicableDays = 0;
+    daysInMonth.forEach((d) => {
+        if (!isBeforeSignup(d) && !isFutureDay(d)) totalApplicableDays++;
+    });
+    const totalExpectedPrayers = totalApplicableDays * 5;
     let totalPrayedCount = 0;
     prayerIds.forEach((id) => {
         totalPrayedCount += getRowStats(id).prayed;
     });
     const totalMissedCount = Math.max(0, totalExpectedPrayers - totalPrayedCount);
     const prayerCompletionPercentage = totalExpectedPrayers > 0 ? (totalPrayedCount / totalExpectedPrayers) * 100 : 0;
+
+    const [exportingPdf, setExportingPdf] = useState(false);
+
+    const handleExportMonthlyPDF = async () => {
+        soundHapticService.triggerFeedback();
+        setExportingPdf(true);
+
+        try {
+            const userEmail = (await AsyncStorage.getItem('userEmail')) || 'Servant of Allah';
+            const userName = (await AsyncStorage.getItem('userName')) || 'Servant of Allah';
+
+            let rowsHtml = '';
+            daysInMonth.forEach((d) => {
+                const isDis = isBeforeSignup(d) || isFutureDay(d);
+                rowsHtml += `
+                    <tr>
+                        <td style="border: 1px solid #E5E7EB; padding: 6px; font-weight: bold; text-align: center; background: #F9FAFB;">Day ${d}</td>
+                        ${habits
+                        .map((h) => {
+                            if (isDis) {
+                                return '<td style="border: 1px solid #E5E7EB; padding: 6px; text-align: center; color: #CCC;">-</td>';
+                            }
+                            const isDone = matrixData[`${h.id}_${d}`];
+                            return `
+                                <td style="border: 1px solid #E5E7EB; padding: 6px; text-align: center;">
+                                    ${isDone
+                                        ? '<span style="color: #059669; font-weight: bold; font-size: 14px;">&#10003;</span>'
+                                        : '<span style="color: #EF4444; font-size: 11px;">&#10007;</span>'
+                                    }
+                                </td>
+                            `;
+                        })
+                        .join('')}
+                    </tr>
+                `;
+            });
+
+            const htmlContent = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="utf-8" />
+                    <style>
+                        body { font-family: -apple-system, Roboto, Helvetica, Arial, sans-serif; padding: 24px; color: #1F2937; }
+                        .header { border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 16px; }
+                        h1 { color: #059669; margin: 0 0 4px 0; font-size: 24px; }
+                        .meta { color: #6B7280; font-size: 13px; margin: 0; }
+                        .stats-grid { display: flex; gap: 16px; margin: 16px 0; }
+                        .stat-box { background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 14px; flex: 1; text-align: center; }
+                        .stat-val { font-size: 20px; font-weight: bold; color: #059669; }
+                        .stat-lbl { font-size: 11px; color: #4B5563; text-transform: uppercase; margin-top: 2px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 14px; }
+                        th { background-color: #059669; color: white; border: 1px solid #059669; padding: 8px 4px; text-align: center; font-size: 10px; }
+                        tr:nth-child(even) { background-color: #F9FAFB; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <h1>My Deen Diary | ${months[selectedMonth]} ${year}</h1>
+                        <p class="meta">Account: <strong>${userName}</strong> (${userEmail}) | Exported on ${new Date().toLocaleDateString()}</p>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-val">${totalExpectedPrayers}</div>
+                            <div class="stat-lbl">Prescribed Salah</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-val">${totalPrayedCount}</div>
+                            <div class="stat-lbl">Prayed On-Time</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-val" style="color: #DC2626;">${totalMissedCount}</div>
+                            <div class="stat-lbl">Missed</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-val">${prayerCompletionPercentage.toFixed(0)}%</div>
+                            <div class="stat-lbl">Consistency</div>
+                        </div>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Day</th>
+                                ${habits.map((h) => `<th>${t(h.key, h.key).toUpperCase()}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+
+            const { uri } = await Print.printToFileAsync({ html: htmlContent });
+            if (await Sharing.isAvailableAsync()) {
+                await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+            } else {
+                Alert.alert(
+                    isUrdu ? 'رپورٹ تیار ہے' : 'PDF Generated',
+                    isUrdu ? 'پی ڈی ایف فائل تیار کر لی گئی ہے۔' : 'Your PDF report has been generated successfully.'
+                );
+            }
+        } catch {
+            Alert.alert(
+                isUrdu ? 'رپورٹ کی خرابی' : 'Export Error',
+                isUrdu ? 'دستاویز بنانے میں رکاوٹ پیش آئی۔' : 'Could not generate PDF document at this time.'
+            );
+        } finally {
+            setExportingPdf(false);
+        }
+    };
 
     return (
         <View style={[styles.fullBackground, { backgroundColor: colors.background }]}>
@@ -242,14 +475,25 @@ export default function MonthlyScreen({ navigation }: any) {
                                                 {daysInMonth.map((day) => {
                                                     const key = `${habit.id}_${day}`;
                                                     const isChecked = !!matrixData[key];
+                                                    const beforeReg = isBeforeSignup(day);
+                                                    const future = isFutureDay(day);
                                                     return (
                                                         <TouchableOpacity
                                                             key={day}
-                                                            style={[styles.matrixDataCell, { borderRightColor: colors.border, backgroundColor: colors.surface }]}
-                                                            onPress={() => toggleMatrixCell(habit.id, day)}
+                                                            style={[
+                                                                styles.matrixDataCell,
+                                                                { borderRightColor: colors.border, backgroundColor: colors.surface },
+                                                                (beforeReg || future) && { opacity: 0.4 },
+                                                            ]}
+                                                            onPress={() => !beforeReg && !future && toggleMatrixCell(habit.id, day)}
+                                                            disabled={beforeReg || future}
                                                             activeOpacity={0.7}
                                                         >
-                                                            {isChecked && <Ionicons name="checkmark" size={14} color={colors.primary} />}
+                                                            {isChecked ? (
+                                                                <Ionicons name="checkmark" size={14} color={colors.primary} />
+                                                            ) : beforeReg || future ? (
+                                                                <Text style={{ color: colors.secondaryText, fontSize: 13, fontFamily: fonts.medium }}>-</Text>
+                                                            ) : null}
                                                         </TouchableOpacity>
                                                     );
                                                 })}
@@ -313,6 +557,48 @@ export default function MonthlyScreen({ navigation }: any) {
                             </View>
                         </View>
                     </View>
+
+                    {/* Prominent Monthly Summary & Export PDF Card */}
+                    <TouchableOpacity
+                        style={[
+                            styles.exportPdfBannerCard,
+                            {
+                                backgroundColor: isDark ? '#1C2E24' : '#F0FDF4',
+                                borderColor: colors.primary,
+                            },
+                        ]}
+                        onPress={handleExportMonthlyPDF}
+                        disabled={exportingPdf}
+                        activeOpacity={0.85}
+                    >
+                        <View style={styles.exportPdfBannerLeft}>
+                            <View style={[styles.exportPdfIconCircle, { backgroundColor: colors.primary }]}>
+                                {exportingPdf ? (
+                                    <ActivityIndicator size="small" color="#FFFFFF" />
+                                ) : (
+                                    <Ionicons name="document-text-outline" size={22} color="#FFFFFF" />
+                                )}
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 12 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Text style={[styles.exportPdfBannerTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 16.5 }]}>
+                                        {isUrdu ? 'ماہانہ خلاصہ اور پی ڈی ایف ایکسپورٹ' : 'Monthly Summary & Export PDF'}
+                                    </Text>
+                                    <View style={[styles.pdfFormatBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
+                                        <Text style={[styles.pdfFormatBadgeText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                            PDF
+                                        </Text>
+                                    </View>
+                                </View>
+                                <Text style={[styles.exportPdfBannerSub, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 13 }]}>
+                                    {isUrdu
+                                        ? `${months[selectedMonth]} ${year} کا مکمل ریکارڈ پرنٹ یا شیئر کریں`
+                                        : `Export or share ${months[selectedMonth]} ${year} prayer matrix as a clean PDF`}
+                                </Text>
+                            </View>
+                        </View>
+                        <Ionicons name="share-outline" size={20} color={colors.primary} />
+                    </TouchableOpacity>
                 </ScrollView>
             </View>
         </View>
@@ -386,4 +672,46 @@ const styles = StyleSheet.create({
     progressPercentText: { fontSize: 13 },
     progressBarBackground: { height: 8, borderRadius: 4, overflow: 'hidden' },
     progressBarFill: { height: '100%', borderRadius: 4 },
+    exportPdfBannerCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 16,
+        borderRadius: 14,
+        borderWidth: 1.5,
+        marginTop: 16,
+        marginBottom: 28,
+    },
+    exportPdfBannerLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+        marginRight: 10,
+    },
+    exportPdfIconCircle: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    exportPdfBannerTitle: {
+        fontSize: 15,
+        marginBottom: 2,
+    },
+    pdfFormatBadge: {
+        marginLeft: 8,
+        paddingHorizontal: 5,
+        paddingVertical: 1,
+        borderRadius: 5,
+        borderWidth: 1,
+    },
+    pdfFormatBadgeText: {
+        fontSize: 9.5,
+        letterSpacing: 0.5,
+    },
+    exportPdfBannerSub: {
+        fontSize: 12,
+        lineHeight: 16,
+    },
 });

@@ -1,0 +1,1132 @@
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    FlatList,
+    TouchableOpacity,
+    Modal,
+    Switch,
+    Pressable,
+    ScrollView,
+    Animated,
+    Dimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
+import { useArabic } from '../context/ArabicContext';
+import {
+    getSurahDetail,
+    getSurahList,
+    getQuranSettings,
+    saveQuranSettings,
+    saveLastReadPosition,
+    getLastReadPosition,
+    SurahDetail,
+    AyahItem,
+    QuranReaderSettings,
+    QuranViewMode,
+    QuranTextStyle,
+    DEFAULT_QURAN_SETTINGS,
+} from '../services/quranDataService';
+import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+export default function SurahReaderScreen() {
+    const navigation = useNavigation<any>();
+    const route = useRoute<any>();
+    const { colors, isDark } = useTheme();
+    const { isUrdu } = useLanguage();
+    const {
+        arabicFont,
+        setArabicFont,
+        urduFont,
+        setUrduFont,
+        arabicFontSize,
+        setArabicFontSize,
+        arabicScript,
+        setArabicScript,
+    } = useArabic();
+
+    const currentSurahNumber: number = route.params?.surahNumber || 1;
+    const initialVerse: number | undefined = route.params?.initialVerse;
+
+    const [surah, setSurah] = useState<SurahDetail | null>(null);
+    const [settings, setSettings] = useState<QuranReaderSettings>(DEFAULT_QURAN_SETTINGS);
+    const [settingsVisible, setSettingsVisible] = useState(false);
+    const [bookmarkedVerse, setBookmarkedVerse] = useState<number>(1);
+    const [bookmarkToast, setBookmarkToast] = useState<string | null>(null);
+
+    const flatListRef = useRef<FlatList<AyahItem>>(null);
+    const mushafScrollRef = useRef<any>(null);
+
+    // Load Surah and Settings
+    useEffect(() => {
+        const detail = getSurahDetail(currentSurahNumber);
+        if (detail) {
+            setSurah(detail);
+        }
+        getQuranSettings().then((s) => {
+            if (arabicFontSize && s.fontSize === DEFAULT_QURAN_SETTINGS.fontSize && arabicFontSize !== DEFAULT_QURAN_SETTINGS.fontSize) {
+                setSettings({ ...s, fontSize: arabicFontSize });
+            } else {
+                setSettings(s);
+            }
+        });
+        getLastReadPosition().then((pos) => {
+            if (pos && pos.surahNumber === currentSurahNumber) {
+                setBookmarkedVerse(pos.verseNumber);
+            } else if (initialVerse) {
+                setBookmarkedVerse(initialVerse);
+            }
+        });
+    }, [currentSurahNumber, initialVerse, arabicFontSize]);
+
+    // Scroll to initial verse if requested
+    useEffect(() => {
+        if (initialVerse && surah && initialVerse > 1 && initialVerse <= surah.ayahs.length) {
+            const timer = setTimeout(() => {
+                flatListRef.current?.scrollToIndex({
+                    index: initialVerse - 1,
+                    animated: true,
+                    viewPosition: 0.1,
+                });
+            }, 300);
+            return () => clearTimeout(timer);
+        }
+    }, [initialVerse, surah]);
+
+    // Auto-bookmark first visible verse on scroll
+    const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
+        if (viewableItems && viewableItems.length > 0 && surah) {
+            const firstItem = viewableItems[0].item as AyahItem;
+            if (firstItem) {
+                saveLastReadPosition(surah.id, firstItem.n, surah.name);
+            }
+        }
+    }).current;
+
+    const viewabilityConfig = useRef({
+        itemVisiblePercentThreshold: 40,
+    }).current;
+
+    const handleUpdateSettings = (partial: Partial<QuranReaderSettings>) => {
+        const updated = { ...settings, ...partial };
+        setSettings(updated);
+        saveQuranSettings(updated);
+    };
+
+    const handleSetBookmark = (verseNum: number) => {
+        if (!surah) return;
+        setBookmarkedVerse(verseNum);
+        saveLastReadPosition(surah.id, verseNum, surah.name);
+        setBookmarkToast(`Bookmarked Verse ${verseNum}`);
+        setTimeout(() => setBookmarkToast(null), 2000);
+    };
+
+    const navigateToSurah = (newSurahNum: number) => {
+        if (newSurahNum >= 1 && newSurahNum <= 114) {
+            navigation.replace('SurahReader', { surahNumber: newSurahNum });
+        }
+    };
+
+    // Arabic Font family selection synchronized with global typography preferences
+    const arabicFontFamily = useMemo(() => {
+        if (settings.textStyle === 'uthmani') {
+            if (arabicFont === 'PDMS_Saleem_Quran') {
+                return 'KFGQPC_Uthman_Taha_Naskh';
+            }
+            return arabicFont;
+        }
+        if (arabicFont === 'NooreHira') {
+            return 'PDMS_Saleem_Quran';
+        }
+        return arabicFont;
+    }, [settings.textStyle, arabicFont]);
+
+    // Bismillah is shown for all surahs except Surah 9 (At-Tawbah) and Surah 1 (which has it as Ayah 1)
+    const showBismillahBanner = surah ? surah.id !== 9 && surah.id !== 1 : false;
+
+    // Render Ayah in Card Mode
+    const renderCardAyah = (item: AyahItem) => {
+        const isBookmarked = bookmarkedVerse === item.n;
+
+        return (
+            <View
+                style={[
+                    styles.ayahCard,
+                    {
+                        backgroundColor: colors.surface,
+                        borderColor: isBookmarked ? colors.primary : colors.border,
+                        borderWidth: isBookmarked ? 1.5 : 1,
+                    },
+                ]}
+            >
+                {/* Verse Header Row */}
+                <View style={styles.ayahHeaderRow}>
+                    <View
+                        style={[
+                            styles.verseNumberBadge,
+                            {
+                                backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
+                                borderColor: colors.border,
+                            },
+                        ]}
+                    >
+                        <Text style={[styles.verseNumberText, { color: colors.primary }]}>
+                            Verse {item.n}
+                        </Text>
+                    </View>
+
+                    <TouchableOpacity
+                        style={styles.bookmarkButton}
+                        onPress={() => handleSetBookmark(item.n)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                        <Ionicons
+                            name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                            size={18}
+                            color={isBookmarked ? colors.primary : colors.secondaryText}
+                        />
+                    </TouchableOpacity>
+                </View>
+
+                {/* Arabic Text */}
+                {settings.showArabic && (
+                    <View style={styles.arabicTextRow}>
+                        <Text
+                            style={[
+                                styles.arabicText,
+                                {
+                                    fontFamily: arabicFontFamily,
+                                    fontSize: settings.fontSize,
+                                    lineHeight: settings.fontSize * 2.1,
+                                    color: colors.text,
+                                },
+                            ]}
+                        >
+                            {item.ar}
+                        </Text>
+                        <AyahMarker
+                            verseNumber={item.n}
+                            size={Math.max(26, settings.fontSize * 1.15)}
+                            color={colors.primary}
+                        />
+                    </View>
+                )}
+
+                {/* Urdu Translation */}
+                {settings.showUrdu && item.ur ? (
+                    <View
+                        style={[
+                            styles.translationRow,
+                            settings.showArabic && styles.translationBorderTop,
+                            { borderTopColor: colors.border },
+                        ]}
+                    >
+                        <Text
+                            style={[
+                                styles.urduText,
+                                {
+                                    fontFamily: urduFont,
+                                    fontSize: Math.max(16, settings.fontSize * 0.72),
+                                    lineHeight: Math.max(28, settings.fontSize * 1.3),
+                                    color: isDark ? '#e2e8f0' : '#1e293b',
+                                },
+                            ]}
+                        >
+                            {item.ur}
+                        </Text>
+                    </View>
+                ) : null}
+
+                {/* English Translation */}
+                {settings.showEnglish && item.en ? (
+                    <View style={styles.englishRow}>
+                        <Text
+                            style={[
+                                styles.englishText,
+                                {
+                                    color: colors.secondaryText,
+                                    fontSize: Math.max(13, settings.fontSize * 0.58),
+                                    lineHeight: Math.max(20, settings.fontSize * 0.9),
+                                },
+                            ]}
+                        >
+                            {item.en}
+                        </Text>
+                    </View>
+                ) : null}
+            </View>
+        );
+    };
+
+    // Render Ayah in Urdu Only Mode
+    const renderUrduOnlyAyah = (item: AyahItem) => {
+        const isBookmarked = bookmarkedVerse === item.n;
+        return (
+            <View
+                style={[
+                    styles.ayahCard,
+                    {
+                        backgroundColor: colors.surface,
+                        borderColor: isBookmarked ? colors.primary : colors.border,
+                        borderWidth: isBookmarked ? 1.5 : 1,
+                    },
+                ]}
+            >
+                <View style={styles.ayahHeaderRow}>
+                    <View
+                        style={[
+                            styles.verseNumberBadge,
+                            {
+                                backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
+                                borderColor: colors.border,
+                            },
+                        ]}
+                    >
+                        <Text style={[styles.verseNumberText, { color: colors.primary }]}>
+                            Verse {item.n}
+                        </Text>
+                    </View>
+                    <TouchableOpacity
+                        onPress={() => handleSetBookmark(item.n)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                        <Ionicons
+                            name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                            size={18}
+                            color={isBookmarked ? colors.primary : colors.secondaryText}
+                        />
+                    </TouchableOpacity>
+                </View>
+
+                <View style={styles.translationRow}>
+                    <Text
+                        style={[
+                            styles.urduText,
+                            {
+                                fontFamily: urduFont,
+                                fontSize: Math.max(17, settings.fontSize * 0.75),
+                                lineHeight: Math.max(30, settings.fontSize * 1.35),
+                                color: colors.text,
+                            },
+                        ]}
+                    >
+                        {item.ur}
+                    </Text>
+                </View>
+
+                {settings.showEnglish && item.en ? (
+                    <View style={styles.englishRow}>
+                        <Text style={[styles.englishText, { color: colors.secondaryText }]}>
+                            {item.en}
+                        </Text>
+                    </View>
+                ) : null}
+            </View>
+        );
+    };
+
+    // Render Ayah in Mushaf / Arabic Only Mode
+    const renderMushafAyah = (item: AyahItem) => {
+        return (
+            <View style={styles.mushafAyahContainer}>
+                <Text
+                    style={[
+                        styles.mushafArabicText,
+                        {
+                            fontFamily: arabicFontFamily,
+                            fontSize: settings.fontSize,
+                            lineHeight: settings.fontSize * 2.2,
+                            color: colors.text,
+                        },
+                    ]}
+                >
+                    {item.ar}
+                </Text>
+                <AyahMarker
+                    verseNumber={item.n}
+                    size={Math.max(26, settings.fontSize * 1.15)}
+                    color={colors.primary}
+                />
+            </View>
+        );
+    };
+
+    const renderItem = ({ item }: { item: AyahItem }) => {
+        if (settings.viewMode === 'urdu_only') {
+            return renderUrduOnlyAyah(item);
+        }
+        if (settings.viewMode === 'arabic_only') {
+            return renderMushafAyah(item);
+        }
+        return renderCardAyah(item);
+    };
+
+    // Footer with Previous / Next Surah
+    const renderFooter = () => {
+        if (!surah) return null;
+        const allSurahs = getSurahList();
+        const prevSurah = surah.id > 1 ? allSurahs[surah.id - 2] : null;
+        const nextSurah = surah.id < 114 ? allSurahs[surah.id] : null;
+
+        return (
+            <View style={styles.footerContainer}>
+                <View style={styles.surahNavRow}>
+                    {prevSurah ? (
+                        <TouchableOpacity
+                            style={[
+                                styles.surahNavButton,
+                                {
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                },
+                            ]}
+                            activeOpacity={0.7}
+                            onPress={() => navigateToSurah(prevSurah.id)}
+                        >
+                            <Ionicons name="chevron-back" size={16} color={colors.primary} />
+                            <View style={styles.surahNavTextCol}>
+                                <Text style={[styles.surahNavSub, { color: colors.secondaryText }]}>Previous</Text>
+                                <Text style={[styles.surahNavTitle, { color: colors.text }]} numberOfLines={1}>
+                                    {prevSurah.name}
+                                </Text>
+                            </View>
+                        </TouchableOpacity>
+                    ) : (
+                        <View style={{ flex: 1 }} />
+                    )}
+
+                    {nextSurah ? (
+                        <TouchableOpacity
+                            style={[
+                                styles.surahNavButton,
+                                {
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                    alignItems: 'flex-end',
+                                },
+                            ]}
+                            activeOpacity={0.7}
+                            onPress={() => navigateToSurah(nextSurah.id)}
+                        >
+                            <View style={[styles.surahNavTextCol, { alignItems: 'flex-end' }]}>
+                                <Text style={[styles.surahNavSub, { color: colors.secondaryText }]}>Next</Text>
+                                <Text style={[styles.surahNavTitle, { color: colors.text }]} numberOfLines={1}>
+                                    {nextSurah.name}
+                                </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+                        </TouchableOpacity>
+                    ) : (
+                        <View style={{ flex: 1 }} />
+                    )}
+                </View>
+            </View>
+        );
+    };
+
+    if (!surah) {
+        return (
+            <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+                <View style={styles.centerLoading}>
+                    <Text style={{ color: colors.secondaryText }}>Loading Surah...</Text>
+                </View>
+            </SafeAreaView>
+        );
+    }
+
+    return (
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+            <StatusBar style={isDark ? 'light' : 'dark'} />
+
+            {/* Top Navigation Bar */}
+            <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
+                <TouchableOpacity
+                    style={[styles.iconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    onPress={() => navigation.goBack()}
+                    activeOpacity={0.7}
+                >
+                    <Ionicons name="arrow-back" size={20} color={colors.text} />
+                </TouchableOpacity>
+
+                <View style={styles.topBarCenter}>
+                    <Text style={[styles.surahNameHeader, { color: colors.text }]}>
+                        {surah.id}. {surah.name}
+                    </Text>
+                    <Text style={[styles.surahMetaHeader, { color: colors.secondaryText }]}>
+                        {surah.place === 'madinah' ? 'Medinan' : 'Meccan'} : {surah.verses} Verses
+                    </Text>
+                </View>
+
+                {/* Settings Button */}
+                <TouchableOpacity
+                    style={[styles.iconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    onPress={() => setSettingsVisible(true)}
+                    activeOpacity={0.7}
+                >
+                    <Ionicons name="settings-outline" size={20} color={colors.text} />
+                </TouchableOpacity>
+            </View>
+
+            {/* Bookmark Toast Alert */}
+            {bookmarkToast && (
+                <View style={[styles.toastContainer, { backgroundColor: colors.primary }]}>
+                    <Ionicons name="checkmark-circle-outline" size={16} color="#ffffff" />
+                    <Text style={styles.toastText}>{bookmarkToast}</Text>
+                </View>
+            )}
+
+            {/* Verses Reading Content */}
+            {settings.viewMode === 'arabic_only' ? (
+                <ScrollView
+                    ref={mushafScrollRef}
+                    contentContainerStyle={styles.mushafScrollContent}
+                    showsVerticalScrollIndicator={false}
+                >
+                    {showBismillahBanner ? (
+                        <View style={styles.bismillahContainer}>
+                            <View style={[styles.bismillahBox, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                                <Text
+                                    style={[
+                                        styles.bismillahText,
+                                        {
+                                            fontFamily: arabicFontFamily,
+                                            color: colors.primary,
+                                        },
+                                    ]}
+                                >
+                                    بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ
+                                </Text>
+                            </View>
+                        </View>
+                    ) : null}
+
+                    <View
+                        style={[
+                            styles.mushafContinuousCard,
+                            {
+                                backgroundColor: colors.surface,
+                                borderColor: colors.border,
+                            },
+                        ]}
+                    >
+                        <Text
+                            style={[
+                                styles.continuousMushafText,
+                                {
+                                    fontFamily: arabicFontFamily,
+                                    fontSize: settings.fontSize,
+                                    lineHeight: Math.round(settings.fontSize * 2.3),
+                                    color: colors.text,
+                                },
+                            ]}
+                        >
+                            {surah.ayahs.map((item) => {
+                                const isBookmarked = bookmarkedVerse === item.n;
+                                return (
+                                    <React.Fragment key={`mushaf-${surah.id}-${item.n}`}>
+                                        <Text
+                                            onPress={() => handleSetBookmark(item.n)}
+                                            style={
+                                                isBookmarked
+                                                    ? [
+                                                        styles.mushafAyahTextBookmarked,
+                                                        { color: colors.primary },
+                                                    ]
+                                                    : undefined
+                                            }
+                                        >
+                                            {item.ar}
+                                        </Text>
+                                        <Text
+                                            onPress={() => handleSetBookmark(item.n)}
+                                            style={[
+                                                styles.mushafInlineMarker,
+                                                {
+                                                    color: colors.primary,
+                                                    fontSize: Math.round(settings.fontSize * 0.85),
+                                                },
+                                            ]}
+                                        >
+                                            {` ۝${toEasternArabic(item.n)} `}
+                                        </Text>
+                                    </React.Fragment>
+                                );
+                            })}
+                        </Text>
+                    </View>
+
+                    {renderFooter()}
+                </ScrollView>
+            ) : (
+                <FlatList
+                    ref={flatListRef}
+                    data={surah.ayahs}
+                    keyExtractor={(item) => `ayah-${surah.id}-${item.n}`}
+                    renderItem={renderItem}
+                    ListHeaderComponent={
+                        showBismillahBanner ? (
+                            <View style={styles.bismillahContainer}>
+                                <View style={[styles.bismillahBox, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                                    <Text
+                                        style={[
+                                            styles.bismillahText,
+                                            {
+                                                fontFamily: arabicFontFamily,
+                                                color: colors.primary,
+                                            },
+                                        ]}
+                                    >
+                                        بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ
+                                    </Text>
+                                </View>
+                            </View>
+                        ) : undefined
+                    }
+                    ListFooterComponent={renderFooter}
+                    contentContainerStyle={styles.listContent}
+                    showsVerticalScrollIndicator={false}
+                    onViewableItemsChanged={onViewableItemsChanged}
+                    viewabilityConfig={viewabilityConfig}
+                    initialNumToRender={10}
+                    maxToRenderPerBatch={15}
+                    windowSize={8}
+                />
+            )}
+
+            {/* Reading Settings Bottom Sheet Modal */}
+            <Modal
+                visible={settingsVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setSettingsVisible(false)}
+            >
+                <Pressable style={styles.modalBackdrop} onPress={() => setSettingsVisible(false)}>
+                    <Pressable
+                        style={[
+                            styles.modalSheet,
+                            {
+                                backgroundColor: colors.surface,
+                                borderColor: colors.border,
+                            },
+                        ]}
+                        onPress={(e) => e.stopPropagation()}
+                    >
+                        {/* Drag Handle */}
+                        <View style={styles.modalHandleWrapper}>
+                            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+                        </View>
+
+                        {/* Modal Header */}
+                        <View style={styles.modalHeader}>
+                            <Text style={[styles.modalTitle, { color: colors.text }]}>Reading Settings</Text>
+                            <TouchableOpacity
+                                onPress={() => setSettingsVisible(false)}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                            >
+                                <Ionicons name="close" size={22} color={colors.secondaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
+                            {/* View Modes */}
+                            <Text style={[styles.sectionLabel, { color: colors.secondaryText }]}>VIEW MODE</Text>
+                            <View style={[styles.modeSegmentContainer, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
+                                <Pressable
+                                    style={[
+                                        styles.modeSegmentItem,
+                                        settings.viewMode === 'card' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
+                                    ]}
+                                    onPress={() => handleUpdateSettings({ viewMode: 'card' })}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.modeSegmentText,
+                                            { color: settings.viewMode === 'card' ? '#ffffff' : colors.text },
+                                        ]}
+                                    >
+                                        Card Mode
+                                    </Text>
+                                </Pressable>
+
+                                <Pressable
+                                    style={[
+                                        styles.modeSegmentItem,
+                                        settings.viewMode === 'urdu_only' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
+                                    ]}
+                                    onPress={() => handleUpdateSettings({ viewMode: 'urdu_only' })}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.modeSegmentText,
+                                            { color: settings.viewMode === 'urdu_only' ? '#ffffff' : colors.text },
+                                        ]}
+                                    >
+                                        Urdu Only
+                                    </Text>
+                                </Pressable>
+
+                                <Pressable
+                                    style={[
+                                        styles.modeSegmentItem,
+                                        settings.viewMode === 'arabic_only' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
+                                    ]}
+                                    onPress={() => handleUpdateSettings({ viewMode: 'arabic_only' })}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.modeSegmentText,
+                                            { color: settings.viewMode === 'arabic_only' ? '#ffffff' : colors.text },
+                                        ]}
+                                    >
+                                        Mushaf
+                                    </Text>
+                                </Pressable>
+                            </View>
+
+                            {/* Text Style (Indo-Pak vs Madinah / Uthmani) */}
+                            <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
+                                ARABIC SCRIPT STYLE
+                            </Text>
+                            <View style={[styles.modeSegmentContainer, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
+                                <Pressable
+                                    style={[
+                                        styles.modeSegmentItem,
+                                        settings.textStyle === 'indopak' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
+                                    ]}
+                                    onPress={() => {
+                                        handleUpdateSettings({ textStyle: 'indopak' });
+                                        setArabicScript('indopak');
+                                        setArabicFont('PDMS_Saleem_Quran');
+                                    }}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.modeSegmentText,
+                                            { color: settings.textStyle === 'indopak' ? '#ffffff' : colors.text },
+                                        ]}
+                                    >
+                                        Indo-Pak
+                                    </Text>
+                                </Pressable>
+
+                                <Pressable
+                                    style={[
+                                        styles.modeSegmentItem,
+                                        settings.textStyle === 'uthmani' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
+                                    ]}
+                                    onPress={() => {
+                                        handleUpdateSettings({ textStyle: 'uthmani' });
+                                        setArabicScript('madani');
+                                        setArabicFont('NooreHira');
+                                    }}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.modeSegmentText,
+                                            { color: settings.textStyle === 'uthmani' ? '#ffffff' : colors.text },
+                                        ]}
+                                    >
+                                        Madinah
+                                    </Text>
+                                </Pressable>
+                            </View>
+
+                            {/* Font Size Adjuster */}
+                            <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
+                                FONT SIZE
+                            </Text>
+                            <View
+                                style={[
+                                    styles.stepperContainer,
+                                    {
+                                        backgroundColor: isDark ? '#1e293b' : '#f8fafc',
+                                        borderColor: colors.border,
+                                    },
+                                ]}
+                            >
+                                <TouchableOpacity
+                                    style={[styles.stepperButton, { borderColor: colors.border }]}
+                                    onPress={() => {
+                                        const nextSize = Math.max(18, settings.fontSize - 2);
+                                        handleUpdateSettings({ fontSize: nextSize });
+                                        setArabicFontSize(nextSize);
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="remove" size={20} color={colors.text} />
+                                </TouchableOpacity>
+
+                                <View style={styles.stepperValueBox}>
+                                    <Text style={[styles.stepperValueText, { color: colors.text }]}>
+                                        {settings.fontSize} px
+                                    </Text>
+                                </View>
+
+                                <TouchableOpacity
+                                    style={[styles.stepperButton, { borderColor: colors.border }]}
+                                    onPress={() => {
+                                        const nextSize = Math.min(38, settings.fontSize + 2);
+                                        handleUpdateSettings({ fontSize: nextSize });
+                                        setArabicFontSize(nextSize);
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="add" size={20} color={colors.text} />
+                                </TouchableOpacity>
+                            </View>
+
+                            {/* Visibility Toggles */}
+                            <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
+                                DISPLAY OPTIONS
+                            </Text>
+
+                            {/* Show Arabic Toggle */}
+                            <View style={[styles.toggleRow, { borderBottomColor: colors.border }]}>
+                                <Text style={[styles.toggleLabel, { color: colors.text }]}>Show Arabic</Text>
+                                <Switch
+                                    value={settings.showArabic}
+                                    onValueChange={(val) => handleUpdateSettings({ showArabic: val })}
+                                    trackColor={{ false: colors.border, true: colors.primary }}
+                                />
+                            </View>
+
+                            {/* Show Urdu Translation Toggle */}
+                            <View style={[styles.toggleRow, { borderBottomColor: colors.border }]}>
+                                <Text style={[styles.toggleLabel, { color: colors.text }]}>Urdu Translation (Jalandhari)</Text>
+                                <Switch
+                                    value={settings.showUrdu}
+                                    onValueChange={(val) => handleUpdateSettings({ showUrdu: val })}
+                                    trackColor={{ false: colors.border, true: colors.primary }}
+                                />
+                            </View>
+
+                            {/* Show English Translation Toggle */}
+                            <View style={styles.toggleRow}>
+                                <Text style={[styles.toggleLabel, { color: colors.text }]}>English Translation (Sahih)</Text>
+                                <Switch
+                                    value={settings.showEnglish}
+                                    onValueChange={(val) => handleUpdateSettings({ showEnglish: val })}
+                                    trackColor={{ false: colors.border, true: colors.primary }}
+                                />
+                            </View>
+                        </ScrollView>
+                    </Pressable>
+                </Pressable>
+            </Modal>
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+    },
+    centerLoading: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    topBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    iconButton: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+    },
+    topBarCenter: {
+        alignItems: 'center',
+        flex: 1,
+        paddingHorizontal: 10,
+    },
+    surahNameHeader: {
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    surahMetaHeader: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    toastContainer: {
+        position: 'absolute',
+        top: 60,
+        alignSelf: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: 20,
+        zIndex: 99,
+        elevation: 4,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.15,
+        shadowRadius: 4,
+    },
+    toastText: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    listContent: {
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        paddingBottom: 40,
+    },
+    mushafListContent: {
+        paddingHorizontal: 16,
+        paddingTop: 16,
+    },
+    bismillahContainer: {
+        alignItems: 'center',
+        marginBottom: 16,
+        marginTop: 4,
+    },
+    bismillahBox: {
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        borderRadius: 14,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: '100%',
+    },
+    bismillahText: {
+        fontSize: 22,
+        textAlign: 'center',
+        lineHeight: 38,
+    },
+    ayahCard: {
+        borderRadius: 14,
+        padding: 14,
+        marginBottom: 12,
+    },
+    ayahHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 12,
+    },
+    verseNumberBadge: {
+        paddingHorizontal: 10,
+        paddingVertical: 3,
+        borderRadius: 8,
+        borderWidth: 1,
+    },
+    verseNumberText: {
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.3,
+    },
+    bookmarkButton: {
+        padding: 2,
+    },
+    arabicTextRow: {
+        flexDirection: 'row-reverse',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+        marginBottom: 10,
+    },
+    arabicText: {
+        textAlign: 'right',
+        writingDirection: 'rtl',
+    },
+    translationBorderTop: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        paddingTop: 10,
+        marginTop: 4,
+    },
+    translationRow: {
+        marginBottom: 6,
+    },
+    urduText: {
+        textAlign: 'right',
+        writingDirection: 'rtl',
+    },
+    englishRow: {
+        marginTop: 4,
+    },
+    englishText: {
+        textAlign: 'left',
+    },
+    mushafAyahContainer: {
+        flexDirection: 'row-reverse',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+        marginBottom: 16,
+    },
+    mushafArabicText: {
+        textAlign: 'right',
+        writingDirection: 'rtl',
+    },
+    mushafScrollContent: {
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        paddingBottom: 40,
+    },
+    mushafContinuousCard: {
+        borderRadius: 16,
+        paddingHorizontal: 16,
+        paddingVertical: 20,
+        borderWidth: 1,
+        marginBottom: 16,
+    },
+    continuousMushafText: {
+        textAlign: 'right',
+        writingDirection: 'rtl',
+    },
+    mushafAyahTextBookmarked: {
+        fontWeight: '700',
+    },
+    mushafInlineMarker: {
+        fontWeight: '700',
+        includeFontPadding: false,
+    },
+    footerContainer: {
+        marginTop: 20,
+        paddingTop: 10,
+    },
+    surahNavRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+    },
+    surahNavButton: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        gap: 8,
+    },
+    surahNavTextCol: {
+        flex: 1,
+    },
+    surahNavSub: {
+        fontSize: 11,
+        textTransform: 'uppercase',
+        fontWeight: '600',
+    },
+    surahNavTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        marginTop: 2,
+    },
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'flex-end',
+    },
+    modalSheet: {
+        borderTopLeftRadius: 20,
+        borderTopRightRadius: 20,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+        maxHeight: '80%',
+        paddingBottom: 30,
+    },
+    modalHandleWrapper: {
+        alignItems: 'center',
+        paddingVertical: 10,
+    },
+    modalHandle: {
+        width: 38,
+        height: 4,
+        borderRadius: 2,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingBottom: 14,
+    },
+    modalTitle: {
+        fontSize: 17,
+        fontWeight: '700',
+    },
+    modalScroll: {
+        paddingHorizontal: 20,
+        paddingBottom: 20,
+    },
+    sectionLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        letterSpacing: 0.8,
+        marginBottom: 8,
+    },
+    modeSegmentContainer: {
+        flexDirection: 'row',
+        borderRadius: 12,
+        padding: 4,
+    },
+    modeSegmentItem: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    modeSegmentItemActive: {},
+    modeSegmentText: {
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    stepperContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderRadius: 12,
+        borderWidth: 1,
+        padding: 6,
+    },
+    stepperButton: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+    },
+    stepperValueBox: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    stepperValueText: {
+        fontSize: 15,
+        fontWeight: '700',
+    },
+    toggleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 12,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    toggleLabel: {
+        fontSize: 14,
+        fontWeight: '500',
+    },
+});

@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import firebase_admin
 from firebase_admin import credentials, auth, firestore
 from pydantic import BaseModel, EmailStr
+from typing import Optional, Dict, Any
 import random
 from datetime import datetime, timedelta, timezone
 
@@ -73,16 +74,19 @@ class VerifyOTPRequest(BaseModel):
 class ProgressTrackerSchema(BaseModel):
     email: EmailStr
     date_str: str  # Format: "YYYY-MM-DD"
-    fajr: bool
-    dhuhr: bool
-    asr: bool
-    maghrib: bool
-    isha: bool
-    morning_azkar: bool
-    evening_azkar: bool
-    quran_connect: bool
-    tasbehat_count: int
-    reflection_text: str
+    fajr: Optional[bool] = None
+    dhuhr: Optional[bool] = None
+    asr: Optional[bool] = None
+    maghrib: Optional[bool] = None
+    isha: Optional[bool] = None
+    morning_azkar: Optional[bool] = None
+    evening_azkar: Optional[bool] = None
+    quran_connect: Optional[bool] = None
+    tasbehat_count: Optional[int] = None
+    reflection_text: Optional[str] = None
+
+    class Config:
+        extra = "allow"
 
 class ProfileUpdateRequest(BaseModel):
     name: str
@@ -307,22 +311,21 @@ def verify_user_otp(verification_data: VerifyOTPRequest):
 @app.post("/save-progress")
 def save_daily_progress(progress_data: ProgressTrackerSchema):
     try:
-        unique_doc_id = f"{progress_data.email}_{progress_data.date_str}"
-        db.collection("user_tracking").document(unique_doc_id).set({
-            "email": progress_data.email,
+        clean_email = progress_data.email.strip().lower()
+        unique_doc_id = f"{clean_email}_{progress_data.date_str}"
+        save_payload = {
+            "email": clean_email,
             "date": progress_data.date_str,
-            "fajr": progress_data.fajr,
-            "dhuhr": progress_data.dhuhr,
-            "asr": progress_data.asr,
-            "maghrib": progress_data.maghrib,
-            "isha": progress_data.isha,
-            "morning_azkar": progress_data.morning_azkar,
-            "evening_azkar": progress_data.evening_azkar,
-            "quran_connect": progress_data.quran_connect,
-            "tasbehat_count": progress_data.tasbehat_count,
-            "reflection_text": progress_data.reflection_text,
             "last_updated": datetime.now(timezone.utc).isoformat()
-        })
+        }
+        
+        # Include all provided fields without overwriting omitted fields with nulls
+        raw_data = progress_data.dict() if hasattr(progress_data, 'dict') else progress_data.model_dump()
+        for k, v in raw_data.items():
+            if v is not None and k not in ["email", "date_str"]:
+                save_payload[k] = v
+
+        db.collection("user_tracking").document(unique_doc_id).set(save_payload, merge=True)
         return {
             "status": "success",
             "message": "Alhamdulillah, your daily progress has been safely logged in the cloud!"
@@ -336,7 +339,8 @@ def save_daily_progress(progress_data: ProgressTrackerSchema):
 @app.get("/monthly-matrix/{email}")
 def get_monthly_matrix(email: str):
     try:
-        docs = db.collection("user_tracking").where("email", "==", email).stream()
+        clean_email = email.strip().lower()
+        docs = db.collection("user_tracking").where("email", "==", clean_email).stream()
         matrix_data = {}
         for doc in docs:
             data = doc.to_dict()
@@ -345,13 +349,25 @@ def get_monthly_matrix(email: str):
                 try:
                     day_num = int(date_str.split("-")[-1])
                     for key, val in data.items():
-                        if isinstance(val, bool) and val is True and key not in ["email", "date"]:
+                        if isinstance(val, bool) and val is True and key not in ["email", "date", "last_updated"]:
                             norm_key = "quran" if key == "quran_connect" else key
                             matrix_data[f"{norm_key}_{day_num}"] = True
                 except Exception:
                     continue
 
         return {"status": "success", "matrix": matrix_data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/today-progress/{email}/{date_str}")
+def get_daily_progress(email: str, date_str: str):
+    try:
+        clean_email = email.strip().lower()
+        unique_doc_id = f"{clean_email}_{date_str}"
+        doc = db.collection("user_tracking").document(unique_doc_id).get()
+        if doc.exists:
+            return {"status": "success", "data": doc.to_dict()}
+        return {"status": "not_found", "data": None}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

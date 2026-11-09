@@ -120,7 +120,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
             : metrics.singleLineHeight;
 
         return {
-            fontFamily: 'Jameel_Noori_Nastaleeq',
+            fontFamily: 'Dubai-W23',
             fontSize: targetSize,
             lineHeight: computedLineHeight,
             textAlign: 'right',

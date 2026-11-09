@@ -8,8 +8,19 @@ export default function SplashScreen({ navigation }: any) {
     const handleProceed = async () => {
         try {
             const savedEmail = await AsyncStorage.getItem('userEmail');
+            const hasCompleted = await AsyncStorage.getItem('hasCompletedOnboarding');
+
             if (savedEmail && savedEmail.trim() !== '') {
-                navigation.replace('MainHub');
+                if (hasCompleted === 'true') {
+                    navigation.replace('MainHub');
+                } else {
+                    navigation.replace('Onboarding');
+                }
+                return;
+            }
+
+            if (hasCompleted === 'true') {
+                navigation.replace('Login');
                 return;
             }
         } catch {

@@ -1,11 +1,12 @@
 import 'react-native-gesture-handler';
 import React, { useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
 import {
     useFonts,
     PlusJakartaSans_400Regular,
@@ -21,6 +22,14 @@ import {
     Amiri_400Regular,
     Amiri_700Bold,
 } from '@expo-google-fonts/amiri';
+import {
+    PlayfairDisplay_600SemiBold,
+    PlayfairDisplay_700Bold,
+} from '@expo-google-fonts/playfair-display';
+import {
+    ScheherazadeNew_400Regular,
+    ScheherazadeNew_700Bold,
+} from '@expo-google-fonts/scheherazade-new';
 
 import SplashScreenComponent from './screens/SplashScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
@@ -36,6 +45,10 @@ import TasbeehScreen from './screens/TasbeehScreen';
 import NotificationScreen from './screens/NotificationScreen';
 import ProgressScreen from './screens/ProgressScreen';
 import ReflectionDiaryScreen from './screens/ReflectionDiaryScreen';
+import FontsAndSizeScreen from './screens/FontsAndSizeScreen';
+import QiblaFinderScreen from './screens/QiblaFinderScreen';
+import QuranScreen from './screens/QuranScreen';
+import SurahReaderScreen from './screens/SurahReaderScreen';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ArabicProvider } from './context/ArabicContext';
@@ -86,28 +99,30 @@ function TabNavigator() {
                         iconName = focused ? 'calendar-clear' : 'calendar-clear-outline';
                     } else if (route.name === 'Azkar') {
                         iconName = focused ? 'book' : 'book-outline';
-                    } else if (route.name === 'Profile') {
-                        iconName = focused ? 'person' : 'person-outline';
+                    } else if (route.name === 'Profile' || route.name === 'Settings') {
+                        iconName = focused ? 'settings' : 'settings-outline';
                     }
 
                     return <Ionicons name={iconName} size={iconSize} color={color} />;
                 },
             })}
         >
-            <Tab.Screen name="Tracker" component={DashboardScreen} options={{ tabBarLabel: t('homeTab') }} />
+            <Tab.Screen name="Tracker" component={DashboardScreen} options={{ tabBarLabel: t('settingsTab', 'Settings') === 'Settings' ? t('homeTab') : t('homeTab') }} />
             <Tab.Screen name="Qaza" component={QazaScreen} options={{ tabBarLabel: t('qazaTab') }} />
             <Tab.Screen name="Tasbeeh" component={TasbeehScreen} options={{ tabBarLabel: t('tasbeehTab') }} />
             <Tab.Screen name="Azkar" component={AzkarLibraryScreen} options={{ tabBarLabel: t('azkarTab') }} />
-            <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: t('profileTab') }} />
+            <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: t('settingsTab', 'Settings') }} />
         </Tab.Navigator>
     );
 }
+
+export const navigationRef = createNavigationContainerRef<any>();
 
 function RootNavigator() {
     const { colors } = useTheme();
 
     return (
-        <NavigationContainer>
+        <NavigationContainer ref={navigationRef}>
             <Stack.Navigator
                 id="RootStack"
                 initialRouteName="Splash"
@@ -122,6 +137,8 @@ function RootNavigator() {
                 <Stack.Screen name="SignUp" component={SignUpScreen} />
                 <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
                 <Stack.Screen name="MainHub" component={TabNavigator} />
+                <Stack.Screen name="Home" component={TabNavigator} />
+                <Stack.Screen name="HomeScreen" component={TabNavigator} />
                 <Stack.Screen name="Monthly" component={MonthlyScreen} />
                 <Stack.Screen name="QazaScreen" component={QazaScreen} />
                 <Stack.Screen name="TasbeehScreen" component={TasbeehScreen} />
@@ -133,6 +150,16 @@ function RootNavigator() {
                 <Stack.Screen name="ProgressScreen" component={ProgressScreen} />
                 <Stack.Screen name="ReflectionDiary" component={ReflectionDiaryScreen} />
                 <Stack.Screen name="ReflectionDiaryScreen" component={ReflectionDiaryScreen} />
+                <Stack.Screen name="LettersToAllah" component={ReflectionDiaryScreen} />
+                <Stack.Screen name="FontsAndSize" component={FontsAndSizeScreen} />
+                <Stack.Screen name="FontsAndSizeScreen" component={FontsAndSizeScreen} />
+                <Stack.Screen name="Qibla" component={QiblaFinderScreen} />
+                <Stack.Screen name="QiblaFinder" component={QiblaFinderScreen} />
+                <Stack.Screen name="QiblaFinderScreen" component={QiblaFinderScreen} />
+                <Stack.Screen name="Quran" component={QuranScreen} />
+                <Stack.Screen name="QuranScreen" component={QuranScreen} />
+                <Stack.Screen name="SurahReader" component={SurahReaderScreen} />
+                <Stack.Screen name="SurahReaderScreen" component={SurahReaderScreen} />
             </Stack.Navigator>
         </NavigationContainer>
     );
@@ -144,14 +171,30 @@ export default function App() {
         PlusJakartaSans_500Medium,
         PlusJakartaSans_600SemiBold,
         PlusJakartaSans_700Bold,
+        PlayfairDisplay_600SemiBold,
+        PlayfairDisplay_700Bold,
         NotoNastaliqUrdu_400Regular,
         NotoNastaliqUrdu_700Bold,
         Amiri_400Regular,
         Amiri_700Bold,
+        ScheherazadeNew_400Regular,
+        ScheherazadeNew_700Bold,
         PDMS_Saleem_Quran: require('./assets/fonts/PDMS_Saleem_Quran.ttf'),
+        IndopakNastaleeq: require('./assets/Quran/HQ/HQ/APPCODE/assets/fonts/IndopakNastaleeq.ttf'),
         KFGQPC_Uthman_Taha_Naskh: require('./assets/fonts/KFGQPC_Uthman_Taha_Naskh.otf'),
         Jameel_Noori_Nastaleeq: require('./assets/fonts/Jameel_Noori_Nastaleeq.ttf'),
         MehrNastaleeq: require('./assets/fonts/MehrNastaleeq.ttf'),
+        // Curated Typography Aliases for Arabic & Urdu
+        NooreHira: require('./assets/fonts/KFGQPC_Uthman_Taha_Naskh.otf'),
+        AmiriQuran: Amiri_400Regular,
+        ScheherazadeNew: ScheherazadeNew_400Regular,
+        Nafees: require('./assets/fonts/MehrNastaleeq.ttf'),
+        NotoNastaliqUrdu: NotoNastaliqUrdu_400Regular,
+        // Dubai font ('Dubai-W23' / modern translation & bilingual UI labels)
+        'Dubai-W23': require('./assets/fonts/Dubai-Regular.ttf'),
+        'Dubai-Regular': require('./assets/fonts/Dubai-Regular.ttf'),
+        'Dubai-Medium': require('./assets/fonts/Dubai-Medium.ttf'),
+        'Dubai-Bold': require('./assets/fonts/Dubai-Bold.ttf'),
     });
 
     useEffect(() => {
@@ -160,8 +203,31 @@ export default function App() {
         }
         requestNotificationPermissions().catch(() => {});
         const subscription = registerNotificationReceivedListener();
+
+        // Listen for user tapping a scheduled or received push notification
+        const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+            try {
+                const data = response.notification.request.content.data;
+                const text = `${data?.reminderId || ''} ${data?.title || ''}`.toLowerCase();
+                const isEvening = text.includes('evening') || data?.category === 'evening';
+                const isMorning = text.includes('morning') || data?.category === 'morning';
+
+                if (isMorning || isEvening) {
+                    if (navigationRef.isReady()) {
+                        navigationRef.navigate('MainHub', {
+                            screen: 'Azkar',
+                            params: { category: isEvening ? 'evening' : 'morning', initialTab: isEvening ? 'evening' : 'morning' },
+                        });
+                    }
+                }
+            } catch {
+                // Non-blocking fallback
+            }
+        });
+
         return () => {
             subscription.remove();
+            responseSub.remove();
         };
     }, [fontsLoaded]);
 

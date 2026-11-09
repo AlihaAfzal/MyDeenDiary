@@ -5,11 +5,29 @@ export const FONTS = {
     bold: 'PlusJakartaSans_700Bold',
 };
 
+export const BRAND_FONTS = {
+    titleBold: 'PlayfairDisplay_700Bold',
+    titleSemiBold: 'PlayfairDisplay_600SemiBold',
+};
+
 export const URDU_FONTS = {
-    regular: 'Jameel_Noori_Nastaleeq',
-    medium: 'Jameel_Noori_Nastaleeq',
-    semiBold: 'Jameel_Noori_Nastaleeq',
-    bold: 'Jameel_Noori_Nastaleeq',
+    regular: 'Dubai-W23',
+    medium: 'Dubai-Medium',
+    semiBold: 'Dubai-Medium',
+    bold: 'Dubai-Bold',
+};
+
+export const DUBAI_FONTS = {
+    regular: 'Dubai-W23',
+    medium: 'Dubai-Medium',
+    bold: 'Dubai-Bold',
+};
+
+export const NASTALEEQ_FONTS = {
+    regular: 'MehrNastaleeq',
+    medium: 'MehrNastaleeq',
+    semiBold: 'MehrNastaleeq',
+    bold: 'MehrNastaleeq',
 };
 
 export const ARABIC_FONTS = {
@@ -32,7 +50,7 @@ export const getUrduStyle = (
     isMultiLine: boolean = false,
     tightPadding: boolean = true
 ) => ({
-    fontFamily: 'Jameel_Noori_Nastaleeq',
+    fontFamily: 'Dubai-W23',
     fontSize,
     lineHeight: Math.round(fontSize * 1.35),
     includeFontPadding: false,
