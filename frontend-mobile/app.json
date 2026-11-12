@@ -47,7 +47,15 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-audio"
+      "expo-audio",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow My Deen Diary to save your monthly prayer summary to your gallery.",
+          "savePhotosPermission": "Allow My Deen Diary to save your monthly prayer summary to your gallery.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
     ]
   }
 }

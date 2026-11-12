@@ -210,9 +210,6 @@ export default function SurahReaderScreen() {
 
     // Arabic Font family selection synchronized with global typography preferences
     const arabicFontFamily = useMemo(() => {
-        if (arabicFont === 'Dubai-W23') {
-            return 'Dubai-W23';
-        }
         if (settings.textStyle === 'uthmani') {
             if (arabicFont === 'PDMS_Saleem_Quran') {
                 return 'KFGQPC_Uthman_Taha_Naskh';

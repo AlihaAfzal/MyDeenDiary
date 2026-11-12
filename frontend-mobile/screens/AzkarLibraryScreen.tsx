@@ -49,12 +49,27 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
     const { t, isUrdu, fonts } = useLanguage();
     const { getArabicStyle, getUrduStyle, fontFamily, arabicFont, arabicFontSize, setArabicFontSize, arabicColor } = useArabic();
 
+    // Synchronously parse route params on initial render to prevent 1-second flash glitch
+    const rawInitialParams = route?.params?.params || route?.params;
+    const initialCategory =
+        rawInitialParams?.category ||
+        rawInitialParams?.initialCategory ||
+        (rawInitialParams?.initialTab === 'morning' || rawInitialParams?.initialTab === 'evening'
+            ? rawInitialParams?.initialTab
+            : null);
+    const initialTab: 'azkar' | 'surahs' | 'custom' =
+        rawInitialParams?.initialTab === 'surahs' || rawInitialParams?.initialTab === 'custom'
+            ? rawInitialParams?.initialTab
+            : 'azkar';
+
     // Primary Tab: 'azkar' | 'surahs' | 'custom'
-    const [activeTab, setActiveTab] = useState<'azkar' | 'surahs' | 'custom'>('azkar');
+    const [activeTab, setActiveTab] = useState<'azkar' | 'surahs' | 'custom'>(initialTab);
     const pagerScrollRef = useRef<any>(null);
 
-    // Azkar Collection States
-    const [selectedCategoryKey, setSelectedCategoryKey] = useState<string | null>(null);
+    // Azkar Collection States (immediately opens Morning/Evening Azkar on render #1 without flashing hub)
+    const [selectedCategoryKey, setSelectedCategoryKey] = useState<string | null>(
+        initialCategory === 'morning' || initialCategory === 'evening' ? initialCategory : null
+    );
     const [counterState, setCounterState] = useState<Record<string, number>>({});
 
     // Daily Surahs States

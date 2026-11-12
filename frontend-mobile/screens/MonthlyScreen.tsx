@@ -567,11 +567,15 @@ export default function MonthlyScreen({ navigation }: any) {
             const htmlContent = buildMonthlyHtml();
             const { uri } = await Print.printToFileAsync({ html: htmlContent });
 
+            if (!uri || typeof uri !== 'string') {
+                throw new Error('PDF generation failed to produce a valid file URI');
+            }
+
             if (await Sharing.isAvailableAsync()) {
                 await Sharing.shareAsync(uri, {
                     UTI: '.pdf',
                     mimeType: 'application/pdf',
-                    dialogTitle: `Share Monthly Summary (${months[selectedMonth]} ${selectedYear})`,
+                    dialogTitle: `Share or Save Monthly Summary (${months[selectedMonth]} ${selectedYear})`,
                 });
             } else {
                 Alert.alert(
@@ -600,6 +604,10 @@ export default function MonthlyScreen({ navigation }: any) {
                 format: 'png',
                 quality: 0.95,
             });
+
+            if (!imageUri || typeof imageUri !== 'string') {
+                throw new Error('Image capture failed to produce a valid URI');
+            }
 
             if (await Sharing.isAvailableAsync()) {
                 await Sharing.shareAsync(imageUri, {
@@ -635,8 +643,17 @@ export default function MonthlyScreen({ navigation }: any) {
                 quality: 0.95,
             });
 
-            const { status } = await MediaLibrary.requestPermissionsAsync();
-            if (status === 'granted') {
+            if (!imageUri || typeof imageUri !== 'string') {
+                throw new Error('Image capture failed to produce a valid URI');
+            }
+
+            // Check permissions with writeOnly: true for Android 13/14+ compatibility
+            let perm = await MediaLibrary.getPermissionsAsync(true);
+            if (perm.status !== 'granted') {
+                perm = await MediaLibrary.requestPermissionsAsync(true);
+            }
+
+            if (perm.status === 'granted') {
                 await MediaLibrary.saveToLibraryAsync(imageUri);
                 Alert.alert(
                     isUrdu ? 'کامیابی' : 'Saved to Gallery',
