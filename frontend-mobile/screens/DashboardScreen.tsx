@@ -12,6 +12,7 @@ import {
     KeyboardAvoidingView,
     Platform,
     Animated,
+    useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -122,6 +123,8 @@ export default function DashboardScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
     const { getArabicStyle, getUrduStyle } = useArabic();
+    const { width: screenWidth } = useWindowDimensions();
+    const gridCardWidth = Math.max(98, Math.floor((screenWidth - 40 - 20) / 3));
 
     const [userEmail, setUserEmail] = useState('');
     const [userName, setUserName] = useState('');
@@ -706,167 +709,6 @@ export default function DashboardScreen({ navigation }: any) {
                             </View>
                         )}
 
-                        {/* Qaza Tracker Entry Banner */}
-                        <TouchableOpacity
-                            style={[styles.qazaBannerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                            onPress={() => {
-                                soundHapticService.triggerFeedback();
-                                navigation.navigate('Qaza');
-                            }}
-                            activeOpacity={0.85}
-                        >
-                            <View style={styles.qazaBannerLeft}>
-                                <View style={[styles.qazaBannerIconCircle, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
-                                    <Ionicons name="calendar-clear" size={20} color={colors.primary} />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={[styles.qazaBannerTitle, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                        {t('qazaBannerTitle')}
-                                    </Text>
-                                    <Text style={[styles.qazaBannerSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                        {t('qazaBannerSubtitle')}
-                                    </Text>
-                                </View>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-                        </TouchableOpacity>
-
-                        {/* Progress & Analytics Quick Entry Banner */}
-                        <TouchableOpacity
-                            style={[styles.qazaBannerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                            onPress={() => {
-                                soundHapticService.triggerFeedback();
-                                navigation.navigate('Progress');
-                            }}
-                            activeOpacity={0.85}
-                        >
-                            <View style={styles.qazaBannerLeft}>
-                                <View style={[styles.qazaBannerIconCircle, { backgroundColor: colors.surface, borderColor: isDark ? '#2A3833' : '#E5E7EB' }]}>
-                                    <Ionicons name="stats-chart" size={19} color="#B45309" />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={[styles.qazaBannerTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                        {isUrdu ? 'پیش رفت اور تجزیہ' : 'Progress & Analytics'}
-                                    </Text>
-                                    <Text style={[styles.qazaBannerSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                        {isUrdu ? 'قضا کا لائف ٹائم گراف، ہفتہ وار اور ۳۰ روزہ تفصیلی جائزہ' : 'Lifetime Qaza, 30 day activity matrix & completion'}
-                                    </Text>
-                                </View>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-                        </TouchableOpacity>
-
-                        {/* Interactive Qibla Compass Entry Banner */}
-                        <TouchableOpacity
-                            style={[styles.qazaBannerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                            onPress={() => {
-                                soundHapticService.triggerFeedback();
-                                navigation.navigate('QiblaFinderScreen');
-                            }}
-                            activeOpacity={0.85}
-                        >
-                            <View style={styles.qazaBannerLeft}>
-                                <View style={[styles.qazaBannerIconCircle, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE', borderColor: colors.primary }]}>
-                                    <Ionicons name="compass" size={20} color={colors.primary} />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                        <Text style={[styles.qazaBannerTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                            {isUrdu ? 'قبلہ رخ کمپاس' : 'Qibla Finder'}
-                                        </Text>
-                                        <View style={[styles.qazaPillBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary, marginLeft: 8 }]}>
-                                            <Text style={[styles.qazaPillText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
-                                                {isUrdu ? 'لائیو' : 'LIVE'}
-                                            </Text>
-                                        </View>
-                                    </View>
-                                    <Text style={[styles.qazaBannerSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                        {prayerTimesData
-                                            ? (isUrdu
-                                                ? `${prayerTimesData.locationName} سے قبلہ کا درست رخ اور لائیو کمپاس`
-                                                : `Live compass direction towards Makkah from ${prayerTimesData.locationName}`)
-                                            : (isUrdu
-                                                ? 'مکہ مکرمہ کی سمت لائیو سینسر کمپاس'
-                                                : 'Live sensor compass & bearing toward Makkah')}
-                                    </Text>
-                                </View>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-                        </TouchableOpacity>
-
-                        {/* The Quran Entry Banner */}
-                        <TouchableOpacity
-                            style={[styles.qazaBannerCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                            onPress={() => {
-                                soundHapticService.triggerFeedback();
-                                navigation.navigate('QuranScreen');
-                            }}
-                            activeOpacity={0.85}
-                        >
-                            <View style={styles.qazaBannerLeft}>
-                                <View style={[styles.qazaBannerIconCircle, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE', borderColor: colors.primary }]}>
-                                    <Ionicons name="book" size={20} color={colors.primary} />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                        <Text style={[styles.qazaBannerTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                            {isUrdu ? 'قرآن مجید' : 'The Quran'}
-                                        </Text>
-                                        <View style={[styles.qazaPillBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary, marginLeft: 8 }]}>
-                                            <Text style={[styles.qazaPillText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
-                                                114 SURAHS
-                                            </Text>
-                                        </View>
-                                    </View>
-                                    <Text style={[styles.qazaBannerSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                        {isUrdu ? 'تلاوت قرآن اور مستند اردو ترجمہ' : 'Read with Indo-Pak script and authentic Urdu translation'}
-                                    </Text>
-                                </View>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[
-                                styles.monthlyLogBanner,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                },
-                            ]}
-                            onPress={() => {
-                                soundHapticService.triggerFeedback();
-                                navigation.navigate('Monthly');
-                            }}
-                            activeOpacity={0.8}
-                        >
-                            <View style={styles.monthlyLogLeft}>
-                                <View style={[styles.monthlyLogIconWrap, { backgroundColor: isDark ? '#1F2C26' : '#EAF5EE', borderColor: isDark ? '#2B4037' : '#D1E7DD' }]}>
-                                    <Ionicons name="calendar" size={18} color={colors.primary} />
-                                </View>
-                                <View style={{ flex: 1, marginLeft: 10 }}>
-                                    <Text
-                                        style={[
-                                            styles.monthlyLogTitle,
-                                            { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
-                                            isUrdu && { fontSize: 16, lineHeight: 22 },
-                                        ]}
-                                    >
-                                        {isUrdu ? 'ماہانہ نماز لاگ اور تاریخ' : 'Monthly Prayer Log & History'}
-                                    </Text>
-                                    <Text
-                                        style={[
-                                            styles.monthlyLogSub,
-                                            { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false },
-                                            isUrdu && { fontSize: 13, lineHeight: 18 },
-                                        ]}
-                                    >
-                                        {isUrdu ? 'مکمل مہینے کا ریکارڈ، نمازوں کی تاریخ اور حاضری دیکھیں' : 'View full calendar attendance & habit records'}
-                                    </Text>
-                                </View>
-                            </View>
-                            <Ionicons name="chevron-forward" size={16} color={colors.primary} />
-                        </TouchableOpacity>
-
                         {/* Farz Prayers */}
                         <View style={styles.sectionHeaderRow}>
                             <View style={{ flex: 1, marginRight: 10 }}>
@@ -1005,26 +847,28 @@ export default function DashboardScreen({ navigation }: any) {
                         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
                             {t('dailyAzkar')}
                         </Text>
-                        <Animated.View
-                            style={[
-                                styles.card,
-                                {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    opacity: azkarCardPulse,
-                                    transform: [{
-                                        scale: azkarCardPulse.interpolate({
-                                            inputRange: [0.88, 1],
-                                            outputRange: [0.992, 1],
-                                        }),
-                                    }],
-                                },
-                            ]}
-                        >
-                            {/* Morning Azkar Row */}
-                            <View style={styles.azkarRowContainer}>
+
+                        {/* Side-by-Side Morning Azkar and Evening Azkar Split Cards */}
+                        <View style={styles.azkarSplitRow}>
+                            {/* Morning Azkar Card */}
+                            <Animated.View
+                                style={[
+                                    styles.azkarSplitCard,
+                                    {
+                                        backgroundColor: colors.surface,
+                                        borderColor: colors.border,
+                                        opacity: azkarCardPulse,
+                                        transform: [{
+                                            scale: azkarCardPulse.interpolate({
+                                                inputRange: [0.88, 1],
+                                                outputRange: [0.985, 1],
+                                            }),
+                                        }],
+                                    },
+                                ]}
+                            >
                                 <TouchableOpacity
-                                    style={styles.azkarCheckboxArea}
+                                    style={styles.azkarSplitTop}
                                     onPress={() => toggleAzkar('morning')}
                                     activeOpacity={0.7}
                                 >
@@ -1035,38 +879,53 @@ export default function DashboardScreen({ navigation }: any) {
                                             azkar.morning && { backgroundColor: colors.primary },
                                         ]}
                                     >
-                                        {azkar.morning && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
+                                        {azkar.morning && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                                     </View>
                                     <Text
                                         style={[
-                                            styles.checkboxLabel,
-                                            { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false },
-                                            isUrdu && { fontSize: 16 },
-                                            azkar.morning && { color: colors.primary, fontFamily: fonts.bold },
+                                            styles.azkarSplitTitle,
+                                            { color: azkar.morning ? colors.primary : colors.text, fontFamily: azkar.morning ? fonts.bold : fonts.semiBold },
+                                            isUrdu && { fontSize: 15 },
                                         ]}
+                                        numberOfLines={1}
                                     >
                                         {t('morningAzkar')}
                                     </Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    style={styles.azkarReadNowBtn}
+                                    style={styles.azkarSplitBottomLink}
                                     onPress={() => {
                                         soundHapticService.triggerFeedback();
                                         navigation.navigate('Azkar', { category: 'morning', initialCategory: 'morning', title: 'Morning Azkar' });
                                     }}
                                     activeOpacity={0.7}
                                 >
-                                    <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12.5 }]}>
+                                    <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12 }]}>
                                         {isUrdu ? 'ابھی پڑھیں ›' : 'Read Now ›'}
                                     </Text>
                                 </TouchableOpacity>
-                            </View>
+                            </Animated.View>
 
-                            {/* Evening Azkar Row */}
-                            <View style={[styles.azkarRowContainer, { borderBottomWidth: 0 }]}>
+                            {/* Evening Azkar Card */}
+                            <Animated.View
+                                style={[
+                                    styles.azkarSplitCard,
+                                    {
+                                        backgroundColor: colors.surface,
+                                        borderColor: colors.border,
+                                        opacity: azkarCardPulse,
+                                        transform: [{
+                                            scale: azkarCardPulse.interpolate({
+                                                inputRange: [0.88, 1],
+                                                outputRange: [0.985, 1],
+                                            }),
+                                        }],
+                                    },
+                                ]}
+                            >
                                 <TouchableOpacity
-                                    style={styles.azkarCheckboxArea}
+                                    style={styles.azkarSplitTop}
                                     onPress={() => toggleAzkar('evening')}
                                     activeOpacity={0.7}
                                 >
@@ -1077,34 +936,226 @@ export default function DashboardScreen({ navigation }: any) {
                                             azkar.evening && { backgroundColor: colors.primary },
                                         ]}
                                     >
-                                        {azkar.evening && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
+                                        {azkar.evening && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                                     </View>
                                     <Text
                                         style={[
-                                            styles.checkboxLabel,
-                                            { color: colors.text, fontFamily: fonts.medium, includeFontPadding: false },
-                                            isUrdu && { fontSize: 16 },
-                                            azkar.evening && { color: colors.primary, fontFamily: fonts.bold },
+                                            styles.azkarSplitTitle,
+                                            { color: azkar.evening ? colors.primary : colors.text, fontFamily: azkar.evening ? fonts.bold : fonts.semiBold },
+                                            isUrdu && { fontSize: 15 },
                                         ]}
+                                        numberOfLines={1}
                                     >
                                         {t('eveningAzkar')}
                                     </Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    style={styles.azkarReadNowBtn}
+                                    style={styles.azkarSplitBottomLink}
                                     onPress={() => {
                                         soundHapticService.triggerFeedback();
                                         navigation.navigate('Azkar', { category: 'evening', initialCategory: 'evening', title: 'Evening Azkar' });
                                     }}
                                     activeOpacity={0.7}
                                 >
-                                    <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12.5 }]}>
+                                    <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12 }]}>
                                         {isUrdu ? 'ابھی پڑھیں ›' : 'Read Now ›'}
                                     </Text>
                                 </TouchableOpacity>
-                            </View>
-                        </Animated.View>
+                            </Animated.View>
+                        </View>
+
+                        {/* 3-Column x 2-Row Square Feature Grid (6 Cards) */}
+                        <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                            {isUrdu ? 'اہم خصوصیات' : 'Quick Access'}
+                        </Text>
+                        <View style={styles.featureGridRow}>
+                            {/* Card 1: Letters to Allah */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.featureCard,
+                                    {
+                                        width: gridCardWidth,
+                                        backgroundColor: colors.surface,
+                                        borderColor: colors.border,
+                                    },
+                                ]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    navigation.navigate('ReflectionDiary');
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
+                                    <Ionicons name="create-outline" size={22} color={colors.primary} />
+                                </View>
+                                <Text
+                                    style={[
+                                        styles.featureCardText,
+                                        { color: colors.text, fontFamily: fonts.semiBold },
+                                        isUrdu && { fontSize: 13, lineHeight: 17 },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {isUrdu ? 'اللہ کے خطوط' : 'Letters to Allah'}
+                                </Text>
+                            </TouchableOpacity>
+
+                            {/* Card 2: Tasbeeh */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.featureCard,
+                                    {
+                                        width: gridCardWidth,
+                                        backgroundColor: colors.surface,
+                                        borderColor: colors.border,
+                                    },
+                                ]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    navigation.navigate('Tasbeeh');
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
+                                    <Ionicons name="disc-outline" size={22} color={colors.primary} />
+                                </View>
+                                <Text
+                                    style={[
+                                        styles.featureCardText,
+                                        { color: colors.text, fontFamily: fonts.semiBold },
+                                        isUrdu && { fontSize: 13, lineHeight: 17 },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {isUrdu ? 'تسبیح' : 'Tasbeeh'}
+                                </Text>
+                            </TouchableOpacity>
+
+                            {/* Card 3: Qibla Finder */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.featureCard,
+                                    {
+                                        width: gridCardWidth,
+                                        backgroundColor: colors.surface,
+                                        borderColor: colors.border,
+                                    },
+                                ]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    navigation.navigate('QiblaFinderScreen');
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
+                                    <Ionicons name="compass-outline" size={22} color={colors.primary} />
+                                </View>
+                                <Text
+                                    style={[
+                                        styles.featureCardText,
+                                        { color: colors.text, fontFamily: fonts.semiBold },
+                                        isUrdu && { fontSize: 13, lineHeight: 17 },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {isUrdu ? 'قبلہ نما' : 'Qibla Finder'}
+                                </Text>
+                            </TouchableOpacity>
+
+                            {/* Card 4: Qaza Tracker */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.featureCard,
+                                    {
+                                        width: gridCardWidth,
+                                        backgroundColor: colors.surface,
+                                        borderColor: colors.border,
+                                    },
+                                ]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    navigation.navigate('Qaza');
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
+                                    <Ionicons name="time-outline" size={22} color={colors.primary} />
+                                </View>
+                                <Text
+                                    style={[
+                                        styles.featureCardText,
+                                        { color: colors.text, fontFamily: fonts.semiBold },
+                                        isUrdu && { fontSize: 13, lineHeight: 17 },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {isUrdu ? 'قضا ٹریکر' : 'Qaza Tracker'}
+                                </Text>
+                            </TouchableOpacity>
+
+                            {/* Card 5: Monthly Log */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.featureCard,
+                                    {
+                                        width: gridCardWidth,
+                                        backgroundColor: colors.surface,
+                                        borderColor: colors.border,
+                                    },
+                                ]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    navigation.navigate('Monthly');
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
+                                    <Ionicons name="calendar-outline" size={22} color={colors.primary} />
+                                </View>
+                                <Text
+                                    style={[
+                                        styles.featureCardText,
+                                        { color: colors.text, fontFamily: fonts.semiBold },
+                                        isUrdu && { fontSize: 13, lineHeight: 17 },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {isUrdu ? 'ماہانہ لاگ' : 'Monthly Log'}
+                                </Text>
+                            </TouchableOpacity>
+
+                            {/* Card 6: Duas & Azkar */}
+                            <TouchableOpacity
+                                style={[
+                                    styles.featureCard,
+                                    {
+                                        width: gridCardWidth,
+                                        backgroundColor: colors.surface,
+                                        borderColor: colors.border,
+                                    },
+                                ]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    navigation.navigate('Azkar');
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
+                                    <Ionicons name="heart-outline" size={22} color={colors.primary} />
+                                </View>
+                                <Text
+                                    style={[
+                                        styles.featureCardText,
+                                        { color: colors.text, fontFamily: fonts.semiBold },
+                                        isUrdu && { fontSize: 13, lineHeight: 17 },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {isUrdu ? 'دعائیں و اذکار' : 'Duas & Azkar'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
 
                         {/* Custom Routine & Good Deeds */}
                         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
@@ -1186,174 +1237,6 @@ export default function DashboardScreen({ navigation }: any) {
                                 </TouchableOpacity>
                             </View>
                         </Animated.View>
-
-                        {/* Quick Tasbih Counter */}
-                        <View style={styles.sectionHeaderRow}>
-                            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                {t('dailyTasbih')}
-                            </Text>
-                            <TouchableOpacity
-                                style={styles.headerTextAction}
-                                onPress={() => {
-                                    soundHapticService.triggerFeedback();
-                                    navigation.navigate('Tasbeeh');
-                                }}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={[styles.headerTextActionLabel, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
-                                    {isUrdu ? 'مکمل اسکرین ›' : 'Full Screen ›'}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-                        <View style={[styles.counterCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                            <Text style={[styles.counterNumber, { color: colors.primary, fontFamily: fonts.bold }]}>
-                                {counter}
-                            </Text>
-                            <View style={styles.counterButtonRow}>
-                                <TouchableOpacity
-                                    style={[styles.countBtn, { backgroundColor: colors.primary }]}
-                                    onPress={() => {
-                                        soundHapticService.triggerFeedback();
-                                        setCounter(counter + 1);
-                                    }}
-                                >
-                                    <Text style={[styles.btnText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>{t('countBtn')}</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                    style={[styles.resetBtn, { borderColor: colors.border }]}
-                                    onPress={() => {
-                                        soundHapticService.triggerFeedback();
-                                        setCounter(0);
-                                    }}
-                                >
-                                    <Text style={[styles.resetBtnText, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                        {t('reset')}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-
-                        {/* Letters to Allah */}
-                        <View style={styles.sectionHeaderRow}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                                <Ionicons name="mail-outline" size={19} color={colors.primary} />
-                                <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                    {isUrdu ? 'اللہ کے حضور خطوط' : 'Letters to Allah'}
-                                </Text>
-                            </View>
-                            <TouchableOpacity
-                                style={styles.headerTextAction}
-                                onPress={() => {
-                                    soundHapticService.triggerFeedback();
-                                    navigation.navigate('ReflectionDiary');
-                                }}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={[styles.headerTextActionLabel, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
-                                    {isUrdu ? 'تمام خطوط ›' : 'All Letters ›'}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        {/* Letters to Allah Home Card (Contemplative Ivory / Forest Green theme) */}
-                        <View
-                            style={[
-                                styles.lettersHomeCard,
-                                {
-                                    backgroundColor: isDark ? '#1A231E' : '#FCFAF7',
-                                    borderColor: isDark ? '#2E3B33' : '#E8E3D8',
-                                },
-                            ]}
-                        >
-                            {reflection.trim() ? (
-                                <View>
-                                    <View style={styles.lettersCardTopRow}>
-                                        <Text style={[styles.lettersCardDateHint, { color: colors.primary, fontFamily: fonts.semiBold }]}>
-                                            {isUrdu ? 'آج کا تحریر کردہ خط' : "Today's Written Letter"}
-                                        </Text>
-                                        {todayMood ? (
-                                            <View style={[styles.moodMiniPill, { backgroundColor: isDark ? '#22332A' : '#EAF5EE', borderColor: colors.primary }]}>
-                                                <Ionicons name="heart-outline" size={11} color={colors.primary} style={{ marginRight: 4 }} />
-                                                <Text style={[styles.moodMiniPillText, { color: colors.primary, fontFamily: fonts.medium }]}>
-                                                    {todayMood}
-                                                </Text>
-                                            </View>
-                                        ) : null}
-                                    </View>
-                                    <Text
-                                        style={[
-                                            styles.lettersExcerptText,
-                                            { color: colors.text, fontFamily: fonts.regular },
-                                            isUrdu && { textAlign: 'right', fontSize: 15, lineHeight: 24 },
-                                        ]}
-                                        numberOfLines={3}
-                                    >
-                                        {reflection}
-                                    </Text>
-                                    <View style={styles.lettersCardBottomRow}>
-                                        <TouchableOpacity
-                                            style={styles.cardInlineLink}
-                                            onPress={() => {
-                                                soundHapticService.triggerFeedback();
-                                                setReflectionDrawerVisible(true);
-                                            }}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={[styles.cardInlineLinkText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
-                                                {isUrdu ? 'مکمل خط دیکھیں اور ترمیم کریں ›' : 'View & Edit Letter ›'}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                </View>
-                            ) : (
-                                <View>
-                                    <Text style={[styles.promptTeaserLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                        {isUrdu ? 'آج کے دن کا اشارہ:' : "Today's Prompt:"}
-                                    </Text>
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.promptTeaserBox,
-                                            {
-                                                backgroundColor: isDark ? '#233028' : '#F5F2EB',
-                                                borderColor: isDark ? '#2F3F36' : '#E2DDCF',
-                                            },
-                                        ]}
-                                        onPress={() => {
-                                            soundHapticService.triggerFeedback();
-                                            setReflection(isUrdu ? 'شکر گزاری: یا اللہ، میں تیرے اس احسان پر شکر گزار ہوں کہ ' : 'Gratitude: Ya Allah, I am grateful for ');
-                                            setReflectionDrawerVisible(true);
-                                        }}
-                                        activeOpacity={0.75}
-                                    >
-                                        <Ionicons name="pencil-outline" size={14} color={colors.primary} style={{ marginRight: 8 }} />
-                                        <Text style={[styles.promptTeaserText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 13 }]}>
-                                            {isUrdu
-                                                ? 'شکر گزاری: یا اللہ، میں تیرے اس احسان پر شکر گزار ہوں کہ...'
-                                                : 'Gratitude: Ya Allah, I am grateful for...'}
-                                        </Text>
-                                    </TouchableOpacity>
-
-                                    <View style={styles.promptTeaserFooter}>
-                                        <Text style={[styles.promptTeaserSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                            {isUrdu ? 'اپنے رب سے دل کی باتیں کریں' : 'A private conversation with your Creator'}
-                                        </Text>
-                                        <TouchableOpacity
-                                            style={[styles.writeLetterBtn, { backgroundColor: colors.primary }]}
-                                            onPress={() => {
-                                                soundHapticService.triggerFeedback();
-                                                setReflectionDrawerVisible(true);
-                                            }}
-                                            activeOpacity={0.85}
-                                        >
-                                            <Ionicons name="pencil" size={13} color="#FFFFFF" style={{ marginRight: 5 }} />
-                                            <Text style={[styles.writeLetterBtnText, { fontFamily: fonts.bold }]}>
-                                                {isUrdu ? 'خط لکھیں' : 'Write Letter'}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                </View>
-                            )}
-                        </View>
                     </View>
                 </ScrollView>
             </SafeAreaView>
@@ -2106,6 +1989,61 @@ const styles = StyleSheet.create({
     },
     azkarReadNowText: {
         fontSize: 12.5,
+    },
+    azkarSplitRow: {
+        flexDirection: 'row',
+        gap: 10,
+        marginBottom: 10,
+    },
+    azkarSplitCard: {
+        flex: 1,
+        borderRadius: 14,
+        borderWidth: 1,
+        paddingVertical: 12,
+        paddingHorizontal: 12,
+        justifyContent: 'space-between',
+        minHeight: 78,
+    },
+    azkarSplitTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    azkarSplitTitle: {
+        fontSize: 13,
+        flex: 1,
+    },
+    azkarSplitBottomLink: {
+        marginTop: 8,
+        alignSelf: 'flex-start',
+    },
+    featureGridRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 10,
+        marginBottom: 12,
+    },
+    featureCard: {
+        borderRadius: 16,
+        borderWidth: 1,
+        paddingVertical: 14,
+        paddingHorizontal: 6,
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: 102,
+    },
+    featureIconBadge: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 8,
+    },
+    featureCardText: {
+        fontSize: 12,
+        textAlign: 'center',
+        lineHeight: 16,
     },
     prayerDetailBtn: {
         flexDirection: 'row',

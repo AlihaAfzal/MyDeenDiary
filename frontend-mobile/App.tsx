@@ -91,18 +91,16 @@ function TabNavigator() {
                     includeFontPadding: false,
                 },
                 tabBarIcon: ({ focused, color }) => {
-                    const iconSize = 25;
-                    if (route.name === 'Tasbeeh') {
-                        return <TasbeehIcon focused={focused} color={color} size={iconSize} />;
-                    }
-
+                    const iconSize = 23;
                     let iconName: any;
-                    if (route.name === 'Tracker') {
+                    if (route.name === 'Tracker' || route.name === 'Home') {
                         iconName = focused ? 'home' : 'home-outline';
                     } else if (route.name === 'Qaza') {
-                        iconName = focused ? 'calendar-clear' : 'calendar-clear-outline';
-                    } else if (route.name === 'Azkar') {
+                        iconName = focused ? 'time' : 'time-outline';
+                    } else if (route.name === 'Quran') {
                         iconName = focused ? 'book' : 'book-outline';
+                    } else if (route.name === 'Azkar') {
+                        iconName = focused ? 'heart-circle' : 'heart-circle-outline';
                     } else if (route.name === 'Profile' || route.name === 'Settings') {
                         iconName = focused ? 'settings' : 'settings-outline';
                     }
@@ -111,11 +109,31 @@ function TabNavigator() {
                 },
             })}
         >
-            <Tab.Screen name="Tracker" component={DashboardScreen} options={{ tabBarLabel: t('settingsTab', 'Settings') === 'Settings' ? t('homeTab') : t('homeTab') }} />
-            <Tab.Screen name="Qaza" component={QazaScreen} options={{ tabBarLabel: t('qazaTab') }} />
-            <Tab.Screen name="Tasbeeh" component={TasbeehScreen} options={{ tabBarLabel: t('tasbeehTab') }} />
-            <Tab.Screen name="Azkar" component={AzkarLibraryScreen} options={{ tabBarLabel: t('azkarTab') }} />
-            <Tab.Screen name="Profile" component={ProfileScreen} options={{ tabBarLabel: t('settingsTab', 'Settings') }} />
+            <Tab.Screen
+                name="Tracker"
+                component={DashboardScreen}
+                options={{ tabBarLabel: isUrdu ? 'ہوم' : 'Home' }}
+            />
+            <Tab.Screen
+                name="Qaza"
+                component={QazaScreen}
+                options={{ tabBarLabel: isUrdu ? 'قضا' : 'Qaza' }}
+            />
+            <Tab.Screen
+                name="Quran"
+                component={QuranScreen}
+                options={{ tabBarLabel: isUrdu ? 'قرآن' : 'Quran' }}
+            />
+            <Tab.Screen
+                name="Azkar"
+                component={AzkarLibraryScreen}
+                options={{ tabBarLabel: isUrdu ? 'اذکار' : 'Azkar' }}
+            />
+            <Tab.Screen
+                name="Profile"
+                component={ProfileScreen}
+                options={{ tabBarLabel: isUrdu ? 'سیٹنگز' : 'Settings' }}
+            />
         </Tab.Navigator>
     );
 }
@@ -144,7 +162,9 @@ function RootNavigator() {
                 <Stack.Screen name="Home" component={TabNavigator} />
                 <Stack.Screen name="HomeScreen" component={TabNavigator} />
                 <Stack.Screen name="Monthly" component={MonthlyScreen} />
+                <Stack.Screen name="Qaza" component={QazaScreen} />
                 <Stack.Screen name="QazaScreen" component={QazaScreen} />
+                <Stack.Screen name="Tasbeeh" component={TasbeehScreen} />
                 <Stack.Screen name="TasbeehScreen" component={TasbeehScreen} />
                 <Stack.Screen name="DuaScreen" component={AzkarLibraryScreen} />
                 <Stack.Screen name="AzkarScreen" component={AzkarLibraryScreen} />
