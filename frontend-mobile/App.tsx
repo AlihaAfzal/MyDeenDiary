@@ -49,6 +49,7 @@ import FontsAndSizeScreen from './screens/FontsAndSizeScreen';
 import QiblaFinderScreen from './screens/QiblaFinderScreen';
 import QuranScreen from './screens/QuranScreen';
 import SurahReaderScreen from './screens/SurahReaderScreen';
+import PrayerTimingsScreen from './screens/PrayerTimingsScreen';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ArabicProvider } from './context/ArabicContext';
@@ -184,6 +185,8 @@ function RootNavigator() {
                 <Stack.Screen name="QuranScreen" component={QuranScreen} />
                 <Stack.Screen name="SurahReader" component={SurahReaderScreen} />
                 <Stack.Screen name="SurahReaderScreen" component={SurahReaderScreen} />
+                <Stack.Screen name="PrayerTimings" component={PrayerTimingsScreen} />
+                <Stack.Screen name="PrayerTimingsScreen" component={PrayerTimingsScreen} />
             </Stack.Navigator>
         </NavigationContainer>
     );

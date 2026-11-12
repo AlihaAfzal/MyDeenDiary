@@ -740,17 +740,16 @@ export default function DashboardScreen({ navigation }: any) {
                                 </Text>
                             </TouchableOpacity>
                         </View>
+                        {/* Single Horizontal Single-Row Layout for Farz Prayers (5 Equal-Width Compact Tiles) */}
                         <Animated.View
                             style={[
-                                styles.card,
+                                styles.horizontalPrayersRow,
                                 {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
                                     opacity: prayerCardPulse,
                                     transform: [{
                                         scale: prayerCardPulse.interpolate({
                                             inputRange: [0.88, 1],
-                                            outputRange: [0.992, 1],
+                                            outputRange: [0.985, 1],
                                         }),
                                     }],
                                 },
@@ -758,87 +757,81 @@ export default function DashboardScreen({ navigation }: any) {
                         >
                             {PRAYERS_KEYS.map((key) => {
                                 const isUpcoming = prayerTimesData?.nextPrayerKey === key;
-                                const prayerTimeFormatted = prayerTimesData?.formatted[key as PrayerKey] || PRAYER_DETAILS[key]?.timeEn;
+                                const rawTime = prayerTimesData?.formatted[key as PrayerKey] || '';
+                                const cleanTime = rawTime.replace(/\s*(AM|PM|am|pm|صبح|شام|رات)/g, '').trim();
+                                const isChecked = Boolean(prayers[key]);
 
                                 return (
-                                    <View
+                                    <TouchableOpacity
                                         key={key}
                                         style={[
-                                            styles.prayerRowContainer,
-                                            isUpcoming && [
-                                                styles.upcomingPrayerRow,
-                                                {
-                                                    backgroundColor: isDark ? '#1C2922' : '#F0F8F3',
-                                                    borderColor: colors.primary,
-                                                },
-                                            ],
+                                            styles.prayerTile,
+                                            {
+                                                backgroundColor: isUpcoming
+                                                    ? (isDark ? '#1C2922' : '#F0F8F3')
+                                                    : colors.surface,
+                                                borderColor: isUpcoming ? colors.primary : colors.border,
+                                                borderWidth: isUpcoming ? 1.5 : 1,
+                                            },
                                         ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setSelectedPrayerDetail(key);
+                                        }}
+                                        activeOpacity={0.8}
                                     >
-                                        {/* Left: Prayer Name & Next Pill */}
-                                        <TouchableOpacity
-                                            style={styles.prayerNameLeft}
-                                            onPress={() => {
-                                                soundHapticService.triggerFeedback();
-                                                setSelectedPrayerDetail(key);
-                                            }}
-                                            activeOpacity={0.7}
+                                        {/* Top: Prayer Name */}
+                                        <Text
+                                            style={[
+                                                styles.prayerTileName,
+                                                {
+                                                    color: isUpcoming ? colors.primary : colors.text,
+                                                    fontFamily: isUpcoming || isChecked ? fonts.bold : fonts.semiBold,
+                                                },
+                                                isUrdu && { fontSize: 13, lineHeight: 17 },
+                                            ]}
+                                            numberOfLines={1}
                                         >
-                                            <Text
+                                            {t(key)}
+                                        </Text>
+
+                                        {/* Middle: Calculated Time (e.g. 05:15) */}
+                                        <Text
+                                            style={[
+                                                styles.prayerTileTime,
+                                                {
+                                                    color: isUpcoming ? colors.primary : colors.secondaryText,
+                                                    fontFamily: fonts.medium,
+                                                },
+                                            ]}
+                                            numberOfLines={1}
+                                        >
+                                            {cleanTime || '--:--'}
+                                        </Text>
+
+                                        {/* Bottom: Interactive Circular Checkbox */}
+                                        <TouchableOpacity
+                                            style={styles.prayerTileCheckboxTouch}
+                                            onPress={() => togglePrayer(key)}
+                                            activeOpacity={0.7}
+                                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                        >
+                                            <View
                                                 style={[
-                                                    styles.prayerNameText,
-                                                    { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false },
-                                                    isUrdu && { fontSize: 16.5 },
-                                                    prayers[key] && { color: colors.primary, fontFamily: fonts.bold },
+                                                    styles.prayerTileCheckbox,
+                                                    {
+                                                        borderColor: colors.primary,
+                                                        backgroundColor: colors.surface,
+                                                    },
+                                                    isChecked && { backgroundColor: colors.primary },
                                                 ]}
                                             >
-                                                {t(key)}
-                                            </Text>
-                                            {isUpcoming && (
-                                                <View style={[styles.upcomingBadgePill, { backgroundColor: colors.primaryLight, borderColor: colors.primary, marginLeft: 8 }]}>
-                                                    <Text style={[styles.upcomingBadgeText, { color: colors.primary, fontFamily: fonts.bold }]}>
-                                                        {isUrdu ? 'اگلی' : 'NEXT'}
-                                                    </Text>
-                                                </View>
-                                            )}
-                                        </TouchableOpacity>
-
-                                        {/* Middle / Right: Prayer Time, Sound Indicator, Checkbox */}
-                                        <View style={styles.prayerControlsRight}>
-                                            <View style={[styles.prayerTimeBadge, { backgroundColor: isDark ? '#233028' : '#F2EFEB', borderColor: colors.borderLight }]}>
-                                                <Ionicons name="time-outline" size={11} color={colors.secondaryText} style={{ marginRight: 3.5 }} />
-                                                <Text style={[styles.prayerTimeText, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                                    {prayerTimeFormatted}
-                                                </Text>
+                                                {isChecked && (
+                                                    <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                                                )}
                                             </View>
-
-                                            <TouchableOpacity
-                                                style={[styles.prayerSoundBtn, { backgroundColor: colors.background, borderColor: colors.borderLight }]}
-                                                onPress={() => {
-                                                    soundHapticService.triggerFeedback();
-                                                    setSelectedPrayerDetail(key);
-                                                }}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Ionicons name="volume-medium-outline" size={15} color={colors.secondaryText} />
-                                            </TouchableOpacity>
-
-                                            <TouchableOpacity
-                                                style={styles.prayerCheckboxTarget}
-                                                onPress={() => togglePrayer(key)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <View
-                                                    style={[
-                                                        styles.checkbox,
-                                                        { borderColor: colors.primary, backgroundColor: colors.surface, marginRight: 0 },
-                                                        prayers[key] && { backgroundColor: colors.primary },
-                                                    ]}
-                                                >
-                                                    {prayers[key] && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
-                                                </View>
-                                            </TouchableOpacity>
-                                        </View>
-                                    </View>
+                                        </TouchableOpacity>
+                                    </TouchableOpacity>
                                 );
                             })}
                         </Animated.View>
@@ -1080,7 +1073,7 @@ export default function DashboardScreen({ navigation }: any) {
                                 activeOpacity={0.7}
                             >
                                 <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
-                                    <Ionicons name="time-outline" size={22} color={colors.primary} />
+                                    <Ionicons name="refresh-outline" size={22} color={colors.primary} />
                                 </View>
                                 <Text
                                     style={[
@@ -1125,7 +1118,7 @@ export default function DashboardScreen({ navigation }: any) {
                                 </Text>
                             </TouchableOpacity>
 
-                            {/* Card 6: Duas & Azkar */}
+                            {/* Card 6: Prayer Timings */}
                             <TouchableOpacity
                                 style={[
                                     styles.featureCard,
@@ -1137,12 +1130,12 @@ export default function DashboardScreen({ navigation }: any) {
                                 ]}
                                 onPress={() => {
                                     soundHapticService.triggerFeedback();
-                                    navigation.navigate('Azkar');
+                                    navigation.navigate('PrayerTimings');
                                 }}
                                 activeOpacity={0.7}
                             >
                                 <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
-                                    <Ionicons name="heart-outline" size={22} color={colors.primary} />
+                                    <Ionicons name="time-outline" size={22} color={colors.primary} />
                                 </View>
                                 <Text
                                     style={[
@@ -1152,7 +1145,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     ]}
                                     numberOfLines={2}
                                 >
-                                    {isUrdu ? 'دعائیں و اذکار' : 'Duas & Azkar'}
+                                    {isUrdu ? 'اوقات نماز' : 'Prayer Timings'}
                                 </Text>
                             </TouchableOpacity>
                         </View>
@@ -1933,6 +1926,41 @@ const styles = StyleSheet.create({
     },
     sectionHeaderPillText: {
         fontSize: 12,
+    },
+    horizontalPrayersRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        gap: 6,
+        marginBottom: 10,
+    },
+    prayerTile: {
+        flex: 1,
+        borderRadius: 14,
+        paddingVertical: 10,
+        paddingHorizontal: 3,
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        minHeight: 90,
+    },
+    prayerTileName: {
+        fontSize: 12,
+        textAlign: 'center',
+    },
+    prayerTileTime: {
+        fontSize: 11,
+        textAlign: 'center',
+        marginVertical: 4,
+    },
+    prayerTileCheckboxTouch: {
+        paddingTop: 2,
+    },
+    prayerTileCheckbox: {
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     prayerRowContainer: {
         flexDirection: 'row',

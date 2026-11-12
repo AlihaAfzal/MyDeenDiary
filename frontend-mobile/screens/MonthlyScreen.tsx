@@ -9,6 +9,9 @@ import {
     Alert,
     Modal,
     Pressable,
+    TextInput,
+    KeyboardAvoidingView,
+    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -49,6 +52,9 @@ export default function MonthlyScreen({ navigation }: any) {
 
     const [userName, setUserName] = useState<string>('Servant of Allah');
     const [userEmail, setUserEmail] = useState<string>('Servant of Allah');
+
+    const [addHabitModalVisible, setAddHabitModalVisible] = useState(false);
+    const [newHabitInput, setNewHabitInput] = useState('');
 
     const exportCardPreviewRef = useRef<any>(null);
 
@@ -189,6 +195,33 @@ export default function MonthlyScreen({ navigation }: any) {
             fetchMatrixAndHabits();
         }, [selectedYear, selectedMonth])
     );
+
+    const handleCreateCustomHabit = async () => {
+        if (!newHabitInput.trim()) return;
+        soundHapticService.triggerFeedback();
+        const cleanName = newHabitInput.trim();
+        const cleanId = cleanName.toLowerCase().replace(/\s+/g, '_');
+        try {
+            const raw = await AsyncStorage.getItem('userCustomHabits');
+            let currentHabits: Array<{ id: string; name: string; checked: boolean }> = [];
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) currentHabits = parsed;
+                } catch {}
+            }
+            if (!currentHabits.some((h) => h.id === cleanId)) {
+                const updated = [...currentHabits, { id: cleanId, name: cleanName, checked: false }];
+                await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated));
+            }
+            setNewHabitInput('');
+            setAddHabitModalVisible(false);
+            await fetchMatrixAndHabits();
+        } catch {
+            setNewHabitInput('');
+            setAddHabitModalVisible(false);
+        }
+    };
 
     const toggleMatrixCell = async (habitId: string, day: number) => {
         soundHapticService.triggerFeedback();
@@ -969,6 +1002,39 @@ export default function MonthlyScreen({ navigation }: any) {
                         </View>
                         <Ionicons name="chevron-forward" size={20} color={colors.primary} />
                     </TouchableOpacity>
+
+                    {/* Add Custom Habit Shortcut Card */}
+                    <TouchableOpacity
+                        style={[
+                            styles.addCustomHabitCard,
+                            {
+                                backgroundColor: colors.surface,
+                                borderColor: colors.border,
+                            },
+                        ]}
+                        onPress={() => {
+                            soundHapticService.triggerFeedback();
+                            setAddHabitModalVisible(true);
+                        }}
+                        activeOpacity={0.85}
+                    >
+                        <View style={styles.addCustomHabitLeft}>
+                            <View style={[styles.addCustomHabitIconWrap, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
+                                <Ionicons name="add" size={22} color={colors.primary} />
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 12 }}>
+                                <Text style={[styles.addCustomHabitTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 16.5 }]}>
+                                    {isUrdu ? 'نئی عادت شامل کریں' : 'Add Custom Habit'}
+                                </Text>
+                                <Text style={[styles.addCustomHabitSub, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]}>
+                                    {isUrdu
+                                        ? 'ماہانہ ٹریکر میں روزمرہ کی ذاتی عادت یا نفل عبادت شامل کریں'
+                                        : 'Track your personal daily deen goals or nafl habits in the monthly matrix'}
+                                </Text>
+                            </View>
+                        </View>
+                        <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+                    </TouchableOpacity>
                 </ScrollView>
             </View>
 
@@ -1363,6 +1429,121 @@ export default function MonthlyScreen({ navigation }: any) {
                     </View>
                 </View>
             </Modal>
+
+            {/* Add Custom Habit Modal Sheet */}
+            <Modal
+                visible={addHabitModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setAddHabitModalVisible(false)}
+            >
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                    style={styles.modalBackdrop}
+                >
+                    <TouchableOpacity
+                        style={StyleSheet.absoluteFill}
+                        activeOpacity={1}
+                        onPress={() => setAddHabitModalVisible(false)}
+                    />
+                    <View
+                        style={[
+                            styles.habitModalSheet,
+                            { backgroundColor: colors.surface, borderColor: colors.border },
+                        ]}
+                    >
+                        {/* Drag Handle */}
+                        <View style={styles.modalHandleWrapper}>
+                            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+                        </View>
+
+                        {/* Modal Header */}
+                        <View style={styles.modalHeader}>
+                            <View>
+                                <Text style={[styles.modalTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'نئی عادت شامل کریں' : 'Add Custom Habit'}
+                                </Text>
+                                <Text style={[styles.modalSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                    {isUrdu ? 'روزمرہ کی ذاتی عادت یا نفل عبادت درج کریں' : 'Track personal daily deen goals or nafl habits'}
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                onPress={() => setAddHabitModalVisible(false)}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                            >
+                                <Ionicons name="close" size={22} color={colors.secondaryText} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={styles.habitModalBody}>
+                            <Text style={[styles.habitInputLabel, { color: colors.secondaryText, fontFamily: fonts.semiBold }]}>
+                                {isUrdu ? 'عادت کا نام' : 'HABIT NAME'}
+                            </Text>
+                            <TextInput
+                                style={[
+                                    styles.habitTextInput,
+                                    {
+                                        backgroundColor: isDark ? '#1e293b' : '#F8FAFC',
+                                        borderColor: colors.border,
+                                        color: colors.text,
+                                        fontFamily: fonts.regular,
+                                    },
+                                ]}
+                                placeholder={isUrdu ? 'مثال کے طور پر: تہجد، سورۃ الملک، صدقہ' : 'e.g., Tahajjud, Surah Al-Mulk, Daily Sadaqah'}
+                                placeholderTextColor={colors.secondaryText}
+                                value={newHabitInput}
+                                onChangeText={setNewHabitInput}
+                                autoFocus={true}
+                                maxLength={30}
+                            />
+
+                            <View style={styles.habitModalActions}>
+                                <TouchableOpacity
+                                    style={[styles.habitCancelBtn, { borderColor: colors.border }]}
+                                    onPress={() => {
+                                        setNewHabitInput('');
+                                        setAddHabitModalVisible(false);
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={[styles.habitCancelBtnText, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                        {isUrdu ? 'منسوخ کریں' : 'Cancel'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[
+                                        styles.habitSaveBtn,
+                                        {
+                                            backgroundColor: newHabitInput.trim() ? colors.primary : (isDark ? '#334155' : '#E2E8F0'),
+                                        },
+                                    ]}
+                                    onPress={handleCreateCustomHabit}
+                                    disabled={!newHabitInput.trim()}
+                                    activeOpacity={0.8}
+                                >
+                                    <Ionicons
+                                        name="checkmark"
+                                        size={18}
+                                        color={newHabitInput.trim() ? '#FFFFFF' : colors.secondaryText}
+                                    />
+                                    <Text
+                                        style={[
+                                            styles.habitSaveBtnText,
+                                            {
+                                                color: newHabitInput.trim() ? '#FFFFFF' : colors.secondaryText,
+                                                fontFamily: fonts.bold,
+                                            },
+                                        ]}
+                                    >
+                                        {isUrdu ? 'محفوظ کریں' : 'Add Habit'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
         </View>
     );
 }
@@ -1480,7 +1661,7 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         borderWidth: 1.5,
         marginTop: 16,
-        marginBottom: 28,
+        marginBottom: 12,
     },
     exportPdfBannerLeft: {
         flexDirection: 'row',
@@ -1744,5 +1925,87 @@ const styles = StyleSheet.create({
     previewDash: {
         fontSize: 10,
         textAlign: 'center',
+    },
+    addCustomHabitCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 16,
+        borderRadius: 14,
+        borderWidth: 1.5,
+        marginBottom: 28,
+    },
+    addCustomHabitLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+        marginRight: 10,
+    },
+    addCustomHabitIconWrap: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    addCustomHabitTitle: {
+        fontSize: 15,
+    },
+    addCustomHabitSub: {
+        fontSize: 12,
+        lineHeight: 16,
+        marginTop: 2,
+    },
+    habitModalSheet: {
+        borderTopLeftRadius: 22,
+        borderTopRightRadius: 22,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+        paddingBottom: 28,
+    },
+    habitModalBody: {
+        paddingHorizontal: 20,
+        paddingTop: 8,
+    },
+    habitInputLabel: {
+        fontSize: 11,
+        letterSpacing: 0.8,
+        marginBottom: 8,
+    },
+    habitTextInput: {
+        height: 48,
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingHorizontal: 14,
+        fontSize: 14,
+        marginBottom: 16,
+    },
+    habitModalActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: 12,
+    },
+    habitCancelBtn: {
+        paddingVertical: 11,
+        paddingHorizontal: 18,
+        borderRadius: 10,
+        borderWidth: 1,
+    },
+    habitCancelBtnText: {
+        fontSize: 13,
+    },
+    habitSaveBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 11,
+        paddingHorizontal: 20,
+        borderRadius: 10,
+        gap: 6,
+    },
+    habitSaveBtnText: {
+        fontSize: 13,
     },
 });
