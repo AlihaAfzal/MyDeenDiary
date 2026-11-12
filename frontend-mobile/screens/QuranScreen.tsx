@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
     View,
     Text,
@@ -8,6 +8,10 @@ import {
     TextInput,
     Pressable,
     Modal,
+    ScrollView,
+    useWindowDimensions,
+    NativeSyntheticEvent,
+    NativeScrollEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -16,6 +20,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
+import { soundHapticService } from '../services/soundHapticsService';
 import {
     getSurahList,
     getJuzList,
@@ -51,6 +56,32 @@ export default function QuranScreen() {
     const [bookmarks, setBookmarks] = useState<QuranBookmarkItem[]>([]);
     const [bookmarksModalVisible, setBookmarksModalVisible] = useState(false);
     const [bookmarkSearch, setBookmarkSearch] = useState('');
+
+    const { width: screenWidth } = useWindowDimensions();
+    const pagerScrollRef = useRef<any>(null);
+
+    const handleSelectTab = (tab: 'surah' | 'juz') => {
+        if (tab === activeTab) return;
+        soundHapticService.triggerFeedback();
+        setActiveTab(tab);
+        const idx = tab === 'surah' ? 0 : 1;
+        pagerScrollRef.current?.scrollTo({ x: idx * screenWidth, animated: true });
+    };
+
+    const handleHorizontalScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const offsetX = event.nativeEvent.contentOffset.x;
+        const pageIndex = Math.round(offsetX / screenWidth);
+        const nextTab: 'surah' | 'juz' = pageIndex === 1 ? 'juz' : 'surah';
+        if (nextTab !== activeTab) {
+            soundHapticService.triggerFeedback();
+            setActiveTab(nextTab);
+        }
+    };
+
+    useEffect(() => {
+        const idx = activeTab === 'surah' ? 0 : 1;
+        pagerScrollRef.current?.scrollTo({ x: idx * screenWidth, animated: false });
+    }, [screenWidth]);
 
     const surahs = useMemo(() => getSurahList(), []);
     const juzList = useMemo(() => getJuzList(), []);
@@ -526,7 +557,7 @@ export default function QuranScreen() {
                                 backgroundColor: colors.primary,
                             },
                         ]}
-                        onPress={() => setActiveTab('surah')}
+                        onPress={() => handleSelectTab('surah')}
                     >
                         <Text
                             style={[
@@ -565,7 +596,7 @@ export default function QuranScreen() {
                                 backgroundColor: colors.primary,
                             },
                         ]}
-                        onPress={() => setActiveTab('juz')}
+                        onPress={() => handleSelectTab('juz')}
                     >
                         <Text
                             style={[
@@ -599,54 +630,73 @@ export default function QuranScreen() {
                 </View>
             </View>
 
-            {/* List View */}
-            {activeTab === 'surah' ? (
-                <FlatList
-                    data={filteredSurahs}
-                    keyExtractor={(item) => `surah-${item.id}`}
-                    renderItem={renderSurahItem}
-                    contentContainerStyle={[
-                        styles.listContent,
-                        hasSurahResume && styles.listContentWithBottomBar,
-                    ]}
-                    showsVerticalScrollIndicator={false}
-                    initialNumToRender={15}
-                    maxToRenderPerBatch={20}
-                    windowSize={10}
-                    ListEmptyComponent={
-                        <View style={styles.emptyContainer}>
-                            <Ionicons name="search-outline" size={44} color={colors.secondaryText} />
-                            <Text style={[styles.emptyTitle, { color: colors.text }]}>No Surah Found</Text>
-                            <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
-                                Try searching by Surah name, number, or Arabic title.
-                            </Text>
-                        </View>
-                    }
-                />
-            ) : (
-                <FlatList
-                    data={filteredJuz}
-                    keyExtractor={(item) => `juz-${item.n}`}
-                    renderItem={renderJuzItem}
-                    contentContainerStyle={[
-                        styles.listContent,
-                        hasJuzResume && styles.listContentWithBottomBar,
-                    ]}
-                    showsVerticalScrollIndicator={false}
-                    initialNumToRender={15}
-                    maxToRenderPerBatch={20}
-                    windowSize={10}
-                    ListEmptyComponent={
-                        <View style={styles.emptyContainer}>
-                            <Ionicons name="search-outline" size={44} color={colors.secondaryText} />
-                            <Text style={[styles.emptyTitle, { color: colors.text }]}>No Juz Found</Text>
-                            <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
-                                Try searching by Juz name or number.
-                            </Text>
-                        </View>
-                    }
-                />
-            )}
+            {/* Horizontal Swipeable Container between [ Surah ] and [ Juz / Parah ] */}
+            <ScrollView
+                ref={pagerScrollRef}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={handleHorizontalScrollEnd}
+                onScrollEndDrag={handleHorizontalScrollEnd}
+                directionalLockEnabled={true}
+                nestedScrollEnabled={true}
+                style={{ flex: 1 }}
+                contentContainerStyle={{ width: screenWidth * 2 }}
+            >
+                {/* PAGE 1: SURAH LIST */}
+                <View style={{ width: screenWidth, flex: 1 }}>
+                    <FlatList
+                        data={filteredSurahs}
+                        keyExtractor={(item) => `surah-${item.id}`}
+                        renderItem={renderSurahItem}
+                        contentContainerStyle={[
+                            styles.listContent,
+                            hasSurahResume && styles.listContentWithBottomBar,
+                        ]}
+                        showsVerticalScrollIndicator={false}
+                        nestedScrollEnabled={true}
+                        initialNumToRender={15}
+                        maxToRenderPerBatch={20}
+                        windowSize={10}
+                        ListEmptyComponent={
+                            <View style={styles.emptyContainer}>
+                                <Ionicons name="search-outline" size={44} color={colors.secondaryText} />
+                                <Text style={[styles.emptyTitle, { color: colors.text }]}>No Surah Found</Text>
+                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
+                                    Try searching by Surah name, number, or Arabic title.
+                                </Text>
+                            </View>
+                        }
+                    />
+                </View>
+
+                {/* PAGE 2: JUZ / PARAH LIST */}
+                <View style={{ width: screenWidth, flex: 1 }}>
+                    <FlatList
+                        data={filteredJuz}
+                        keyExtractor={(item) => `juz-${item.n}`}
+                        renderItem={renderJuzItem}
+                        contentContainerStyle={[
+                            styles.listContent,
+                            hasJuzResume && styles.listContentWithBottomBar,
+                        ]}
+                        showsVerticalScrollIndicator={false}
+                        nestedScrollEnabled={true}
+                        initialNumToRender={15}
+                        maxToRenderPerBatch={20}
+                        windowSize={10}
+                        ListEmptyComponent={
+                            <View style={styles.emptyContainer}>
+                                <Ionicons name="search-outline" size={44} color={colors.secondaryText} />
+                                <Text style={[styles.emptyTitle, { color: colors.text }]}>No Juz Found</Text>
+                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
+                                    Try searching by Juz name or number.
+                                </Text>
+                            </View>
+                        }
+                    />
+                </View>
+            </ScrollView>
 
             {/* Sleek Non-Box Horizontal Bottom Resume Bar (Surah on Surah tab, Juz on Juz tab) */}
             {activeTab === 'surah' && hasSurahResume && (
