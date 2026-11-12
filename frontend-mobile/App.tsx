@@ -52,7 +52,11 @@ import SurahReaderScreen from './screens/SurahReaderScreen';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ArabicProvider } from './context/ArabicContext';
-import { requestNotificationPermissions, registerNotificationReceivedListener } from './services/notificationService';
+import {
+    requestNotificationPermissions,
+    registerNotificationReceivedListener,
+    scheduleDailyCheckInReminder,
+} from './services/notificationService';
 import TasbeehIcon from './components/TasbeehIcon';
 
 // Prevent splash screen from auto-hiding before fonts are fully loaded
@@ -201,7 +205,9 @@ export default function App() {
         if (fontsLoaded) {
             SplashScreen.hideAsync().catch(() => {});
         }
-        requestNotificationPermissions().catch(() => {});
+        requestNotificationPermissions().then(() => {
+            scheduleDailyCheckInReminder().catch(() => {});
+        }).catch(() => {});
         const subscription = registerNotificationReceivedListener();
 
         // Listen for user tapping a scheduled or received push notification
@@ -211,12 +217,19 @@ export default function App() {
                 const text = `${data?.reminderId || ''} ${data?.title || ''}`.toLowerCase();
                 const isEvening = text.includes('evening') || data?.category === 'evening';
                 const isMorning = text.includes('morning') || data?.category === 'morning';
+                const isCheckIn = data?.reminderId === 'daily_prayer_review' || text.includes('prayer review');
 
                 if (isMorning || isEvening) {
                     if (navigationRef.isReady()) {
                         navigationRef.navigate('MainHub', {
                             screen: 'Azkar',
                             params: { category: isEvening ? 'evening' : 'morning', initialTab: isEvening ? 'evening' : 'morning' },
+                        });
+                    }
+                } else if (isCheckIn) {
+                    if (navigationRef.isReady()) {
+                        navigationRef.navigate('MainHub', {
+                            screen: 'Tracker',
                         });
                     }
                 }

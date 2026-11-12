@@ -36,6 +36,10 @@ import { getDailyAyah } from '../data/dailyAyahs';
 import { getUnreadNotificationCount, registerNotificationReceivedListener } from '../services/notificationService';
 import SideDrawer from '../components/SideDrawer';
 import WalkthroughModal from '../components/WalkthroughModal';
+import UnmarkedPrayersResolutionModal, {
+    ALL_FARZ_PRAYERS,
+    UnmarkedPrayerItem,
+} from '../components/UnmarkedPrayersResolutionModal';
 import { MOOD_OPTIONS, LETTER_PROMPTS, getHijriDateString, LetterMood } from './ReflectionDiaryScreen';
 import {
     calculateLivePrayerTimes,
@@ -130,6 +134,16 @@ export default function DashboardScreen({ navigation }: any) {
     const [selectedPrayerDetail, setSelectedPrayerDetail] = useState<string | null>(null);
     const [reflectionDrawerVisible, setReflectionDrawerVisible] = useState(false);
 
+    // Next-Day Unmarked Prayer Resolution Bottom Sheet
+    const [unmarkedModalVisible, setUnmarkedModalVisible] = useState(false);
+    const [unmarkedYesterdayPrayers, setUnmarkedYesterdayPrayers] = useState<UnmarkedPrayerItem[]>([]);
+    const [yesterdayDateObj, setYesterdayDateObj] = useState<Date>(() => {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        return d;
+    });
+    const hasCheckedUnmarkedRef = useRef(false);
+
     const [prayers, setPrayers] = useState<Record<string, boolean>>({
         fajr: false,
         dhuhr: false,
@@ -193,139 +207,195 @@ export default function DashboardScreen({ navigation }: any) {
         return '';
     };
 
+    // Check if yesterday has any unmarked Farz prayers and trigger resolution bottom sheet
+    const checkUnmarkedPrayers = async (email: string | null) => {
+        if (hasCheckedUnmarkedRef.current) return;
+        hasCheckedUnmarkedRef.current = true;
+
+        try {
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayStr = getLocalDateStr(yesterday);
+            const emailKey = getEmailKey(email);
+
+            // Check if user account was created today or later
+            const userCreatedAt = (await AsyncStorage.getItem(`userCreatedAt_${emailKey}`)) ||
+                (await AsyncStorage.getItem('userCreatedAt'));
+            if (userCreatedAt) {
+                const createdDate = new Date(userCreatedAt);
+                const createdDateStr = getLocalDateStr(createdDate);
+                if (createdDateStr > yesterdayStr) {
+                    return;
+                }
+            }
+
+            // Check if yesterday was already resolved or dismissed
+            const lastReviewed = await AsyncStorage.getItem(`lastReviewedUnmarkedDate_${emailKey}`);
+            if (lastReviewed === yesterdayStr) return;
+
+            const dismissed = await AsyncStorage.getItem(`dismissedUnmarkedReview_${yesterdayStr}`);
+            if (dismissed === 'true') return;
+
+            // Don't interrupt walkthrough guide if it's pending
+            const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
+            const hasSeen = await AsyncStorage.getItem('hasSeenWalkthrough');
+            if (shouldShow === 'true' && !hasSeen) {
+                return;
+            }
+
+            // Load yesterday's prayer states
+            const yesterdayPrayers = await loadTodayPrayers(email, yesterdayStr);
+            const unmarked = ALL_FARZ_PRAYERS.filter((p) => !yesterdayPrayers[p.key]);
+
+            if (unmarked.length > 0) {
+                setYesterdayDateObj(yesterday);
+                setUnmarkedYesterdayPrayers(unmarked);
+                setTimeout(() => {
+                    setUnmarkedModalVisible(true);
+                }, 850);
+            }
+        } catch {
+            // Non-blocking
+        }
+    };
+
     // Load user data, profile photo, and streaks
+    const loadUserData = useCallback(async () => {
+        const email = await AsyncStorage.getItem('userEmail');
+        const cachedName = await AsyncStorage.getItem('userName');
+
+        if (cachedName) setUserName(cachedName);
+
+        if (email) {
+            setUserEmail(email);
+
+            const userSpecificPic = await AsyncStorage.getItem(`userProfilePic_${email}`);
+            setProfileImage(userSpecificPic || null);
+
+            const savedStreak = await AsyncStorage.getItem(`userStreak_${email}`);
+            const savedBest = await AsyncStorage.getItem(`userBestStreak_${email}`);
+            if (savedStreak) setStreak(parseInt(savedStreak, 10));
+            if (savedBest) setBestStreak(parseInt(savedBest, 10));
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/profile/${email}`);
+                const data = await res.json();
+                if (res.ok && data.data?.name) {
+                    setUserName(data.data.name);
+                    await AsyncStorage.setItem('userName', data.data.name);
+                }
+            } catch {
+                // Non-blocking fallback
+            }
+        } else {
+            setProfileImage(null);
+        }
+
+        const savedHabits = await AsyncStorage.getItem('userCustomHabits');
+        if (savedHabits) {
+            try {
+                const parsed = JSON.parse(savedHabits);
+                const clean = Array.isArray(parsed) ? parsed.filter((h: any) => h && h.id !== 'water') : [];
+                setCustomHabits(clean);
+            } catch {
+                setCustomHabits([]);
+            }
+        } else {
+            setCustomHabits([]);
+        }
+
+        // Load today's prayers and azkar from local storage immediately (instant reactivity)
+        const todayPrayers = await loadTodayPrayers(email);
+        setPrayers(todayPrayers);
+
+        const todayAzkar = await loadTodayAzkar(email);
+        setAzkar(todayAzkar);
+
+        // Dynamically fetch unread notification count
+        const unread = await getUnreadNotificationCount(email || undefined);
+        setUnreadCount(unread);
+
+        // Interactive Walkthrough Guide check: displays only after user completes onboarding
+        const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
+        const hasSeen = await AsyncStorage.getItem('hasSeenWalkthrough');
+        if (shouldShow === 'true' && !hasSeen) {
+            setTimeout(() => {
+                setWalkthroughVisible(true);
+            }, 700);
+            await AsyncStorage.removeItem('shouldShowWalkthrough');
+        }
+
+        // Check for yesterday's unmarked prayers
+        await checkUnmarkedPrayers(email);
+
+        // Fetch dynamic live prayer timings & sync prayer alerts
+        try {
+            const times = await calculateLivePrayerTimes(isUrdu);
+            setPrayerTimesData(times);
+            scheduleDailyPrayerAlerts().catch(() => {});
+        } catch {}
+
+        // Load today's saved reflection if available
+        try {
+            const todayStr = getLocalDateStr();
+            const reflKey = `userReflections_${email || 'guest'}`;
+            const rawRefls = await AsyncStorage.getItem(reflKey);
+            if (rawRefls) {
+                const parsedRefls = JSON.parse(rawRefls);
+                const match = parsedRefls.find((r: any) => r.date === todayStr);
+                if (match && match.text) {
+                    setReflection(match.text);
+                    setTodayMood(match.mood);
+                } else {
+                    setReflection('');
+                    setTodayMood(undefined);
+                }
+            }
+        } catch {}
+
+        // Fetch cloud progress for today in background if logged in
+        if (email) {
+            try {
+                const todayStr = getLocalDateStr();
+                const cloudRes = await fetch(`${API_BASE_URL}/today-progress/${email}/${todayStr}`);
+                if (cloudRes.ok) {
+                    const cloudData = await cloudRes.json();
+                    if (cloudData?.data) {
+                        const d = cloudData.data;
+                        setPrayers((prev) => {
+                            const merged = {
+                                fajr: prev.fajr || !!d.fajr,
+                                dhuhr: prev.dhuhr || !!d.dhuhr,
+                                asr: prev.asr || !!d.asr,
+                                maghrib: prev.maghrib || !!d.maghrib,
+                                isha: prev.isha || !!d.isha,
+                            };
+                            AsyncStorage.setItem(`todayPrayers_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                            AsyncStorage.setItem(`todayPrayers_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                            return merged;
+                        });
+                        setAzkar((prev) => {
+                            const merged = {
+                                morning: prev.morning || !!d.morning_azkar,
+                                evening: prev.evening || !!d.evening_azkar,
+                            };
+                            AsyncStorage.setItem(`todayAzkar_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                            AsyncStorage.setItem(`todayAzkar_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                            return merged;
+                        });
+                        if (d.reflection_text && !reflection) {
+                            setReflection(d.reflection_text);
+                        }
+                    }
+                }
+            } catch {}
+        }
+    }, [isUrdu, reflection]);
+
     useFocusEffect(
         useCallback(() => {
-            const loadUserData = async () => {
-                const email = await AsyncStorage.getItem('userEmail');
-                const cachedName = await AsyncStorage.getItem('userName');
-
-                if (cachedName) setUserName(cachedName);
-
-                if (email) {
-                    setUserEmail(email);
-
-                    const userSpecificPic = await AsyncStorage.getItem(`userProfilePic_${email}`);
-                    setProfileImage(userSpecificPic || null);
-
-                    const savedStreak = await AsyncStorage.getItem(`userStreak_${email}`);
-                    const savedBest = await AsyncStorage.getItem(`userBestStreak_${email}`);
-                    if (savedStreak) setStreak(parseInt(savedStreak, 10));
-                    if (savedBest) setBestStreak(parseInt(savedBest, 10));
-
-                    try {
-                        const res = await fetch(`${API_BASE_URL}/profile/${email}`);
-                        const data = await res.json();
-                        if (res.ok && data.data?.name) {
-                            setUserName(data.data.name);
-                            await AsyncStorage.setItem('userName', data.data.name);
-                        }
-                    } catch {
-                        // Non-blocking fallback
-                    }
-                } else {
-                    setProfileImage(null);
-                }
-
-                const savedHabits = await AsyncStorage.getItem('userCustomHabits');
-                if (savedHabits) {
-                    try {
-                        const parsed = JSON.parse(savedHabits);
-                        const clean = Array.isArray(parsed) ? parsed.filter((h: any) => h && h.id !== 'water') : [];
-                        setCustomHabits(clean);
-                    } catch {
-                        setCustomHabits([]);
-                    }
-                } else {
-                    setCustomHabits([]);
-                }
-
-                // Load today's prayers and azkar from local storage immediately (instant reactivity)
-                const todayPrayers = await loadTodayPrayers(email);
-                setPrayers(todayPrayers);
-
-                const todayAzkar = await loadTodayAzkar(email);
-                setAzkar(todayAzkar);
-
-                // Dynamically fetch unread notification count
-                const unread = await getUnreadNotificationCount(email || undefined);
-                setUnreadCount(unread);
-
-                // Interactive Walkthrough Guide check: displays only after user completes onboarding
-                const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
-                const hasSeen = await AsyncStorage.getItem('hasSeenWalkthrough');
-                if (shouldShow === 'true' && !hasSeen) {
-                    setTimeout(() => {
-                        setWalkthroughVisible(true);
-                    }, 700);
-                    await AsyncStorage.removeItem('shouldShowWalkthrough');
-                }
-
-                // Fetch dynamic live prayer timings & sync prayer alerts
-                try {
-                    const times = await calculateLivePrayerTimes(isUrdu);
-                    setPrayerTimesData(times);
-                    scheduleDailyPrayerAlerts().catch(() => {});
-                } catch {}
-
-                // Load today's saved reflection if available
-                try {
-                    const todayStr = getLocalDateStr();
-                    const reflKey = `userReflections_${email || 'guest'}`;
-                    const rawRefls = await AsyncStorage.getItem(reflKey);
-                    if (rawRefls) {
-                        const parsedRefls = JSON.parse(rawRefls);
-                        const match = parsedRefls.find((r: any) => r.date === todayStr);
-                        if (match && match.text) {
-                            setReflection(match.text);
-                            setTodayMood(match.mood);
-                        } else {
-                            setReflection('');
-                            setTodayMood(undefined);
-                        }
-                    }
-                } catch {}
-
-                // Fetch cloud progress for today in background if logged in
-                if (email) {
-                    try {
-                        const todayStr = getLocalDateStr();
-                        const cloudRes = await fetch(`${API_BASE_URL}/today-progress/${email}/${todayStr}`);
-                        if (cloudRes.ok) {
-                            const cloudData = await cloudRes.json();
-                            if (cloudData?.data) {
-                                const d = cloudData.data;
-                                setPrayers((prev) => {
-                                    const merged = {
-                                        fajr: prev.fajr || !!d.fajr,
-                                        dhuhr: prev.dhuhr || !!d.dhuhr,
-                                        asr: prev.asr || !!d.asr,
-                                        maghrib: prev.maghrib || !!d.maghrib,
-                                        isha: prev.isha || !!d.isha,
-                                    };
-                                    AsyncStorage.setItem(`todayPrayers_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => {});
-                                    AsyncStorage.setItem(`todayPrayers_${todayStr}`, JSON.stringify(merged)).catch(() => {});
-                                    return merged;
-                                });
-                                setAzkar((prev) => {
-                                    const merged = {
-                                        morning: prev.morning || !!d.morning_azkar,
-                                        evening: prev.evening || !!d.evening_azkar,
-                                    };
-                                    AsyncStorage.setItem(`todayAzkar_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => {});
-                                    AsyncStorage.setItem(`todayAzkar_${todayStr}`, JSON.stringify(merged)).catch(() => {});
-                                    return merged;
-                                });
-                                if (d.reflection_text && !reflection) {
-                                    setReflection(d.reflection_text);
-                                }
-                            }
-                        }
-                    } catch {}
-                }
-            };
             loadUserData();
-        }, [])
+        }, [loadUserData])
     );
 
     useEffect(() => {
@@ -1302,6 +1372,17 @@ export default function DashboardScreen({ navigation }: any) {
             <WalkthroughModal
                 visible={walkthroughVisible}
                 onClose={() => setWalkthroughVisible(false)}
+            />
+
+            {/* Next-Day Unmarked Prayer Resolution Bottom Sheet */}
+            <UnmarkedPrayersResolutionModal
+                visible={unmarkedModalVisible}
+                yesterdayDate={yesterdayDateObj}
+                unmarkedPrayers={unmarkedYesterdayPrayers}
+                onClose={() => setUnmarkedModalVisible(false)}
+                onSaveSuccess={() => {
+                    loadUserData();
+                }}
             />
 
             {/* =========================================================================

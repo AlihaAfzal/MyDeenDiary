@@ -245,6 +245,10 @@ export async function syncScheduledNotifications(settings: ReminderSetting[]): P
         }).catch(() => {});
 
         await saveReminderSettings(updatedSettings);
+
+        // Schedule or update Nightly Check-in reminder
+        await scheduleDailyCheckInReminder().catch(() => {});
+
         return updatedSettings;
     } catch {
         return settings;
@@ -295,6 +299,85 @@ export async function cancelCustomDuaReminder(notificationId?: string): Promise<
         await Notifications.cancelScheduledNotificationAsync(notificationId);
     } catch {
         // Non-blocking fallback
+    }
+}
+
+export function parseTimeStringToHourMinute(timeStr: string): { hour: number; minute: number } {
+    let hour = 21;
+    let minute = 30;
+    try {
+        if (!timeStr) return { hour, minute };
+        const clean = timeStr.trim().toUpperCase();
+        const isPM = clean.includes('PM');
+        const isAM = clean.includes('AM');
+        const parts = clean.replace(/(AM|PM)/g, '').trim().split(':');
+        if (parts.length >= 2) {
+            let h = parseInt(parts[0], 10);
+            let m = parseInt(parts[1], 10);
+            if (!isNaN(h) && !isNaN(m)) {
+                if (isPM && h < 12) h += 12;
+                if (isAM && h === 12) h = 0;
+                hour = h;
+                minute = m;
+            }
+        }
+    } catch {
+        // Fallback
+    }
+    return { hour, minute };
+}
+
+/**
+ * Schedules the recurring Nightly Check-in push notification at the user's preferred time (default 09:30 PM).
+ */
+export async function scheduleDailyCheckInReminder(): Promise<string | undefined> {
+    try {
+        const hasPermission = await requestNotificationPermissions();
+        if (!hasPermission) return undefined;
+
+        const enabledVal = await AsyncStorage.getItem('dailyCheckInEnabled');
+        const isEnabled = enabledVal === null || enabledVal === 'true';
+
+        const previousId = await AsyncStorage.getItem('dailyCheckInNotificationId');
+        if (previousId) {
+            await Notifications.cancelScheduledNotificationAsync(previousId).catch(() => {});
+            await AsyncStorage.removeItem('dailyCheckInNotificationId');
+        }
+
+        if (!isEnabled) {
+            return undefined;
+        }
+
+        const savedTime = (await AsyncStorage.getItem('dailyCheckInTime')) || '09:30 PM';
+        const { hour, minute } = parseTimeStringToHourMinute(savedTime);
+
+        const reminderSoundEnabled = await soundHapticService.getReminderSoundEnabled();
+
+        const scheduledId = await Notifications.scheduleNotificationAsync({
+            content: {
+                title: 'Daily Prayer Review',
+                body: "Assalamu Alaikum, take a moment to mark today's prayers and reflect.",
+                sound: reminderSoundEnabled ? true : false,
+                priority: Notifications.AndroidNotificationPriority.MAX,
+                data: {
+                    reminderId: 'daily_prayer_review',
+                    title: 'Daily Prayer Review',
+                    timestamp: Date.now(),
+                    channelId: REMINDER_CHANNEL_ID,
+                },
+            },
+            trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.DAILY,
+                hour,
+                minute,
+                channelId: REMINDER_CHANNEL_ID,
+            },
+        });
+
+        await AsyncStorage.setItem('dailyCheckInNotificationId', scheduledId);
+        return scheduledId;
+    } catch {
+        return undefined;
     }
 }
 

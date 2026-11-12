@@ -27,7 +27,12 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
 import { soundHapticService, SoundPreset } from '../services/soundHapticsService';
-import { loadReminderSettings, syncScheduledNotifications, ReminderSetting } from '../services/notificationService';
+import {
+    loadReminderSettings,
+    syncScheduledNotifications,
+    scheduleDailyCheckInReminder,
+    ReminderSetting,
+} from '../services/notificationService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
 import WalkthroughModal from '../components/WalkthroughModal';
 
@@ -276,6 +281,17 @@ export default function ProfileScreen({ navigation }: any) {
         soundHapticService.triggerFeedback();
         setDailyCheckInEnabled(val);
         await AsyncStorage.setItem('dailyCheckInEnabled', String(val));
+        await scheduleDailyCheckInReminder();
+    };
+
+    const handleCycleCheckInTime = async () => {
+        soundHapticService.triggerFeedback();
+        const POPULAR_TIMES = ['09:00 PM', '09:30 PM', '10:00 PM', '10:30 PM', '11:00 PM'];
+        const currentIdx = POPULAR_TIMES.indexOf(dailyCheckInTime);
+        const nextTime = POPULAR_TIMES[(currentIdx + 1) % POPULAR_TIMES.length];
+        setDailyCheckInTime(nextTime);
+        await AsyncStorage.setItem('dailyCheckInTime', nextTime);
+        await scheduleDailyCheckInReminder();
     };
 
     const handleVolumeStep = async (step: number) => {
@@ -1099,17 +1115,28 @@ export default function ProfileScreen({ navigation }: any) {
 
                             {/* Daily Report Check-in Time */}
                             <View style={styles.prefRow}>
-                                <View style={styles.prefTextCol}>
+                                <TouchableOpacity
+                                    style={styles.prefTextCol}
+                                    onPress={handleCycleCheckInTime}
+                                    activeOpacity={0.7}
+                                >
                                     <View style={styles.prefLabelRow}>
                                         <Ionicons name="newspaper-outline" size={18} color={colors.primary} />
                                         <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
                                             {isUrdu ? 'روزانہ رپورٹ چیک اِن وقت' : 'Daily Report Check-in'}
                                         </Text>
                                     </View>
-                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
-                                        {isUrdu ? 'ہر رات 09:30 بجے نمازوں کا محاسبہ' : `Nightly reminder at ${dailyCheckInTime}`}
-                                    </Text>
-                                </View>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                                        <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                            {isUrdu ? `ہر رات ${dailyCheckInTime} بجے جائزہ` : `Nightly review at ${dailyCheckInTime}`}
+                                        </Text>
+                                        <View style={{ backgroundColor: isDark ? '#143323' : '#E8F5E9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: colors.primary }}>
+                                            <Text style={{ fontSize: 10, color: colors.primary, fontFamily: fonts.semiBold }}>
+                                                {isUrdu ? 'تبدیل کریں' : 'Change time'}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                </TouchableOpacity>
 
                                 <Switch
                                     value={dailyCheckInEnabled}

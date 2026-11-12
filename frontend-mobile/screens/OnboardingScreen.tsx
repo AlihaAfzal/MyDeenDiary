@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
+import { scheduleDailyCheckInReminder } from '../services/notificationService';
 
 const { width } = Dimensions.get('window');
 
@@ -238,6 +239,7 @@ export default function OnboardingScreen({ navigation }: any) {
             await AsyncStorage.setItem('fridayKahfReminder', String(fridayKahfReminder));
             await AsyncStorage.setItem('dailyCheckInTime', formatReviewTime(reviewTimeMinutes));
             await AsyncStorage.setItem('dailyCheckInEnabled', 'true');
+            await scheduleDailyCheckInReminder().catch(() => {});
 
             navigation.replace('MainHub');
         } catch {
@@ -250,6 +252,7 @@ export default function OnboardingScreen({ navigation }: any) {
         try {
             await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
             await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
+            await scheduleDailyCheckInReminder().catch(() => {});
             navigation.replace('MainHub');
         } catch {
             navigation.replace('MainHub');

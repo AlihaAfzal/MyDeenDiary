@@ -257,6 +257,7 @@ export default function QuranScreen() {
     };
 
     const renderJuzItem = ({ item }: { item: JuzItem }) => {
+        const verseCount = item.verses || 0;
         return (
             <TouchableOpacity
                 style={[
@@ -264,58 +265,64 @@ export default function QuranScreen() {
                     {
                         backgroundColor: colors.surface,
                         borderColor: colors.border,
+                        paddingVertical: 14,
+                        paddingHorizontal: 16,
                     },
                 ]}
                 activeOpacity={0.7}
                 onPress={() => handleOpenJuz(item)}
             >
-                {/* Juz Number Badge */}
+                {/* Juz Number Circular Badge */}
                 <View
                     style={[
                         styles.numberBadge,
                         {
                             backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
                             borderColor: colors.border,
+                            width: 38,
+                            height: 38,
+                            borderRadius: 19,
                         },
                     ]}
                 >
                     <Text
                         style={[
                             styles.numberBadgeText,
-                            { color: colors.primary },
+                            { color: colors.primary, fontSize: 13, fontWeight: '700' },
                         ]}
                     >
                         {item.n}
                     </Text>
                 </View>
 
-                {/* Juz Details */}
+                {/* Juz Center Details: Classical Name & Total Verses */}
                 <View style={styles.surahInfo}>
                     <Text
                         style={[
                             styles.surahTitle,
-                            { color: colors.text },
+                            { color: colors.text, fontSize: 15, fontWeight: '700' },
                         ]}
+                        numberOfLines={1}
                     >
-                        Para {item.n}: {item.name}
+                        {item.name}
                     </Text>
                     <Text
                         style={[
                             styles.surahMeta,
-                            { color: colors.secondaryText },
+                            { color: colors.secondaryText, fontSize: 12, marginTop: 3 },
                         ]}
-                        numberOfLines={2}
+                        numberOfLines={1}
                     >
-                        {item.span}
+                        {isUrdu ? `آیات: ${verseCount}` : `Verses: ${verseCount}`}
                     </Text>
                 </View>
 
-                {/* Juz Arabic Opening Title */}
+                {/* Juz Right Arabic Title */}
                 <View style={styles.arabicWrapper}>
                     <Text
                         style={[
                             styles.surahArabicTitle,
-                            { color: colors.primary, fontFamily: quranDubaiFont },
+                            { color: colors.primary, fontFamily: quranDubaiFont, fontSize: 20 },
                         ]}
                     >
                         {item.arabic}
@@ -325,7 +332,7 @@ export default function QuranScreen() {
                 <Ionicons
                     name="chevron-forward"
                     size={16}
-                    color={colors.secondaryText}
+                    color={colors.border}
                     style={styles.chevron}
                 />
             </TouchableOpacity>
