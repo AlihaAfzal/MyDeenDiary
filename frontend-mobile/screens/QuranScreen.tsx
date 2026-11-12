@@ -35,7 +35,7 @@ export default function QuranScreen() {
     const navigation = useNavigation<any>();
     const { colors, isDark } = useTheme();
     const { isUrdu } = useLanguage();
-    const { urduFont } = useArabic();
+    const { arabicFont, urduFont } = useArabic();
 
     // Default Dubai modern font for Arabic/Urdu Quran typography
     const quranDubaiFont = 'Dubai-W23';
@@ -239,7 +239,11 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.surahArabicTitle,
-                            { color: colors.primary, fontFamily: quranDubaiFont },
+                            {
+                                color: colors.primary,
+                                fontFamily: arabicFont || 'PDMS_Saleem_Quran',
+                                fontWeight: 'normal',
+                            },
                         ]}
                     >
                         {item.arabic}
@@ -322,7 +326,12 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.surahArabicTitle,
-                            { color: colors.primary, fontFamily: quranDubaiFont, fontSize: 20 },
+                            {
+                                color: colors.primary,
+                                fontFamily: arabicFont || 'PDMS_Saleem_Quran',
+                                fontSize: 22,
+                                fontWeight: 'normal',
+                            },
                         ]}
                     >
                         {item.arabic}
@@ -375,7 +384,11 @@ export default function QuranScreen() {
                             <Text
                                 style={[
                                     styles.bookmarkSurahArabic,
-                                    { color: colors.primary, fontFamily: quranDubaiFont },
+                                    {
+                                        color: colors.primary,
+                                        fontFamily: arabicFont || 'PDMS_Saleem_Quran',
+                                        fontWeight: 'normal',
+                                    },
                                 ]}
                             >
                                 {item.surahArabic}
@@ -391,7 +404,11 @@ export default function QuranScreen() {
                         <Text
                             style={[
                                 styles.bookmarkArabicSnippet,
-                                { color: colors.text, fontFamily: quranDubaiFont },
+                                {
+                                    color: colors.text,
+                                    fontFamily: arabicFont || 'PDMS_Saleem_Quran',
+                                    fontWeight: 'normal',
+                                },
                             ]}
                             numberOfLines={1}
                         >
@@ -945,10 +962,11 @@ const styles = StyleSheet.create({
     },
     bookmarkSurahArabic: {
         fontSize: 16,
-        fontWeight: '700',
+        fontWeight: 'normal',
     },
     bookmarkArabicSnippet: {
         fontSize: 15,
+        fontWeight: 'normal',
         marginTop: 4,
     },
     bookmarkActionsRow: {
@@ -1036,8 +1054,8 @@ const styles = StyleSheet.create({
         paddingHorizontal: 10,
     },
     surahArabicTitle: {
-        fontSize: 20,
-        fontWeight: '700',
+        fontSize: 21,
+        fontWeight: 'normal',
         textAlign: 'right',
     },
     chevron: {
