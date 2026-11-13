@@ -78,6 +78,7 @@ export interface QuranReaderSettings {
     showArabic: boolean;
     showUrdu: boolean;
     showEnglish: boolean;
+    showTajweed?: boolean;
 }
 
 export interface QuranLastRead {
@@ -123,6 +124,7 @@ export const DEFAULT_QURAN_SETTINGS: QuranReaderSettings = {
     showArabic: true,
     showUrdu: true,
     showEnglish: true,
+    showTajweed: false,
 };
 
 // Cached full data
@@ -135,6 +137,21 @@ function loadFullQuran(): { surahs: SurahDetail[]; juz: any[] } {
         cachedFullQuran = fullData;
     }
     return cachedFullQuran!;
+}
+
+// Cached full Tajweed data
+let cachedTajweedQuran: Record<string, string> | null = null;
+
+export function getTajweedVerse(surahId: number, ayahNumber: number): string | null {
+    if (!cachedTajweedQuran) {
+        try {
+            cachedTajweedQuran = require('../assets/Quran/quran_tajweed.json');
+        } catch {
+            return null;
+        }
+    }
+    const key = `${surahId}:${ayahNumber}`;
+    return cachedTajweedQuran ? cachedTajweedQuran[key] || null : null;
 }
 
 /**

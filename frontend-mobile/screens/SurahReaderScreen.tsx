@@ -43,8 +43,10 @@ import {
     QuranTextStyle,
     DEFAULT_QURAN_SETTINGS,
     QuranBookmarkItem,
+    getTajweedVerse,
 } from '../services/quranDataService';
 import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
+import { TajweedSpans, TajweedLegendBar } from '../components/TajweedText';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -287,7 +289,16 @@ export default function SurahReaderScreen() {
                                 },
                             ]}
                         >
-                            {item.ar}{' '}
+                            {settings.showTajweed ? (
+                                <TajweedSpans
+                                    rawTajweed={getTajweedVerse(surah?.id ?? currentSurahNumber, item.n)}
+                                    defaultText={item.ar}
+                                    isDark={isDark}
+                                    defaultColor={arabicColor && arabicColor !== 'default' ? arabicColor : colors.text}
+                                />
+                            ) : (
+                                item.ar
+                            )}{' '}
                             <AyahMarker
                                 verseNumber={item.n}
                                 size={19}
@@ -430,7 +441,16 @@ export default function SurahReaderScreen() {
                         },
                     ]}
                 >
-                    {item.ar}
+                    {settings.showTajweed ? (
+                        <TajweedSpans
+                            rawTajweed={getTajweedVerse(surah?.id ?? currentSurahNumber, item.n)}
+                            defaultText={item.ar}
+                            isDark={isDark}
+                            defaultColor={arabicColor && arabicColor !== 'default' ? arabicColor : colors.text}
+                        />
+                    ) : (
+                        item.ar
+                    )}
                 </Text>
                 <AyahMarker
                     verseNumber={item.n}
@@ -546,6 +566,19 @@ export default function SurahReaderScreen() {
                 </View>
             )}
 
+            {/* Tajweed Color Legend Bar (when enabled) */}
+            {settings.showTajweed && (
+                <View style={styles.topLegendWrap}>
+                    <TajweedLegendBar
+                        isDark={isDark}
+                        isUrdu={isUrdu}
+                        surfaceColor={colors.surface}
+                        borderColor={colors.border}
+                        textColor={colors.secondaryText}
+                    />
+                </View>
+            )}
+
             {/* Verses Reading Content */}
             {settings.viewMode === 'arabic_only' ? (
                 <ScrollView
@@ -625,7 +658,16 @@ export default function SurahReaderScreen() {
                                                     : undefined
                                             }
                                         >
-                                            {item.ar}
+                                            {settings.showTajweed ? (
+                                                <TajweedSpans
+                                                    rawTajweed={getTajweedVerse(surah?.id ?? currentSurahNumber, item.n)}
+                                                    defaultText={item.ar}
+                                                    isDark={isDark}
+                                                    defaultColor={isBookmarked ? colors.primary : (arabicColor && arabicColor !== 'default' ? arabicColor : colors.text)}
+                                                />
+                                            ) : (
+                                                item.ar
+                                            )}
                                         </Text>
                                         <AyahMarker
                                             verseNumber={item.n}
@@ -999,7 +1041,7 @@ export default function SurahReaderScreen() {
                             </View>
 
                             {/* Show English Translation Toggle */}
-                            <View style={styles.toggleRow}>
+                            <View style={[styles.toggleRow, { borderBottomColor: colors.border }]}>
                                 <Text style={[styles.toggleLabel, { color: colors.text }]}>English Translation (Sahih)</Text>
                                 <Switch
                                     value={settings.showEnglish}
@@ -1007,6 +1049,39 @@ export default function SurahReaderScreen() {
                                     trackColor={{ false: colors.border, true: colors.primary }}
                                 />
                             </View>
+
+                            {/* Color-Coded Tajweed Toggle */}
+                            <View style={[styles.toggleRow, { borderBottomColor: colors.border }]}>
+                                <View style={{ flex: 1, paddingRight: 8 }}>
+                                    <Text style={[styles.toggleLabel, { color: colors.text }]}>
+                                        {isUrdu ? 'تجوید کے رنگ (Color-Coded Tajweed)' : 'Color-Coded Tajweed'}
+                                    </Text>
+                                    <Text style={[styles.toggleSubtext, { color: colors.secondaryText }]}>
+                                        {isUrdu ? 'غنہ، اخفاء، قلقلہ اور مد کے قواعد' : 'Highlights Ghunnah, Ikhfa, Qalqalah, and Madd'}
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={!!settings.showTajweed}
+                                    onValueChange={(val) => {
+                                        handleUpdateSettings({ showTajweed: val });
+                                        soundHapticService.triggerFeedback();
+                                    }}
+                                    trackColor={{ false: colors.border, true: colors.primary }}
+                                />
+                            </View>
+
+                            {/* Tajweed Legend Key in Settings Modal */}
+                            {settings.showTajweed && (
+                                <View style={styles.modalLegendWrap}>
+                                    <TajweedLegendBar
+                                        isDark={isDark}
+                                        isUrdu={isUrdu}
+                                        surfaceColor={isDark ? '#1e293b' : '#f8fafc'}
+                                        borderColor={colors.border}
+                                        textColor={colors.secondaryText}
+                                    />
+                                </View>
+                            )}
                         </ScrollView>
                     </Pressable>
                 </Pressable>
@@ -1321,6 +1396,19 @@ const styles = StyleSheet.create({
     toggleLabel: {
         fontSize: 14,
         fontWeight: '500',
+    },
+    toggleSubtext: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    topLegendWrap: {
+        paddingHorizontal: 16,
+        paddingTop: 4,
+        paddingBottom: 6,
+    },
+    modalLegendWrap: {
+        marginTop: 6,
+        marginBottom: 10,
     },
     fontPillScroll: {
         marginTop: 4,
