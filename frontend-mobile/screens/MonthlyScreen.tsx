@@ -829,7 +829,7 @@ export default function MonthlyScreen({ navigation }: any) {
                             <ActivityIndicator size="large" color={colors.primary} />
                         </View>
                     ) : (
-                        <View style={[styles.spreadsheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={[styles.spreadsheetContainer, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                             <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={styles.horizontalScroll}>
                                 <View>
                                     <View style={[styles.tableHeaderRow, { backgroundColor: colors.primary }]}>
@@ -901,6 +901,41 @@ export default function MonthlyScreen({ navigation }: any) {
                                             </View>
                                         );
                                     })}
+
+                                    {/* Excel-style Add Habit row at the end of the table */}
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.tableBodyRow,
+                                            styles.addHabitTableRow,
+                                            {
+                                                borderBottomColor: colors.border,
+                                                backgroundColor: isDark ? 'rgba(15, 41, 30, 0.25)' : '#F0FDF4',
+                                            },
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setAddHabitModalVisible(true);
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={[styles.habitNameBodyCell, styles.addHabitNameCell, { borderRightColor: colors.border, backgroundColor: 'transparent' }]}>
+                                            <Ionicons name="add-circle-outline" size={15} color={colors.primary} style={{ marginRight: 5 }} />
+                                            <Text style={[styles.addHabitRowText, { color: colors.primary, fontFamily: fonts.bold }]} numberOfLines={1}>
+                                                {isUrdu ? '+ نئی عادت شامل کریں' : '+ Add Custom Habit'}
+                                            </Text>
+                                        </View>
+                                        {daysInMonth.map((day) => (
+                                            <View
+                                                key={`add-day-${day}`}
+                                                style={[styles.matrixDataCell, { borderRightColor: colors.border, backgroundColor: 'transparent' }]}
+                                            >
+                                                <Ionicons name="add" size={11} color={isDark ? 'rgba(255,255,255,0.2)' : 'rgba(5, 150, 105, 0.35)'} />
+                                            </View>
+                                        ))}
+                                        <View style={[styles.metricBodyCell, { borderRightColor: colors.border, backgroundColor: 'transparent' }]} />
+                                        <View style={[styles.metricBodyCell, { borderRightColor: colors.border, backgroundColor: 'transparent' }]} />
+                                        <View style={[styles.metricBodyCell, { borderRightColor: colors.border, backgroundColor: 'transparent' }]} />
+                                    </TouchableOpacity>
                                 </View>
                             </ScrollView>
                         </View>
@@ -909,7 +944,7 @@ export default function MonthlyScreen({ navigation }: any) {
                     <Text style={[styles.summaryTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
                         {months[selectedMonth]} {selectedYear} {isUrdu ? 'مجموعی نماز کارکردگی' : 'Overall Salah Analytics'}
                     </Text>
-                    <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                         {!hasRecordsInMonth && (
                             <View style={[styles.emptyInlineBanner, { backgroundColor: isDark ? '#2D2415' : '#FEF3C7', borderColor: '#F59E0B' }]}>
                                 <Ionicons name="information-circle-outline" size={16} color="#D97706" />
@@ -997,39 +1032,6 @@ export default function MonthlyScreen({ navigation }: any) {
                                     {isUrdu
                                         ? `${months[selectedMonth]} ${selectedYear} کا مکمل ریکارڈ پی ڈی ایف یا تصویر کے طور پر ایکسپورٹ کریں`
                                         : `Export or share ${months[selectedMonth]} ${selectedYear} prayer matrix as clean PDF, image, or save to gallery`}
-                                </Text>
-                            </View>
-                        </View>
-                        <Ionicons name="chevron-forward" size={20} color={colors.primary} />
-                    </TouchableOpacity>
-
-                    {/* Add Custom Habit Shortcut Card */}
-                    <TouchableOpacity
-                        style={[
-                            styles.addCustomHabitCard,
-                            {
-                                backgroundColor: colors.surface,
-                                borderColor: colors.border,
-                            },
-                        ]}
-                        onPress={() => {
-                            soundHapticService.triggerFeedback();
-                            setAddHabitModalVisible(true);
-                        }}
-                        activeOpacity={0.85}
-                    >
-                        <View style={styles.addCustomHabitLeft}>
-                            <View style={[styles.addCustomHabitIconWrap, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
-                                <Ionicons name="add" size={22} color={colors.primary} />
-                            </View>
-                            <View style={{ flex: 1, marginLeft: 12 }}>
-                                <Text style={[styles.addCustomHabitTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 16.5 }]}>
-                                    {isUrdu ? 'نئی عادت شامل کریں' : 'Add Custom Habit'}
-                                </Text>
-                                <Text style={[styles.addCustomHabitSub, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]}>
-                                    {isUrdu
-                                        ? 'ماہانہ ٹریکر میں روزمرہ کی ذاتی عادت یا نفل عبادت شامل کریں'
-                                        : 'Track your personal daily deen goals or nafl habits in the monthly matrix'}
                                 </Text>
                             </View>
                         </View>
@@ -1609,7 +1611,17 @@ const styles = StyleSheet.create({
     monthPill: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 14, marginRight: 6 },
     monthPillText: { fontSize: 12 },
     loaderContainer: { height: 240, justifyContent: 'center', alignItems: 'center' },
-    spreadsheetContainer: { borderRadius: 12, borderWidth: 1, overflow: 'hidden', marginVertical: 12 },
+    spreadsheetContainer: {
+        borderRadius: 12,
+        borderWidth: 1,
+        overflow: 'hidden',
+        marginVertical: 12,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
+    },
     horizontalScroll: { paddingRight: 20 },
     tableHeaderRow: { flexDirection: 'row', height: 42, alignItems: 'center' },
     habitNameHeaderCell: { width: 140, paddingLeft: 10, justifyContent: 'center' },
@@ -1626,8 +1638,27 @@ const styles = StyleSheet.create({
     metricTotalText: { fontSize: 11 },
     metricPrayedText: { fontSize: 11 },
     metricMissedText: { fontSize: 11 },
+    addHabitTableRow: {
+        height: 38,
+    },
+    addHabitNameCell: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    addHabitRowText: {
+        fontSize: 10.5,
+    },
     summaryTitle: { fontSize: 14, marginVertical: 10, letterSpacing: 0.3 },
-    summaryCard: { borderRadius: 14, padding: 16, borderWidth: 1 },
+    summaryCard: {
+        borderRadius: 14,
+        padding: 16,
+        borderWidth: 1,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
+    },
     emptyInlineBanner: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1659,9 +1690,14 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         padding: 16,
         borderRadius: 14,
-        borderWidth: 1.5,
+        borderWidth: 1,
         marginTop: 16,
-        marginBottom: 12,
+        marginBottom: 28,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     exportPdfBannerLeft: {
         flexDirection: 'row',

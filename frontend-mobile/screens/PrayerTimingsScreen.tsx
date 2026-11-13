@@ -354,7 +354,7 @@ export default function PrayerTimingsScreen() {
                     }
                 >
                     {/* Location & Date Hero Card */}
-                    <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                         <View style={styles.locationRow}>
                             <View style={[styles.locationIconCircle, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE' }]}>
                                 <Ionicons name="location-outline" size={18} color={colors.primary} />
@@ -418,7 +418,7 @@ export default function PrayerTimingsScreen() {
                                             ? colors.primary
                                             : isForbidden
                                             ? (isDark ? '#422006' : '#FED7AA')
-                                            : colors.border,
+                                            : (isDark ? colors.border : 'rgba(15, 41, 30, 0.05)'),
                                         borderWidth: isActive ? 1.5 : 1,
                                     },
                                 ]}
@@ -559,6 +559,11 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         padding: 16,
         marginBottom: 16,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     locationRow: {
         flexDirection: 'row',
@@ -626,6 +631,12 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         padding: 14,
         marginBottom: 10,
+        borderWidth: 1,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     cardHeaderRow: {
         flexDirection: 'row',
@@ -690,3 +701,4 @@ const styles = StyleSheet.create({
         marginTop: 3,
     },
 });
+

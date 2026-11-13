@@ -849,7 +849,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     styles.azkarSplitCard,
                                     {
                                         backgroundColor: colors.surface,
-                                        borderColor: colors.border,
+                                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                         opacity: azkarCardPulse,
                                         transform: [{
                                             scale: azkarCardPulse.interpolate({
@@ -860,44 +860,54 @@ export default function DashboardScreen({ navigation }: any) {
                                     },
                                 ]}
                             >
-                                <TouchableOpacity
-                                    style={styles.azkarSplitTop}
-                                    onPress={() => toggleAzkar('morning')}
-                                    activeOpacity={0.7}
-                                >
-                                    <View
-                                        style={[
-                                            styles.checkbox,
-                                            { borderColor: colors.primary, backgroundColor: colors.surface },
-                                            azkar.morning && { backgroundColor: colors.primary },
-                                        ]}
-                                    >
-                                        {azkar.morning && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
-                                    </View>
-                                    <Text
-                                        style={[
-                                            styles.azkarSplitTitle,
-                                            { color: azkar.morning ? colors.primary : colors.text, fontFamily: azkar.morning ? fonts.bold : fonts.semiBold },
-                                            isUrdu && { fontSize: 15 },
-                                        ]}
-                                        numberOfLines={1}
-                                    >
-                                        {t('morningAzkar')}
-                                    </Text>
-                                </TouchableOpacity>
+                                <View style={styles.azkarCardContent}>
+                                    <View style={styles.azkarCardLeft}>
+                                        <Text
+                                            style={[
+                                                styles.azkarSplitTitle,
+                                                { color: azkar.morning ? colors.primary : colors.text, fontFamily: azkar.morning ? fonts.bold : fonts.semiBold },
+                                                isUrdu && { fontSize: 14.5 },
+                                            ]}
+                                            numberOfLines={1}
+                                        >
+                                            {t('morningAzkar')}
+                                        </Text>
 
-                                <TouchableOpacity
-                                    style={styles.azkarSplitBottomLink}
-                                    onPress={() => {
-                                        soundHapticService.triggerFeedback();
-                                        navigation.navigate('Azkar', { category: 'morning', initialCategory: 'morning', title: 'Morning Azkar' });
-                                    }}
-                                    activeOpacity={0.7}
-                                >
-                                    <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12 }]}>
-                                        {isUrdu ? 'ابھی پڑھیں ›' : 'Read Now ›'}
-                                    </Text>
-                                </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={styles.azkarSplitBottomLink}
+                                            onPress={() => {
+                                                soundHapticService.triggerFeedback();
+                                                navigation.navigate('Azkar', { category: 'morning', initialCategory: 'morning', title: 'Morning Azkar' });
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12 }]}>
+                                                {isUrdu ? 'ابھی پڑھیں ›' : 'Read Now ›'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    {/* Right Circular Checkbox matching Farz Prayer style */}
+                                    <TouchableOpacity
+                                        style={styles.azkarCheckboxTouch}
+                                        onPress={() => toggleAzkar('morning')}
+                                        activeOpacity={0.7}
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    >
+                                        <View
+                                            style={[
+                                                styles.azkarCircularCheckbox,
+                                                {
+                                                    borderColor: colors.primary,
+                                                    backgroundColor: colors.surface,
+                                                },
+                                                azkar.morning && { backgroundColor: colors.primary },
+                                            ]}
+                                        >
+                                            {azkar.morning && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                                        </View>
+                                    </TouchableOpacity>
+                                </View>
                             </Animated.View>
 
                             {/* Evening Azkar Card */}
@@ -906,7 +916,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     styles.azkarSplitCard,
                                     {
                                         backgroundColor: colors.surface,
-                                        borderColor: colors.border,
+                                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                         opacity: azkarCardPulse,
                                         transform: [{
                                             scale: azkarCardPulse.interpolate({
@@ -917,44 +927,54 @@ export default function DashboardScreen({ navigation }: any) {
                                     },
                                 ]}
                             >
-                                <TouchableOpacity
-                                    style={styles.azkarSplitTop}
-                                    onPress={() => toggleAzkar('evening')}
-                                    activeOpacity={0.7}
-                                >
-                                    <View
-                                        style={[
-                                            styles.checkbox,
-                                            { borderColor: colors.primary, backgroundColor: colors.surface },
-                                            azkar.evening && { backgroundColor: colors.primary },
-                                        ]}
-                                    >
-                                        {azkar.evening && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
-                                    </View>
-                                    <Text
-                                        style={[
-                                            styles.azkarSplitTitle,
-                                            { color: azkar.evening ? colors.primary : colors.text, fontFamily: azkar.evening ? fonts.bold : fonts.semiBold },
-                                            isUrdu && { fontSize: 15 },
-                                        ]}
-                                        numberOfLines={1}
-                                    >
-                                        {t('eveningAzkar')}
-                                    </Text>
-                                </TouchableOpacity>
+                                <View style={styles.azkarCardContent}>
+                                    <View style={styles.azkarCardLeft}>
+                                        <Text
+                                            style={[
+                                                styles.azkarSplitTitle,
+                                                { color: azkar.evening ? colors.primary : colors.text, fontFamily: azkar.evening ? fonts.bold : fonts.semiBold },
+                                                isUrdu && { fontSize: 14.5 },
+                                            ]}
+                                            numberOfLines={1}
+                                        >
+                                            {t('eveningAzkar')}
+                                        </Text>
 
-                                <TouchableOpacity
-                                    style={styles.azkarSplitBottomLink}
-                                    onPress={() => {
-                                        soundHapticService.triggerFeedback();
-                                        navigation.navigate('Azkar', { category: 'evening', initialCategory: 'evening', title: 'Evening Azkar' });
-                                    }}
-                                    activeOpacity={0.7}
-                                >
-                                    <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12 }]}>
-                                        {isUrdu ? 'ابھی پڑھیں ›' : 'Read Now ›'}
-                                    </Text>
-                                </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={styles.azkarSplitBottomLink}
+                                            onPress={() => {
+                                                soundHapticService.triggerFeedback();
+                                                navigation.navigate('Azkar', { category: 'evening', initialCategory: 'evening', title: 'Evening Azkar' });
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={[styles.azkarReadNowText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 12 }]}>
+                                                {isUrdu ? 'ابھی پڑھیں ›' : 'Read Now ›'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    {/* Right Circular Checkbox matching Farz Prayer style */}
+                                    <TouchableOpacity
+                                        style={styles.azkarCheckboxTouch}
+                                        onPress={() => toggleAzkar('evening')}
+                                        activeOpacity={0.7}
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    >
+                                        <View
+                                            style={[
+                                                styles.azkarCircularCheckbox,
+                                                {
+                                                    borderColor: colors.primary,
+                                                    backgroundColor: colors.surface,
+                                                },
+                                                azkar.evening && { backgroundColor: colors.primary },
+                                            ]}
+                                        >
+                                            {azkar.evening && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                                        </View>
+                                    </TouchableOpacity>
+                                </View>
                             </Animated.View>
                         </View>
 
@@ -970,7 +990,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     {
                                         width: gridCardWidth,
                                         backgroundColor: colors.surface,
-                                        borderColor: colors.border,
+                                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                     },
                                 ]}
                                 onPress={() => {
@@ -1001,7 +1021,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     {
                                         width: gridCardWidth,
                                         backgroundColor: colors.surface,
-                                        borderColor: colors.border,
+                                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                     },
                                 ]}
                                 onPress={() => {
@@ -1032,7 +1052,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     {
                                         width: gridCardWidth,
                                         backgroundColor: colors.surface,
-                                        borderColor: colors.border,
+                                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                     },
                                 ]}
                                 onPress={() => {
@@ -1063,7 +1083,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     {
                                         width: gridCardWidth,
                                         backgroundColor: colors.surface,
-                                        borderColor: colors.border,
+                                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                     },
                                 ]}
                                 onPress={() => {
@@ -1094,7 +1114,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     {
                                         width: gridCardWidth,
                                         backgroundColor: colors.surface,
-                                        borderColor: colors.border,
+                                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                     },
                                 ]}
                                 onPress={() => {
@@ -1125,7 +1145,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     {
                                         width: gridCardWidth,
                                         backgroundColor: colors.surface,
-                                        borderColor: colors.border,
+                                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                     },
                                 ]}
                                 onPress={() => {
@@ -1159,7 +1179,7 @@ export default function DashboardScreen({ navigation }: any) {
                                 styles.card,
                                 {
                                     backgroundColor: colors.surface,
-                                    borderColor: colors.border,
+                                    borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                                     opacity: habitCardPulse,
                                     transform: [{
                                         scale: habitCardPulse.interpolate({
@@ -1753,10 +1773,15 @@ const styles = StyleSheet.create({
         textDecorationLine: 'underline',
     },
     card: {
-        borderRadius: 12,
+        borderRadius: 14,
         padding: 14,
         borderWidth: 1,
         marginBottom: 8,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     checkboxRow: {
         flexDirection: 'row',
@@ -1941,6 +1966,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         minHeight: 90,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     prayerTileName: {
         fontSize: 12,
@@ -2027,23 +2057,43 @@ const styles = StyleSheet.create({
         flex: 1,
         borderRadius: 14,
         borderWidth: 1,
-        paddingVertical: 12,
-        paddingHorizontal: 12,
-        justifyContent: 'space-between',
-        minHeight: 78,
+        paddingVertical: 14,
+        paddingHorizontal: 14,
+        justifyContent: 'center',
+        minHeight: 82,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
-    azkarSplitTop: {
+    azkarCardContent: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        justifyContent: 'space-between',
+    },
+    azkarCardLeft: {
+        flex: 1,
+        marginRight: 8,
+        justifyContent: 'center',
     },
     azkarSplitTitle: {
-        fontSize: 13,
-        flex: 1,
+        fontSize: 13.5,
     },
     azkarSplitBottomLink: {
-        marginTop: 8,
+        marginTop: 6,
         alignSelf: 'flex-start',
+    },
+    azkarCircularCheckbox: {
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    azkarCheckboxTouch: {
+        padding: 2,
     },
     featureGridRow: {
         flexDirection: 'row',
@@ -2059,6 +2109,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         minHeight: 102,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     featureIconBadge: {
         width: 44,
@@ -2191,11 +2246,11 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         padding: 16,
         marginBottom: 16,
-        elevation: 1,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 3,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     lettersCardTopRow: {
         flexDirection: 'row',

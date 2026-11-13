@@ -1021,7 +1021,7 @@ export default function QazaScreen({ navigation }: any) {
                     </Text>
 
                     {/* Hero Progress Card (Curved card with ring and metrics) */}
-                    <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                         <View style={styles.heroTopRow}>
                             {/* Left Side: Circular Progress Indicator */}
                             <View style={styles.ringWrapper}>
@@ -1127,7 +1127,7 @@ export default function QazaScreen({ navigation }: any) {
                     </View>
 
                     {/* Week Glance Card (Last 7 Days Activity Dots) */}
-                    <View style={[styles.weekGlanceCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                    <View style={[styles.weekGlanceCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                         <View style={styles.weekGlanceHeaderRow}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                 <Ionicons name="calendar-outline" size={16} color={colors.primary} />
@@ -1203,7 +1203,7 @@ export default function QazaScreen({ navigation }: any) {
                                     key={prayer.key}
                                     style={[
                                         styles.gridCard,
-                                        { backgroundColor: colors.surface, borderColor: colors.border },
+                                        { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' },
                                     ]}
                                     activeOpacity={0.85}
                                     onPress={() => openDetailedModal(prayer)}
@@ -1897,6 +1897,11 @@ const styles = StyleSheet.create({
         padding: 16,
         borderWidth: 1,
         marginBottom: 8,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     heroTopRow: {
         flexDirection: 'row',
@@ -1998,6 +2003,11 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         marginBottom: 12,
         justifyContent: 'space-between',
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     weekGlanceCard: {
         marginHorizontal: 16,
@@ -2005,6 +2015,11 @@ const styles = StyleSheet.create({
         padding: 14,
         borderWidth: 1,
         marginBottom: 10,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     weekGlanceHeaderRow: {
         flexDirection: 'row',

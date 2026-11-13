@@ -119,3 +119,14 @@ export const DARK_COLORS: ThemeColors = {
 
 // Default backwards compatibility
 export const COLORS = LIGHT_COLORS;
+
+// Global Soft Elevation & 3D Tactile Card Depth
+export const SOFT_CARD_SHADOW = {
+    shadowColor: '#0F291E',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+};
+
+export const CARD_HAIRLINE_BORDER = 'rgba(15, 41, 30, 0.05)';

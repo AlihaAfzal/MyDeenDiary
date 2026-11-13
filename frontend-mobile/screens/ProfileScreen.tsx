@@ -770,10 +770,117 @@ export default function ProfileScreen({ navigation }: any) {
 
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
                     {/* =========================================================================
+                        TOP-LEVEL PREFERENCES: APP THEME & APP LANGUAGE
+                       ========================================================================= */}
+                    <View style={[styles.card, styles.topLevelCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
+                        {/* App Theme Controls */}
+                        <View style={styles.prefRow}>
+                            <View style={styles.prefTextCol}>
+                                <View style={styles.prefLabelRow}>
+                                    <Ionicons name="color-palette-outline" size={18} color={colors.primary} />
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                        {isUrdu ? 'ظاہری انداز (Theme)' : 'App Theme'}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                <TouchableOpacity
+                                    style={[
+                                        styles.themeSegment,
+                                        theme === 'light' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                    ]}
+                                    onPress={() => handleToggleTheme('light')}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.themeSegmentText,
+                                            { color: theme === 'light' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                        ]}
+                                    >
+                                        {isUrdu ? 'روشن' : 'Light'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[
+                                        styles.themeSegment,
+                                        theme === 'dark' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                    ]}
+                                    onPress={() => handleToggleTheme('dark')}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.themeSegmentText,
+                                            { color: theme === 'dark' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                        ]}
+                                    >
+                                        {isUrdu ? 'تاریک' : 'Dark'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
+                        <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                        {/* App Language Controls */}
+                        <View style={styles.prefRow}>
+                            <View style={styles.prefTextCol}>
+                                <View style={styles.prefLabelRow}>
+                                    <Ionicons name="globe-outline" size={18} color={colors.primary} />
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                        {isUrdu ? 'ایپ کی زبان (Language)' : 'App Language'}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                <TouchableOpacity
+                                    style={[
+                                        styles.themeSegment,
+                                        language === 'en' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                    ]}
+                                    onPress={() => handleToggleLanguage('en')}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.themeSegmentText,
+                                            { color: language === 'en' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                        ]}
+                                    >
+                                        English
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[
+                                        styles.themeSegment,
+                                        language === 'ur' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
+                                    ]}
+                                    onPress={() => handleToggleLanguage('ur')}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.themeSegmentText,
+                                            { color: language === 'ur' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
+                                        ]}
+                                    >
+                                        اردو
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </View>
+
+                    {/* =========================================================================
                         SECTION 1: ACCOUNT & PROFILE
                        ========================================================================= */}
                     <TouchableOpacity
-                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}
                         onPress={() => toggleSection('account')}
                         activeOpacity={0.7}
                     >
@@ -791,7 +898,7 @@ export default function ProfileScreen({ navigation }: any) {
                     </TouchableOpacity>
 
                     {expandedSections.account && (
-                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                             {/* Profile Header Row */}
                             <View style={styles.profileHeaderContent}>
                                 <TouchableOpacity
@@ -883,7 +990,7 @@ export default function ProfileScreen({ navigation }: any) {
                         SECTION 2: PRAYER TIMINGS & LOCATION
                        ========================================================================= */}
                     <TouchableOpacity
-                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}
                         onPress={() => toggleSection('timings')}
                         activeOpacity={0.7}
                     >
@@ -901,7 +1008,7 @@ export default function ProfileScreen({ navigation }: any) {
                     </TouchableOpacity>
 
                     {expandedSections.timings && (
-                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                             {/* Calculation Method */}
                             <View style={styles.prefSectionCol}>
                                 <View style={styles.prefLabelRow}>
@@ -1051,7 +1158,7 @@ export default function ProfileScreen({ navigation }: any) {
                         SECTION 3: ALERTS & REMINDERS
                        ========================================================================= */}
                     <TouchableOpacity
-                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}
                         onPress={() => toggleSection('alerts')}
                         activeOpacity={0.7}
                     >
@@ -1069,7 +1176,7 @@ export default function ProfileScreen({ navigation }: any) {
                     </TouchableOpacity>
 
                     {expandedSections.alerts && (
-                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                             {/* Prayer Adhan / Beep / Mute Mode */}
                             <View style={styles.prefSectionCol}>
                                 <View style={styles.prefLabelRow}>
@@ -1225,7 +1332,7 @@ export default function ProfileScreen({ navigation }: any) {
                         SECTION 4: QURAN & TYPOGRAPHY PREFERENCES
                        ========================================================================= */}
                     <TouchableOpacity
-                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}
                         onPress={() => toggleSection('quran')}
                         activeOpacity={0.7}
                     >
@@ -1243,7 +1350,7 @@ export default function ProfileScreen({ navigation }: any) {
                     </TouchableOpacity>
 
                     {expandedSections.quran && (
-                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                             {/* Fonts & Size Settings Link */}
                             <TouchableOpacity
                                 style={[styles.fontsSettingsBtn, { backgroundColor: colors.background, borderColor: colors.primary }]}
@@ -1412,7 +1519,7 @@ export default function ProfileScreen({ navigation }: any) {
                         SECTION 5: TASBEEH & AUDIO PREFERENCES
                        ========================================================================= */}
                     <TouchableOpacity
-                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}
                         onPress={() => toggleSection('tasbeeh')}
                         activeOpacity={0.7}
                     >
@@ -1430,7 +1537,7 @@ export default function ProfileScreen({ navigation }: any) {
                     </TouchableOpacity>
 
                     {expandedSections.tasbeeh && (
-                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                             {/* Tap Sound Type Preset */}
                             <View style={styles.prefSectionCol}>
                                 <View style={styles.prefLabelRow}>
@@ -1550,107 +1657,6 @@ export default function ProfileScreen({ navigation }: any) {
                                     thumbColor={hapticsEnabled ? colors.primary : '#FFFFFF'}
                                 />
                             </View>
-
-                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
-
-                            {/* App Theme Controls */}
-                            <View style={styles.prefRow}>
-                                <View style={styles.prefTextCol}>
-                                    <View style={styles.prefLabelRow}>
-                                        <Ionicons name="color-palette-outline" size={18} color={colors.primary} />
-                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                            {isUrdu ? 'ظاہری انداز (Theme)' : 'App Theme'}
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.themeSegment,
-                                            theme === 'light' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
-                                        ]}
-                                        onPress={() => handleToggleTheme('light')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.themeSegmentText,
-                                                { color: theme === 'light' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
-                                            ]}
-                                        >
-                                            {isUrdu ? 'روشن' : 'Light'}
-                                        </Text>
-                                    </TouchableOpacity>
-
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.themeSegment,
-                                            theme === 'dark' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
-                                        ]}
-                                        onPress={() => handleToggleTheme('dark')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.themeSegmentText,
-                                                { color: theme === 'dark' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
-                                            ]}
-                                        >
-                                            {isUrdu ? 'تاریک' : 'Dark'}
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-
-                            <View style={[styles.prefRow, { marginTop: 10 }]}>
-                                <View style={styles.prefTextCol}>
-                                    <View style={styles.prefLabelRow}>
-                                        <Ionicons name="globe-outline" size={18} color={colors.primary} />
-                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                            {isUrdu ? 'ایپ کی زبان (Language)' : 'App Language'}
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.themeSegment,
-                                            language === 'en' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
-                                        ]}
-                                        onPress={() => handleToggleLanguage('en')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.themeSegmentText,
-                                                { color: language === 'en' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
-                                            ]}
-                                        >
-                                            English
-                                        </Text>
-                                    </TouchableOpacity>
-
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.themeSegment,
-                                            language === 'ur' && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
-                                        ]}
-                                        onPress={() => handleToggleLanguage('ur')}
-                                        activeOpacity={0.8}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.themeSegmentText,
-                                                { color: language === 'ur' ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
-                                            ]}
-                                        >
-                                            اردو
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
                         </View>
                     )}
 
@@ -1658,7 +1664,7 @@ export default function ProfileScreen({ navigation }: any) {
                         SECTION 6: APP INFO & COMMUNITY
                        ========================================================================= */}
                     <TouchableOpacity
-                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        style={[styles.accordionHeader, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}
                         onPress={() => toggleSection('about')}
                         activeOpacity={0.7}
                     >
@@ -1717,26 +1723,6 @@ export default function ProfileScreen({ navigation }: any) {
                                         </Text>
                                         <Text style={[styles.rowSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
                                             {isUrdu ? 'اوپن سورس کمیونٹی اور مستند تحقیق' : 'Islamic scholarship verification & development team'}
-                                        </Text>
-                                    </View>
-                                </View>
-                                <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
-                            </TouchableOpacity>
-
-                            {/* Monthly Summary & PDF Export */}
-                            <TouchableOpacity
-                                style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                                onPress={handleOpenHistoryModal}
-                                activeOpacity={0.8}
-                            >
-                                <View style={styles.rowLeft}>
-                                    <Ionicons name="document-text-outline" size={20} color={colors.primary} />
-                                    <View>
-                                        <Text style={[styles.rowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                            {isUrdu ? 'ماہانہ رپورٹ اور پی ڈی ایف' : 'Monthly Summary & PDF'}
-                                        </Text>
-                                        <Text style={[styles.rowSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
-                                            {isUrdu ? 'ماہانہ عبادات کا ریکارڈ اور پی ڈی ایف محفوظ کریں' : 'Review attendance matrix and export clean PDF'}
                                         </Text>
                                     </View>
                                 </View>
@@ -2486,6 +2472,11 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         marginTop: 12,
         marginBottom: 8,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     accordionHeaderLeft: {
         flexDirection: 'row',
@@ -2564,6 +2555,15 @@ const styles = StyleSheet.create({
         padding: 16,
         borderWidth: 1,
         marginBottom: 8,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
+    },
+    topLevelCard: {
+        marginTop: 4,
+        marginBottom: 4,
     },
     inputLabel: { fontSize: 12, marginBottom: 6 },
     input: {
@@ -2759,6 +2759,11 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         borderWidth: 1,
         marginBottom: 10,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
     rowText: { fontSize: 14 },

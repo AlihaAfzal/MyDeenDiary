@@ -39,7 +39,7 @@ import {
 export default function QuranScreen() {
     const navigation = useNavigation<any>();
     const { colors, isDark } = useTheme();
-    const { isUrdu } = useLanguage();
+    const { isUrdu, fonts } = useLanguage();
     const { arabicFont, urduFont } = useArabic();
 
     // Default Dubai modern font for Arabic/Urdu Quran typography
@@ -219,7 +219,7 @@ export default function QuranScreen() {
                     styles.card,
                     {
                         backgroundColor: colors.surface,
-                        borderColor: colors.border,
+                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                     },
                 ]}
                 activeOpacity={0.7}
@@ -253,7 +253,7 @@ export default function QuranScreen() {
                             { color: colors.text },
                         ]}
                     >
-                        {item.id}. {item.name}
+                        {item.name}
                     </Text>
                     <Text
                         style={[
@@ -299,7 +299,7 @@ export default function QuranScreen() {
                     styles.card,
                     {
                         backgroundColor: colors.surface,
-                        borderColor: colors.border,
+                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
                         paddingVertical: 14,
                         paddingHorizontal: 16,
                     },
@@ -472,38 +472,44 @@ export default function QuranScreen() {
     };
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-            <StatusBar style={isDark ? 'light' : 'dark'} />
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+            <StatusBar style="light" />
 
-            {/* Top Navigation Header */}
-            <View style={[styles.topHeader, { borderBottomColor: colors.border }]}>
-                <TouchableOpacity
-                    style={[styles.backButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                    onPress={() => navigation.goBack()}
-                    activeOpacity={0.7}
-                >
-                    <Ionicons name="arrow-back" size={20} color={colors.text} />
-                </TouchableOpacity>
+            {/* Standard Top Header (56px, theme primary background) */}
+            <SafeAreaView style={{ backgroundColor: colors.primary }} edges={['top']}>
+                <View style={[styles.headerContainer, { backgroundColor: colors.primary }]}>
+                    <TouchableOpacity
+                        style={styles.headerIconButton}
+                        onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
+                        activeOpacity={0.7}
+                    >
+                        <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+                    </TouchableOpacity>
 
-                <View style={styles.headerTitleContainer}>
-                    <Text style={[styles.headerTitle, { color: colors.text }]}>The Quran</Text>
-                    <Text style={[styles.headerSubtitle, { color: colors.primary, fontFamily: quranDubaiFont }]}>
-                        القرآن الکریم
+                    <Text
+                        style={[
+                            styles.headerTitle,
+                            { fontFamily: fonts.bold, includeFontPadding: false },
+                            isUrdu && { fontSize: 21, lineHeight: 28 },
+                        ]}
+                        numberOfLines={1}
+                    >
+                        {isUrdu ? 'قرآن مجید' : 'The Quran'}
                     </Text>
-                </View>
 
-                <TouchableOpacity
-                    style={[styles.backButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                    onPress={() => setBookmarksModalVisible(true)}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                    <Ionicons name="ellipsis-vertical" size={18} color={colors.text} />
-                    {bookmarks.length > 0 && (
-                        <View style={[styles.headerBadgeDot, { backgroundColor: colors.primary }]} />
-                    )}
-                </TouchableOpacity>
-            </View>
+                    <TouchableOpacity
+                        style={styles.headerIconButton}
+                        onPress={() => setBookmarksModalVisible(true)}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                        <Ionicons name="bookmark-outline" size={22} color="#FFFFFF" />
+                        {bookmarks.length > 0 && (
+                            <View style={[styles.headerBadgeDot, { backgroundColor: '#F59E0B' }]} />
+                        )}
+                    </TouchableOpacity>
+                </View>
+            </SafeAreaView>
 
             {/* Search Input Bar */}
             <View style={styles.searchSection}>
@@ -850,13 +856,33 @@ export default function QuranScreen() {
                     />
                 </SafeAreaView>
             </Modal>
-        </SafeAreaView>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+    },
+    headerContainer: {
+        height: 56,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+    },
+    headerIconButton: {
+        width: 36,
+        height: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    headerTitle: {
+        fontSize: 18,
+        color: '#FFFFFF',
+        textAlign: 'center',
+        flex: 1,
+        paddingHorizontal: 8,
     },
     topHeader: {
         flexDirection: 'row',
@@ -876,11 +902,6 @@ const styles = StyleSheet.create({
     },
     headerTitleContainer: {
         alignItems: 'center',
-    },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        letterSpacing: 0.3,
     },
     headerSubtitle: {
         fontSize: 13,
@@ -1075,6 +1096,11 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         borderWidth: 1,
         marginBottom: 8,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     numberBadge: {
         width: 38,
