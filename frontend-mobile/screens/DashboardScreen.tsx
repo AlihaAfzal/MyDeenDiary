@@ -37,7 +37,8 @@ import { getDailyAyah } from '../data/dailyAyahs';
 import { getUnreadNotificationCount, registerNotificationReceivedListener } from '../services/notificationService';
 import SideDrawer from '../components/SideDrawer';
 import WalkthroughModal from '../components/WalkthroughModal';
-import TasbeehIcon from '../components/TasbeehIcon';
+import TasbihIcon from '../components/TasbihIcon';
+import QazaIcon from '../components/QazaIcon';
 import UnmarkedPrayersResolutionModal, {
     ALL_FARZ_PRAYERS,
     UnmarkedPrayerItem,
@@ -256,7 +257,7 @@ export default function DashboardScreen({ navigation }: any) {
             if (qazaResolvedRaw) {
                 try {
                     qazaResolved = JSON.parse(qazaResolvedRaw);
-                } catch {}
+                } catch { }
             }
 
             // A prayer slot is unmarked if it is neither prayed nor already logged as missed/qaza
@@ -351,8 +352,8 @@ export default function DashboardScreen({ navigation }: any) {
         try {
             const times = await calculateLivePrayerTimes(isUrdu);
             setPrayerTimesData(times);
-            scheduleDailyPrayerAlerts().catch(() => {});
-        } catch {}
+            scheduleDailyPrayerAlerts().catch(() => { });
+        } catch { }
 
         // Load today's saved reflection if available
         try {
@@ -370,7 +371,7 @@ export default function DashboardScreen({ navigation }: any) {
                     setTodayMood(undefined);
                 }
             }
-        } catch {}
+        } catch { }
 
         // Fetch cloud progress for today in background if logged in
         if (email) {
@@ -389,8 +390,8 @@ export default function DashboardScreen({ navigation }: any) {
                                 maghrib: prev.maghrib || !!d.maghrib,
                                 isha: prev.isha || !!d.isha,
                             };
-                            AsyncStorage.setItem(`todayPrayers_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => {});
-                            AsyncStorage.setItem(`todayPrayers_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                            AsyncStorage.setItem(`todayPrayers_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => { });
+                            AsyncStorage.setItem(`todayPrayers_${todayStr}`, JSON.stringify(merged)).catch(() => { });
                             return merged;
                         });
                         setAzkar((prev) => {
@@ -398,8 +399,8 @@ export default function DashboardScreen({ navigation }: any) {
                                 morning: prev.morning || !!d.morning_azkar,
                                 evening: prev.evening || !!d.evening_azkar,
                             };
-                            AsyncStorage.setItem(`todayAzkar_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => {});
-                            AsyncStorage.setItem(`todayAzkar_${todayStr}`, JSON.stringify(merged)).catch(() => {});
+                            AsyncStorage.setItem(`todayAzkar_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => { });
+                            AsyncStorage.setItem(`todayAzkar_${todayStr}`, JSON.stringify(merged)).catch(() => { });
                             return merged;
                         });
                         if (d.reflection_text && !reflection) {
@@ -407,7 +408,7 @@ export default function DashboardScreen({ navigation }: any) {
                         }
                     }
                 }
-            } catch {}
+            } catch { }
         }
     }, [isUrdu, reflection]);
 
@@ -452,7 +453,7 @@ export default function DashboardScreen({ navigation }: any) {
             try {
                 const times = await calculateLivePrayerTimes(isUrdu);
                 setPrayerTimesData(times);
-            } catch {}
+            } catch { }
         };
         const timer = setInterval(updateTimes, 60000);
         return () => clearInterval(timer);
@@ -523,7 +524,7 @@ export default function DashboardScreen({ navigation }: any) {
         setCustomHabits(updated);
 
         const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
-        await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => {});
+        await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
         await saveCustomHabitCheck(id, toggledVal, email);
     };
 
@@ -573,7 +574,7 @@ export default function DashboardScreen({ navigation }: any) {
                 reflList = [item, ...reflList];
             }
             await AsyncStorage.setItem(reflKey, JSON.stringify(reflList));
-        } catch {}
+        } catch { }
 
         if (userEmail) {
             try {
@@ -586,7 +587,7 @@ export default function DashboardScreen({ navigation }: any) {
                         reflection_text: reflection.trim(),
                     }),
                 });
-            } catch {}
+            } catch { }
         }
         setReflectionSaving(false);
         setUiMessage(isUrdu ? 'خط کامیابی سے محفوظ ہو گیا' : 'Letter saved successfully');
@@ -1026,7 +1027,7 @@ export default function DashboardScreen({ navigation }: any) {
                                     ]}
                                     numberOfLines={2}
                                 >
-                                    {isUrdu ? 'اللہ کے خطوط' : 'Letters to Allah'}
+                                    {isUrdu ? 'اللہ کو خطوط' : 'Letters to Allah'}
                                 </Text>
                             </TouchableOpacity>
 
@@ -1047,7 +1048,7 @@ export default function DashboardScreen({ navigation }: any) {
                                 activeOpacity={0.7}
                             >
                                 <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
-                                    <TasbeehIcon focused={false} size={22} color={colors.primary} />
+                                    <TasbihIcon size={24} color={colors.primary} strokeWidth={1.75} />
                                 </View>
                                 <Text
                                     style={[
@@ -1109,7 +1110,7 @@ export default function DashboardScreen({ navigation }: any) {
                                 activeOpacity={0.7}
                             >
                                 <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
-                                    <Ionicons name="refresh-circle-outline" size={22} color={colors.primary} />
+                                    <QazaIcon size={24} color={colors.primary} strokeWidth={1.75} />
                                 </View>
                                 <Text
                                     style={[
@@ -1474,8 +1475,8 @@ export default function DashboardScreen({ navigation }: any) {
                                                         ? '#22382C'
                                                         : '#EAF5EE'
                                                     : isDark
-                                                    ? '#1F2A24'
-                                                    : '#F9F7F3',
+                                                        ? '#1F2A24'
+                                                        : '#F9F7F3',
                                             },
                                         ]}
                                         onPress={() => {

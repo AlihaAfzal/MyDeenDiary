@@ -59,6 +59,7 @@ import {
     scheduleDailyCheckInReminder,
 } from './services/notificationService';
 import TasbeehIcon from './components/TasbeehIcon';
+import QazaIcon from './components/QazaIcon';
 
 // Prevent splash screen from auto-hiding before fonts are fully loaded
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -93,11 +94,12 @@ function TabNavigator() {
                 },
                 tabBarIcon: ({ focused, color }) => {
                     const iconSize = 23;
+                    if (route.name === 'Qaza') {
+                        return <QazaIcon focused={focused} size={iconSize} color={color} strokeWidth={1.75} />;
+                    }
                     let iconName: any;
                     if (route.name === 'Tracker' || route.name === 'Home') {
                         iconName = focused ? 'home' : 'home-outline';
-                    } else if (route.name === 'Qaza') {
-                        iconName = focused ? 'refresh-circle' : 'refresh-circle-outline';
                     } else if (route.name === 'Quran') {
                         iconName = focused ? 'book' : 'book-outline';
                     } else if (route.name === 'Azkar') {
