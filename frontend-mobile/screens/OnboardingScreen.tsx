@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
     View,
     Text,
@@ -9,237 +9,422 @@ import {
     Switch,
     TextInput,
     Dimensions,
+    ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
+import { Coordinates, CalculationMethod, Madhab, PrayerTimes } from 'adhan';
+import Svg, { Defs, LinearGradient, Stop, Rect, Circle, G, Polygon, Line, Path } from 'react-native-svg';
+
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
 import { scheduleDailyCheckInReminder } from '../services/notificationService';
+import { PRESET_CITY_COORDINATES } from '../services/prayerTimeService';
 
-const { width } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const CARD_WIDTH = Math.round(SCREEN_WIDTH * 0.84);
+const SPACING = 14;
+const SNAP_INTERVAL = CARD_WIDTH + SPACING;
+const SIDE_PADDING = (SCREEN_WIDTH - CARD_WIDTH) / 2;
 
-interface FocusArea {
+// Goal / Focus Area Option Interface
+interface GoalOption {
     id: string;
     titleEn: string;
     titleUr: string;
-    descEn: string;
-    descUr: string;
+    subEn: string;
+    subUr: string;
     icon: keyof typeof Ionicons.glyphMap;
 }
 
-const FOCUS_AREAS: FocusArea[] = [
+const ONBOARDING_GOALS: GoalOption[] = [
     {
         id: 'daily_prayers',
-        titleEn: 'Rebuild 5 Daily Prayers',
-        titleUr: 'پانچ وقت کی نمازوں کا قیام',
-        descEn: 'Track obligatory prayers, Sunnahs, and stay punctual',
-        descUr: '۵ فرض نمازوں اور سنتوں کی باقاعدگی اور بروقت ادائیگی',
-        icon: 'checkmark-circle-outline',
-    },
-    {
-        id: 'qaza_prayers',
-        titleEn: 'Recover Missed Qaza Prayers',
-        titleUr: 'قضا نمازوں کی تدریجی ادائیگی',
-        descEn: 'Calculate your historic backlog and fulfill them step by step',
-        descUr: 'ماضی کی قضا نمازوں کا حساب اور آسان تدریجی ادائیگی',
+        titleEn: 'Daily 5 Prayers',
+        titleUr: '۵ فرض نمازیں',
+        subEn: 'Punctuality & Habit',
+        subUr: 'باقاعدگی اور بروقت ادائیگی',
         icon: 'time-outline',
     },
     {
-        id: 'quran_surahs',
-        titleEn: 'Daily Quran and Surahs',
-        titleUr: 'روزانہ تلاوتِ قرآن اور مسنون سورتیں',
-        descEn: 'Read Surah Al-Mulk, Ya-Sin, Al-Waqiah, and Friday Al-Kahf',
-        descUr: 'سورۃ الملک، یٰس، الواقعہ، اور جمعہ کی مبارک سورۃ الکہف',
+        id: 'qaza_prayers',
+        titleEn: 'Qaza Fulfillment',
+        titleUr: 'قضا نمازوں کا حساب',
+        subEn: 'Step by Step Recovery',
+        subUr: 'آسان تدریجی ادائیگی',
+        icon: 'calendar-outline',
+    },
+    {
+        id: 'offline_quran',
+        titleEn: 'Offline Quran',
+        titleUr: 'آف لائن تلاوتِ قرآن',
+        subEn: 'Tajweed & Translations',
+        subUr: 'تجوید اور مستند تراجم',
         icon: 'book-outline',
     },
     {
-        id: 'daily_azkar',
-        titleEn: 'Morning and Evening Azkar',
-        titleUr: 'صبح و شام کے مسنون اذکار',
-        descEn: 'Recite authentic daily protection adhkar with tasbeeh counters',
-        descUr: 'صبح، شام اور مسنون دعائیں انٹرایکٹو تسبیح کاؤنٹر کے ساتھ',
-        icon: 'sunny-outline',
+        id: 'letters_to_allah',
+        titleEn: 'Letters to Allah',
+        titleUr: 'اللہ کے حضور خطوط',
+        subEn: 'Sacred Reflections',
+        subUr: 'قلبی مناجات اور دعائیں',
+        icon: 'create-outline',
     },
     {
-        id: 'letters_to_allah',
-        titleEn: 'Letters to Allah and Duas',
-        titleUr: 'اللہ کے حضور خطوط اور دلی مناجات',
-        descEn: 'Document sacred reflections, heartfelt prayers, and gratitude',
-        descUr: 'اپنے دلی جذبات، دعائیں اور شکرگزاری نجی خطوط کی صورت میں',
-        icon: 'mail-outline',
+        id: 'daily_azkar',
+        titleEn: 'Morning & Evening Azkar',
+        titleUr: 'صبح و شام کے اذکار',
+        subEn: 'Sunnah Adhkar & Tasbeeh',
+        subUr: 'مسنون دعائیں اور تسبیح',
+        icon: 'sparkles-outline',
+    },
+    {
+        id: 'monthly_habits',
+        titleEn: 'Monthly Habits & Log',
+        titleUr: 'ماہانہ جائزہ اور عادات',
+        subEn: 'Consistency Grid',
+        subUr: 'روحانی تسلسل کا گرڈ',
+        icon: 'grid-outline',
     },
 ];
 
-interface ConsistencyOption {
-    id: 'starting_fresh' | 'inconsistent' | 'consistent';
-    titleEn: string;
-    titleUr: string;
-    descEn: string;
-    descUr: string;
-    icon: keyof typeof Ionicons.glyphMap;
+const PRESET_CITIES = [
+    'Karachi',
+    'Lahore',
+    'Islamabad',
+    'Rawalpindi',
+    'Peshawar',
+    'Quetta',
+    'Multan',
+    'Faisalabad',
+    'London',
+    'Makkah',
+    'Madinah',
+    'Dubai',
+];
+
+/**
+ * Islamic 8-Point Geometric Star Watermark Component
+ */
+function IslamicStarWatermark({
+    size = 420,
+    strokeColor = '#0D5C3A',
+    opacity = 0.045,
+}: {
+    size?: number;
+    strokeColor?: string;
+    opacity?: number;
+}) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const rOuter = size * 0.45;
+    const rMid = size * 0.32;
+    const rInner = size * 0.19;
+    const rCore = size * 0.07;
+
+    const get8PointStar = (outerR: number, innerR: number) => {
+        const points: string[] = [];
+        for (let i = 0; i < 16; i++) {
+            const angle = (i * Math.PI) / 8 - Math.PI / 2;
+            const r = i % 2 === 0 ? outerR : innerR;
+            points.push(`${cx + r * Math.cos(angle)},${cy + r * Math.sin(angle)}`);
+        }
+        return points.join(' ');
+    };
+
+    return (
+        <Svg
+            width={size}
+            height={size}
+            viewBox={`0 0 ${size} ${size}`}
+            style={[
+                StyleSheet.absoluteFill,
+                {
+                    top: '50%',
+                    left: '50%',
+                    marginLeft: -size / 2,
+                    marginTop: -size / 2,
+                },
+            ]}
+            pointerEvents="none"
+        >
+            <G opacity={opacity} stroke={strokeColor} strokeWidth={1.5} fill="none">
+                <Circle cx={cx} cy={cy} r={rOuter} />
+                <Circle cx={cx} cy={cy} r={rMid} />
+                <Circle cx={cx} cy={cy} r={rInner} strokeDasharray="4, 4" />
+                <Circle cx={cx} cy={cy} r={rCore} fill={strokeColor} fillOpacity={0.2} />
+
+                <Polygon points={get8PointStar(rOuter, rMid * 1.05)} />
+                <Polygon points={get8PointStar(rMid, rInner * 1.05)} />
+
+                <Rect
+                    x={cx - rMid * 0.71}
+                    y={cy - rMid * 0.71}
+                    width={rMid * 1.42}
+                    height={rMid * 1.42}
+                />
+                <Rect
+                    x={cx - rMid * 0.71}
+                    y={cy - rMid * 0.71}
+                    width={rMid * 1.42}
+                    height={rMid * 1.42}
+                    transform={`rotate(45, ${cx}, ${cy})`}
+                />
+
+                {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => {
+                    const rad = (angle * Math.PI) / 180;
+                    const x1 = cx + rCore * Math.cos(rad);
+                    const y1 = cy + rCore * Math.sin(rad);
+                    const x2 = cx + rOuter * Math.cos(rad);
+                    const y2 = cy + rOuter * Math.sin(rad);
+                    return <Line key={`ray-${angle}`} x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth={1} />;
+                })}
+            </G>
+        </Svg>
+    );
 }
 
-const CONSISTENCY_OPTIONS: ConsistencyOption[] = [
-    {
-        id: 'starting_fresh',
-        titleEn: 'Starting Fresh',
-        titleUr: 'نئی شروعات',
-        descEn: 'Building the habit from the beginning',
-        descUr: 'نماز کی بنیاد اور معمول ازسرنو قائم کرنا',
-        icon: 'leaf-outline',
-    },
-    {
-        id: 'inconsistent',
-        titleEn: 'Inconsistent',
-        titleUr: 'کبھی کبھار',
-        descEn: 'Praying occasionally and working toward five daily prayers',
-        descUr: 'وقتاً فوقتاً نماز ادا کرنا اور پانچوں نمازوں کے لیے کوشاں ہونا',
-        icon: 'pulse-outline',
-    },
-    {
-        id: 'consistent',
-        titleEn: 'Consistent',
-        titleUr: 'مستقل پابندی',
-        descEn: 'Praying regularly and focusing on punctuality',
-        descUr: 'باقاعدگی سے ادا کرنا اور بروقت تکبیرِ اولیٰ پر توجہ دینا',
-        icon: 'shield-checkmark-outline',
-    },
-];
+/**
+ * Minimalist Crescent & Open Book SVG Outline Emblem
+ */
+function CrescentBookEmblem({
+    size = 96,
+    primaryColor = '#0D5C3A',
+    accentColor = '#10B981',
+}: {
+    size?: number;
+    primaryColor?: string;
+    accentColor?: string;
+}) {
+    return (
+        <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
+            {/* Soft decorative backdrop */}
+            <Circle cx="50" cy="50" r="46" stroke={accentColor} strokeWidth="1" strokeDasharray="3, 3" opacity={0.35} />
+            <Circle cx="50" cy="50" r="42" fill={accentColor} fillOpacity={0.08} />
 
-const PRESET_CITIES = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Peshawar', 'Quetta', 'Multan', 'London'];
+            {/* Crescent Moon Wrapping the Left */}
+            <Path
+                d="M48 18 C28 18 16 34 16 52 C16 70 30 84 48 84 C38 78 30 66 30 52 C30 36 38 24 48 18 Z"
+                stroke={primaryColor}
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill={primaryColor}
+                fillOpacity={0.12}
+            />
 
-type AlertMode = 'Tone' | 'Vibrate' | 'Silent';
+            {/* Open Holy Quran Book */}
+            <Path
+                d="M50 68 C44 65 38 65 34 67 L34 46 C38 44 44 44 50 47 Z"
+                stroke={primaryColor}
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="#FFFFFF"
+                fillOpacity={0.85}
+            />
+            <Path
+                d="M50 68 C56 65 62 65 66 67 L66 46 C62 44 56 44 50 47 Z"
+                stroke={primaryColor}
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="#FFFFFF"
+                fillOpacity={0.85}
+            />
+            <Line x1="50" y1="47" x2="50" y2="72" stroke={primaryColor} strokeWidth="2.2" strokeLinecap="round" />
 
-const PRAYER_NAMES = [
-    { key: 'fajr', labelEn: 'Fajr', labelUr: 'فجر' },
-    { key: 'dhuhr', labelEn: 'Dhuhr', labelUr: 'ظہر' },
-    { key: 'asr', labelEn: 'Asr', labelUr: 'عصر' },
-    { key: 'maghrib', labelEn: 'Maghrib', labelUr: 'مغرب' },
-    { key: 'isha', labelEn: 'Isha', labelUr: 'عشاء' },
-];
+            {/* Bookmark Ribbon */}
+            <Path
+                d="M50 70 L50 78 L53 75 L56 78 L56 70"
+                stroke={accentColor}
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill={accentColor}
+                fillOpacity={0.35}
+            />
+
+            {/* Radiant Mini Star */}
+            <Path
+                d="M50 28 L52 33 L57 35 L52 37 L50 42 L48 37 L43 35 L48 33 Z"
+                fill={accentColor}
+                stroke={primaryColor}
+                strokeWidth="1"
+                strokeLinejoin="round"
+            />
+        </Svg>
+    );
+}
+
+/**
+ * Format minutes into 12-hour AM/PM string (e.g. 09:30 PM)
+ */
+function formatTimeFromMinutes(minutes: number): string {
+    const total = ((minutes % (24 * 60)) + 24 * 60) % (24 * 60);
+    const h24 = Math.floor(total / 60);
+    const mins = total % 60;
+    const period = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = h24 % 12 || 12;
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    return `${pad(h12)}:${pad(mins)} ${period}`;
+}
+
+/**
+ * Helper to calculate live Fajr & Maghrib preview
+ */
+function calculatePreviewTimes(
+    cityName: string,
+    madhabKey: 'hanafi' | 'standard'
+): { fajr: string; maghrib: string } {
+    try {
+        const coord = PRESET_CITY_COORDINATES[cityName] || PRESET_CITY_COORDINATES.Karachi;
+        const coords = new Coordinates(coord.latitude, coord.longitude);
+        const params = CalculationMethod.Karachi();
+        params.madhab = madhabKey === 'hanafi' ? Madhab.Hanafi : Madhab.Shafi;
+        const pt = new PrayerTimes(coords, new Date(), params);
+
+        const format = (d: Date) => {
+            let h = d.getHours();
+            const m = d.getMinutes();
+            const period = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+            return `${pad(h)}:${pad(m)} ${period}`;
+        };
+
+        return {
+            fajr: format(pt.fajr),
+            maghrib: format(pt.maghrib),
+        };
+    } catch {
+        return { fajr: '05:28 AM', maghrib: '05:45 PM' };
+    }
+}
 
 export default function OnboardingScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
     const { isUrdu, fonts } = useLanguage();
 
-    const [currentStep, setCurrentStep] = useState<number>(1);
+    const [activeIndex, setActiveIndex] = useState<number>(0);
+    const scrollX = useRef(new Animated.Value(0)).current;
+    const flatListRef = useRef<any>(null);
 
-    // Screen 1: Focus Areas
-    const [selectedFocus, setSelectedFocus] = useState<string[]>(['daily_prayers']);
+    // Screen 2 State: Selected Goals (multi-select)
+    const [selectedGoals, setSelectedGoals] = useState<string[]>([
+        'daily_prayers',
+        'qaza_prayers',
+        'offline_quran',
+    ]);
 
-    // Screen 2: Consistency Baseline
-    const [consistency, setConsistency] = useState<'starting_fresh' | 'inconsistent' | 'consistent'>('inconsistent');
-
-    // Screen 3: Prayer Timings & Location
-    const [autoLocation, setAutoLocation] = useState<boolean>(true);
+    // Screen 3 State: Location & Prayer Calculation
     const [selectedCity, setSelectedCity] = useState<string>('Karachi');
-    const [customCityInput, setCustomCityInput] = useState<string>('');
-    const [showCityInput, setShowCityInput] = useState<boolean>(false);
+    const [autoLocation, setAutoLocation] = useState<boolean>(true);
     const [asrMethod, setAsrMethod] = useState<'hanafi' | 'standard'>('hanafi');
+    const [isLocating, setIsLocating] = useState<boolean>(false);
+    const [customCityInput, setCustomCityInput] = useState<string>('');
+    const [showCustomInput, setShowCustomInput] = useState<boolean>(false);
 
-    // Screen 4: Notification Style & Alerts
-    const [prayerAlerts, setPrayerAlerts] = useState<Record<string, AlertMode>>({
-        fajr: 'Tone',
-        dhuhr: 'Tone',
-        asr: 'Tone',
-        maghrib: 'Tone',
-        isha: 'Tone',
-    });
+    // Screen 4 State: Daily Reminders
     const [morningAzkarReminder, setMorningAzkarReminder] = useState<boolean>(true);
-    const [fridayKahfReminder, setFridayKahfReminder] = useState<boolean>(true);
-
-    // Screen 5: Nightly Review Time
+    const [eveningAzkarReminder, setEveningAzkarReminder] = useState<boolean>(true);
+    const [dailyCheckInEnabled, setDailyCheckInEnabled] = useState<boolean>(true);
     const [reviewTimeMinutes, setReviewTimeMinutes] = useState<number>(21 * 60 + 30); // 09:30 PM default
 
-    // Animation Controllers
-    const fadeAnim = useRef(new Animated.Value(1)).current;
-    const slideAnim = useRef(new Animated.Value(0)).current;
+    // Live prayer preview for Screen 3
+    const liveTimes = useMemo(() => {
+        return calculatePreviewTimes(selectedCity, asrMethod);
+    }, [selectedCity, asrMethod]);
 
-    const transitionToStep = (nextStep: number, direction: 'forward' | 'backward' = 'forward') => {
+    // Carousel Navigation Handlers
+    const goToSlide = (index: number) => {
+        if (index < 0 || index > 4) return;
         soundHapticService.triggerFeedback();
-        const slideOffset = direction === 'forward' ? 30 : -30;
-
-        Animated.parallel([
-            Animated.timing(fadeAnim, {
-                toValue: 0,
-                duration: 120,
-                useNativeDriver: true,
-            }),
-            Animated.timing(slideAnim, {
-                toValue: -slideOffset,
-                duration: 120,
-                useNativeDriver: true,
-            }),
-        ]).start(() => {
-            setCurrentStep(nextStep);
-            slideAnim.setValue(slideOffset);
-
-            Animated.parallel([
-                Animated.timing(fadeAnim, {
-                    toValue: 1,
-                    duration: 180,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(slideAnim, {
-                    toValue: 0,
-                    duration: 180,
-                    useNativeDriver: true,
-                }),
-            ]).start();
+        flatListRef.current?.scrollToOffset({
+            offset: index * SNAP_INTERVAL,
+            animated: true,
         });
+        setActiveIndex(index);
     };
 
-    const toggleFocus = (id: string) => {
-        soundHapticService.triggerFeedback();
-        setSelectedFocus((prev) =>
-            prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-        );
-    };
-
-    const toggleAllFocus = () => {
-        soundHapticService.triggerFeedback();
-        if (selectedFocus.length === FOCUS_AREAS.length) {
-            setSelectedFocus([]);
-        } else {
-            setSelectedFocus(FOCUS_AREAS.map((f) => f.id));
+    const handleMomentumScrollEnd = (e: any) => {
+        const offsetX = e.nativeEvent.contentOffset.x;
+        const index = Math.round(offsetX / SNAP_INTERVAL);
+        if (index >= 0 && index < 5 && index !== activeIndex) {
+            setActiveIndex(index);
+            soundHapticService.triggerFeedback();
         }
     };
 
-    const formatReviewTime = (minutes: number) => {
-        const totalMinutes = ((minutes % (24 * 60)) + (24 * 60)) % (24 * 60);
-        const hours24 = Math.floor(totalMinutes / 60);
-        const mins = totalMinutes % 60;
-        const period = hours24 >= 12 ? 'PM' : 'AM';
-        const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
-        const formattedHours = hours12 < 10 ? `0${hours12}` : `${hours12}`;
-        const formattedMins = mins < 10 ? `0${mins}` : `${mins}`;
-        return `${formattedHours}:${formattedMins} ${period}`;
-    };
-
-    const adjustReviewTime = (delta: number) => {
+    // Toggle Goal Selection
+    const toggleGoal = (id: string) => {
         soundHapticService.triggerFeedback();
-        setReviewTimeMinutes((prev) => prev + delta);
+        setSelectedGoals((prev) => {
+            if (prev.includes(id)) {
+                if (prev.length === 1) return prev; // Keep at least one
+                return prev.filter((item) => item !== id);
+            }
+            return [...prev, id];
+        });
     };
 
+    const toggleAllGoals = () => {
+        soundHapticService.triggerFeedback();
+        if (selectedGoals.length === ONBOARDING_GOALS.length) {
+            setSelectedGoals(['daily_prayers']);
+        } else {
+            setSelectedGoals(ONBOARDING_GOALS.map((g) => g.id));
+        }
+    };
+
+    // Auto-detect GPS
+    const handleAutoDetectGPS = async () => {
+        soundHapticService.triggerFeedback();
+        setIsLocating(true);
+        try {
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            if (status === 'granted') {
+                const pos = await Location.getCurrentPositionAsync({
+                    accuracy: Location.Accuracy.Balanced,
+                });
+                const [geo] = await Location.reverseGeocodeAsync({
+                    latitude: pos.coords.latitude,
+                    longitude: pos.coords.longitude,
+                });
+                const detected = geo?.city || geo?.subregion || geo?.region || 'Karachi';
+                setSelectedCity(detected);
+                setAutoLocation(true);
+                setShowCustomInput(false);
+            }
+        } catch {
+            // Non-blocking fallback
+        } finally {
+            setIsLocating(false);
+        }
+    };
+
+    // Complete Onboarding
     const handleSaveAndProceed = async () => {
         soundHapticService.triggerFeedback();
         try {
             await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
             await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
-            await AsyncStorage.setItem('userOnboardingGoals', JSON.stringify(selectedFocus));
-            await AsyncStorage.setItem('userConsistencyBaseline', consistency);
+            await AsyncStorage.setItem('userOnboardingGoals', JSON.stringify(selectedGoals));
             await AsyncStorage.setItem('prayerCity', selectedCity);
             await AsyncStorage.setItem('autoLocation', String(autoLocation));
             await AsyncStorage.setItem('asrMethod', asrMethod);
-            await AsyncStorage.setItem('prayerAlertModes', JSON.stringify(prayerAlerts));
             await AsyncStorage.setItem('morningAzkarReminder', String(morningAzkarReminder));
-            await AsyncStorage.setItem('fridayKahfReminder', String(fridayKahfReminder));
-            await AsyncStorage.setItem('dailyCheckInTime', formatReviewTime(reviewTimeMinutes));
-            await AsyncStorage.setItem('dailyCheckInEnabled', 'true');
-            await scheduleDailyCheckInReminder().catch(() => {});
+            await AsyncStorage.setItem('eveningAzkarReminder', String(eveningAzkarReminder));
+            await AsyncStorage.setItem('dailyCheckInTime', formatTimeFromMinutes(reviewTimeMinutes));
+            await AsyncStorage.setItem('dailyCheckInEnabled', String(dailyCheckInEnabled));
+
+            if (dailyCheckInEnabled) {
+                await scheduleDailyCheckInReminder().catch(() => {});
+            }
 
             navigation.replace('MainHub');
         } catch {
@@ -247,6 +432,7 @@ export default function OnboardingScreen({ navigation }: any) {
         }
     };
 
+    // Skip to main hub
     const handleSkip = async () => {
         soundHapticService.triggerFeedback();
         try {
@@ -259,845 +445,969 @@ export default function OnboardingScreen({ navigation }: any) {
         }
     };
 
-    const isStep1Valid = selectedFocus.length > 0;
+    // =========================================================================
+    // SLIDE RENDERERS
+    // =========================================================================
 
-    return (
-        <View style={[styles.fullBackground, { backgroundColor: isDark ? '#121815' : '#FAF8F5' }]}>
-            <StatusBar style={isDark ? 'light' : 'dark'} />
-            <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right', 'bottom']}>
-                {/* Header Row: Back (steps 2-5), Progress Indicator, and Skip */}
-                <View style={styles.headerRow}>
-                    <View style={styles.headerLeft}>
-                        {currentStep > 1 ? (
+    // Slide 1: Welcome Screen
+    const renderSlide1 = () => (
+        <View style={styles.slideContent}>
+            <View style={styles.slideHeaderCenter}>
+                <View style={styles.emblemWrapper}>
+                    <CrescentBookEmblem
+                        size={96}
+                        primaryColor={colors.primary}
+                        accentColor="#10B981"
+                    />
+                </View>
+
+                <Text
+                    style={[
+                        styles.welcomeTitle,
+                        { color: colors.text, fontFamily: fonts.bold },
+                        isUrdu && { fontSize: 24, textAlign: 'center' },
+                    ]}
+                >
+                    {isUrdu ? 'مائی دین ڈائری میں خوش آمدید' : 'Welcome to My Deen Diary'}
+                </Text>
+
+                <Text
+                    style={[
+                        styles.welcomeSubtitle,
+                        { color: colors.secondaryText, fontFamily: fonts.regular },
+                        isUrdu && { fontSize: 14, textAlign: 'center' },
+                    ]}
+                >
+                    {isUrdu
+                        ? 'روزمرہ نمازوں، تلاوتِ قرآن اور قلبی مناجات کے لیے ایک پرسکون اور اشتہارات سے پاک ہم سفر۔'
+                        : 'A calm, distraction-free companion to nurture your daily Salah, Quran recitation, and private reflections.'}
+                </Text>
+
+                {/* Serene Trust Badges */}
+                <View style={styles.trustBadgesRow}>
+                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: colors.border }]}>
+                        <Ionicons name="shield-checkmark-outline" size={14} color={colors.primary} />
+                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                            {isUrdu ? '۱۰۰٪ محفوظ' : '100% Private'}
+                        </Text>
+                    </View>
+
+                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: colors.border }]}>
+                        <Ionicons name="cloud-offline-outline" size={14} color={colors.primary} />
+                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                            {isUrdu ? 'مکمل آف لائن' : 'Offline Ready'}
+                        </Text>
+                    </View>
+
+                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: colors.border }]}>
+                        <Ionicons name="sparkles-outline" size={14} color={colors.primary} />
+                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                            {isUrdu ? 'بغیر اشتہارات' : 'Zero Ads'}
+                        </Text>
+                    </View>
+                </View>
+            </View>
+
+            <TouchableOpacity
+                style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
+                onPress={() => goToSlide(1)}
+                activeOpacity={0.88}
+            >
+                <Text style={[styles.primaryActionBtnText, { fontFamily: fonts.bold }]}>
+                    {isUrdu ? 'سیٹ اپ شروع کریں' : 'Begin Setup'}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
+            </TouchableOpacity>
+        </View>
+    );
+
+    // Slide 2: What Brings You Here (Goals)
+    const renderSlide2 = () => (
+        <View style={styles.slideContent}>
+            <View style={{ flex: 1 }}>
+                <View style={styles.slideHeader}>
+                    <Text
+                        style={[
+                            styles.slideTitle,
+                            { color: colors.text, fontFamily: fonts.bold },
+                            isUrdu && { textAlign: 'right', fontSize: 20 },
+                        ]}
+                    >
+                        {isUrdu ? 'آپ کا بنیادی مقصد کیا ہے؟' : 'What brings you here?'}
+                    </Text>
+                    <Text
+                        style={[
+                            styles.slideSubtext,
+                            { color: colors.secondaryText, fontFamily: fonts.regular },
+                            isUrdu && { textAlign: 'right', fontSize: 13 },
+                        ]}
+                    >
+                        {isUrdu
+                            ? 'جن امور پر آپ توجہ دینا چاہتے ہیں ان کا انتخاب فرمائیں۔ ہم ایپ کو آپ کے مطابق ترتیب دیں گے۔'
+                            : 'Select the areas you want to focus on. We will tailor your experience around them.'}
+                    </Text>
+                </View>
+
+                {/* Select All Quick Button */}
+                <View style={styles.filterTopBar}>
+                    <TouchableOpacity onPress={toggleAllGoals} activeOpacity={0.7}>
+                        <Text style={[styles.selectAllText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                            {selectedGoals.length === ONBOARDING_GOALS.length
+                                ? isUrdu
+                                    ? 'انتخاب تبدیل کریں'
+                                    : 'Reset Selection'
+                                : isUrdu
+                                ? 'سب منتخب کریں'
+                                : 'Select All'}
+                        </Text>
+                    </TouchableOpacity>
+                    <Text style={[styles.selectionCountText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                        {selectedGoals.length} {isUrdu ? 'منتخب' : 'selected'}
+                    </Text>
+                </View>
+
+                {/* 2-Column Selectable Cards */}
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.goalsGrid}>
+                    {ONBOARDING_GOALS.map((goal) => {
+                        const isSelected = selectedGoals.includes(goal.id);
+                        return (
                             <TouchableOpacity
-                                style={styles.backButton}
-                                onPress={() => transitionToStep(currentStep - 1, 'backward')}
+                                key={goal.id}
+                                style={[
+                                    styles.goalCard,
+                                    {
+                                        backgroundColor: isSelected
+                                            ? isDark
+                                                ? '#1E2D25'
+                                                : '#EDF5F0'
+                                            : isDark
+                                            ? '#19241E'
+                                            : '#FAF8F5',
+                                        borderColor: isSelected
+                                            ? colors.primary
+                                            : isDark
+                                            ? '#283830'
+                                            : '#E6EAE7',
+                                    },
+                                ]}
+                                onPress={() => toggleGoal(goal.id)}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.goalCardTopRow}>
+                                    <View
+                                        style={[
+                                            styles.goalIconCircle,
+                                            {
+                                                backgroundColor: isSelected
+                                                    ? colors.primary
+                                                    : isDark
+                                                    ? '#25352C'
+                                                    : '#ECE8DF',
+                                            },
+                                        ]}
+                                    >
+                                        <Ionicons
+                                            name={goal.icon}
+                                            size={17}
+                                            color={isSelected ? '#FFFFFF' : colors.secondaryText}
+                                        />
+                                    </View>
+                                    <View
+                                        style={[
+                                            styles.checkboxCircle,
+                                            {
+                                                borderColor: isSelected
+                                                    ? colors.primary
+                                                    : isDark
+                                                    ? '#394B41'
+                                                    : '#D0CAC0',
+                                                backgroundColor: isSelected ? colors.primary : 'transparent',
+                                            },
+                                        ]}
+                                    >
+                                        {isSelected && (
+                                            <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                                        )}
+                                    </View>
+                                </View>
+
+                                <Text
+                                    style={[
+                                        styles.goalTitle,
+                                        { color: colors.text, fontFamily: fonts.semiBold },
+                                        isUrdu && { textAlign: 'right', fontSize: 13 },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {isUrdu ? goal.titleUr : goal.titleEn}
+                                </Text>
+                                <Text
+                                    style={[
+                                        styles.goalSub,
+                                        { color: colors.secondaryText, fontFamily: fonts.regular },
+                                        isUrdu && { textAlign: 'right', fontSize: 11 },
+                                    ]}
+                                    numberOfLines={2}
+                                >
+                                    {isUrdu ? goal.subUr : goal.subEn}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </ScrollView>
+            </View>
+
+            <TouchableOpacity
+                style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
+                onPress={() => goToSlide(2)}
+                activeOpacity={0.88}
+            >
+                <Text style={[styles.primaryActionBtnText, { fontFamily: fonts.bold }]}>
+                    {isUrdu ? 'جاری رکھیں' : 'Continue'}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
+            </TouchableOpacity>
+        </View>
+    );
+
+    // Slide 3: Location & Prayer Calculation
+    const renderSlide3 = () => (
+        <View style={styles.slideContent}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+                <View style={styles.slideHeader}>
+                    <Text
+                        style={[
+                            styles.slideTitle,
+                            { color: colors.text, fontFamily: fonts.bold },
+                            isUrdu && { textAlign: 'right', fontSize: 20 },
+                        ]}
+                    >
+                        {isUrdu ? 'اوقاتِ نماز کا درست حساب' : 'Accurate Prayer Timings'}
+                    </Text>
+                    <Text
+                        style={[
+                            styles.slideSubtext,
+                            { color: colors.secondaryText, fontFamily: fonts.regular },
+                            isUrdu && { textAlign: 'right', fontSize: 13 },
+                        ]}
+                    >
+                        {isUrdu
+                            ? 'درست اوقات اور قبلہ رخ کے لیے اپنا شہر اور فقہی طریقہ منتخب فرمائیں۔'
+                            : 'Set your city and juristic method for exact daily timings and Qibla direction.'}
+                    </Text>
+                </View>
+
+                {/* Auto-Detect GPS Button */}
+                <TouchableOpacity
+                    style={[
+                        styles.gpsDetectBtn,
+                        {
+                            borderColor: autoLocation ? colors.primary : isDark ? '#283830' : '#E6EAE7',
+                            backgroundColor: autoLocation ? (isDark ? '#1E2D25' : '#EDF5F0') : isDark ? '#19241E' : '#FAF8F5',
+                        },
+                    ]}
+                    onPress={handleAutoDetectGPS}
+                    activeOpacity={0.75}
+                >
+                    <View style={styles.gpsDetectLeft}>
+                        <View style={[styles.gpsIconCircle, { backgroundColor: colors.primary }]}>
+                            {isLocating ? (
+                                <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                                <Ionicons name="location-outline" size={18} color="#FFFFFF" />
+                            )}
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 10 }}>
+                            <Text style={[styles.gpsDetectTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                {isUrdu ? 'خودکار مقام کی تلاش (GPS)' : 'Auto-Detect Location (GPS)'}
+                            </Text>
+                            <Text style={[styles.gpsDetectSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                {selectedCity} {autoLocation ? '(Active)' : ''}
+                            </Text>
+                        </View>
+                    </View>
+                    <Ionicons
+                        name={autoLocation ? 'checkmark-circle' : 'radio-button-off-outline'}
+                        size={20}
+                        color={autoLocation ? colors.primary : colors.secondaryText}
+                    />
+                </TouchableOpacity>
+
+                {/* Preset Cities Picker */}
+                <Text style={[styles.inputSectionLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                    {isUrdu ? 'شہر کا انتخاب:' : 'Select City:'}
+                </Text>
+                <View style={styles.cityPillsWrap}>
+                    {PRESET_CITIES.map((c) => {
+                        const isCurrent = selectedCity === c;
+                        return (
+                            <TouchableOpacity
+                                key={c}
+                                style={[
+                                    styles.cityPill,
+                                    {
+                                        backgroundColor: isCurrent
+                                            ? colors.primary
+                                            : isDark
+                                            ? '#19241E'
+                                            : '#FAF8F5',
+                                        borderColor: isCurrent
+                                            ? colors.primary
+                                            : isDark
+                                            ? '#283830'
+                                            : '#E6EAE7',
+                                    },
+                                ]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    setSelectedCity(c);
+                                    setAutoLocation(false);
+                                    setShowCustomInput(false);
+                                }}
                                 activeOpacity={0.7}
                             >
-                                <Ionicons name="arrow-back" size={20} color={colors.text} />
+                                <Text
+                                    style={[
+                                        styles.cityPillText,
+                                        {
+                                            color: isCurrent ? '#FFFFFF' : colors.text,
+                                            fontFamily: isCurrent ? fonts.bold : fonts.regular,
+                                        },
+                                    ]}
+                                >
+                                    {c}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+
+                    <TouchableOpacity
+                        style={[
+                            styles.cityPill,
+                            {
+                                backgroundColor: showCustomInput ? (isDark ? '#1E2D25' : '#EDF5F0') : isDark ? '#19241E' : '#FAF8F5',
+                                borderColor: showCustomInput ? colors.primary : isDark ? '#283830' : '#E6EAE7',
+                            },
+                        ]}
+                        onPress={() => setShowCustomInput(!showCustomInput)}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.cityPillText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                            + {isUrdu ? 'دوسرا شہر' : 'Other City'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* Custom City Input Field */}
+                {showCustomInput && (
+                    <View style={styles.customCityRow}>
+                        <TextInput
+                            style={[
+                                styles.customCityInput,
+                                {
+                                    backgroundColor: isDark ? '#121A15' : '#FFFFFF',
+                                    borderColor: colors.border,
+                                    color: colors.text,
+                                    fontFamily: fonts.regular,
+                                },
+                            ]}
+                            placeholder={isUrdu ? 'شہر کا نام درج کریں...' : 'Enter your city name...'}
+                            placeholderTextColor={colors.textPlaceholder}
+                            value={customCityInput}
+                            onChangeText={setCustomCityInput}
+                        />
+                        <TouchableOpacity
+                            style={[styles.customCitySetBtn, { backgroundColor: colors.primary }]}
+                            onPress={() => {
+                                if (customCityInput.trim()) {
+                                    soundHapticService.triggerFeedback();
+                                    setSelectedCity(customCityInput.trim());
+                                    setAutoLocation(false);
+                                    setShowCustomInput(false);
+                                }
+                            }}
+                        >
+                            <Text style={[styles.customCitySetBtnText, { fontFamily: fonts.bold }]}>
+                                {isUrdu ? 'طے کریں' : 'Set'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+                {/* Juristic Madhab Toggle */}
+                <Text style={[styles.inputSectionLabel, { color: colors.secondaryText, fontFamily: fonts.medium, marginTop: 14 }]}>
+                    {isUrdu ? 'نمازِ عصر کا فقہی طریقہ:' : 'Asr Juristic Method:'}
+                </Text>
+                <View style={styles.madhabRow}>
+                    <TouchableOpacity
+                        style={[
+                            styles.madhabCard,
+                            {
+                                borderColor: asrMethod === 'hanafi' ? colors.primary : isDark ? '#283830' : '#E6EAE7',
+                                backgroundColor: asrMethod === 'hanafi' ? (isDark ? '#1E2D25' : '#EDF5F0') : isDark ? '#19241E' : '#FAF8F5',
+                            },
+                        ]}
+                        onPress={() => {
+                            soundHapticService.triggerFeedback();
+                            setAsrMethod('hanafi');
+                        }}
+                        activeOpacity={0.75}
+                    >
+                        <Text style={[styles.madhabTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                            {isUrdu ? 'حنفی' : 'Hanafi'}
+                        </Text>
+                        <Text style={[styles.madhabSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                            {isUrdu ? 'عصر کا دیر سے وقت (2x سایہ)' : 'Later Asr (2x shadow)'}
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[
+                            styles.madhabCard,
+                            {
+                                borderColor: asrMethod === 'standard' ? colors.primary : isDark ? '#283830' : '#E6EAE7',
+                                backgroundColor: asrMethod === 'standard' ? (isDark ? '#1E2D25' : '#EDF5F0') : isDark ? '#19241E' : '#FAF8F5',
+                            },
+                        ]}
+                        onPress={() => {
+                            soundHapticService.triggerFeedback();
+                            setAsrMethod('standard');
+                        }}
+                        activeOpacity={0.75}
+                    >
+                        <Text style={[styles.madhabTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                            {isUrdu ? 'جمہور (شافعی، مالکی، حنبلی)' : 'Standard / Shafi'}
+                        </Text>
+                        <Text style={[styles.madhabSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                            {isUrdu ? 'شافعی، مالکی، حنبلی (1x)' : 'Shafi, Maliki, Hanbali (1x)'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* Live Prayer Timings Preview Strip */}
+                <View style={[styles.livePreviewStrip, { backgroundColor: isDark ? '#1A2A20' : '#EDF7F2', borderColor: isDark ? '#293C30' : '#D1E6DA' }]}>
+                    <View style={styles.livePreviewHeader}>
+                        <Ionicons name="time-outline" size={15} color={colors.primary} />
+                        <Text style={[styles.livePreviewTitle, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                            {isUrdu ? `آج کے اوقات (${selectedCity})` : `Today's Timings (${selectedCity})`}
+                        </Text>
+                    </View>
+
+                    <View style={styles.livePreviewTimesRow}>
+                        <View style={[styles.previewTimeChip, { backgroundColor: isDark ? '#142018' : '#FFFFFF', borderColor: colors.border }]}>
+                            <Ionicons name="partly-sunny-outline" size={15} color={colors.primary} style={{ marginRight: 6 }} />
+                            <Text style={[styles.previewTimeLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>Fajr: </Text>
+                            <Text style={[styles.previewTimeValue, { color: colors.text, fontFamily: fonts.bold }]}>
+                                {liveTimes.fajr}
+                            </Text>
+                        </View>
+
+                        <View style={[styles.previewTimeChip, { backgroundColor: isDark ? '#142018' : '#FFFFFF', borderColor: colors.border }]}>
+                            <Ionicons name="moon-outline" size={15} color={colors.primary} style={{ marginRight: 6 }} />
+                            <Text style={[styles.previewTimeLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>Maghrib: </Text>
+                            <Text style={[styles.previewTimeValue, { color: colors.text, fontFamily: fonts.bold }]}>
+                                {liveTimes.maghrib}
+                            </Text>
+                        </View>
+                    </View>
+                </View>
+            </ScrollView>
+
+            <TouchableOpacity
+                style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
+                onPress={() => goToSlide(3)}
+                activeOpacity={0.88}
+            >
+                <Text style={[styles.primaryActionBtnText, { fontFamily: fonts.bold }]}>
+                    {isUrdu ? 'جاری رکھیں' : 'Continue'}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
+            </TouchableOpacity>
+        </View>
+    );
+
+    // Slide 4: Gentle Daily Reminders
+    const renderSlide4 = () => (
+        <View style={styles.slideContent}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+                <View style={styles.slideHeader}>
+                    <Text
+                        style={[
+                            styles.slideTitle,
+                            { color: colors.text, fontFamily: fonts.bold },
+                            isUrdu && { textAlign: 'right', fontSize: 20 },
+                        ]}
+                    >
+                        {isUrdu ? 'پرسکون روزانہ یاددہانیاں' : 'Stay Consistent Gently'}
+                    </Text>
+                    <Text
+                        style={[
+                            styles.slideSubtext,
+                            { color: colors.secondaryText, fontFamily: fonts.regular },
+                            isUrdu && { textAlign: 'right', fontSize: 13 },
+                        ]}
+                    >
+                        {isUrdu
+                            ? 'صبح و شام کے اذکار اور رات کے جائزے کے لیے یاددہانیاں ترتیب دیں۔'
+                            : 'Enable quiet reminders for your daily Azkar and nightly prayer reflection.'}
+                    </Text>
+                </View>
+
+                {/* Reminder Toggle 1: Morning Azkar */}
+                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#19241E' : '#FAF8F5', borderColor: colors.border }]}>
+                    <View style={[styles.reminderIconCircle, { backgroundColor: colors.primary }]}>
+                        <Ionicons name="sunny-outline" size={18} color="#FFFFFF" />
+                    </View>
+                    <View style={{ flex: 1, paddingHorizontal: 10 }}>
+                        <Text style={[styles.reminderCardTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                            {isUrdu ? 'صبح کے اذکار کی یاددہانی' : 'Morning Azkar Reminder'}
+                        </Text>
+                        <Text style={[styles.reminderCardSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                            {isUrdu ? 'روزانہ صبح 05:30 AM (فجر کے بعد)' : 'Daily at 05:30 AM after Fajr'}
+                        </Text>
+                    </View>
+                    <Switch
+                        value={morningAzkarReminder}
+                        onValueChange={(val) => {
+                            soundHapticService.triggerFeedback();
+                            setMorningAzkarReminder(val);
+                        }}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                    />
+                </View>
+
+                {/* Reminder Toggle 2: Evening Azkar */}
+                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#19241E' : '#FAF8F5', borderColor: colors.border }]}>
+                    <View style={[styles.reminderIconCircle, { backgroundColor: colors.primary }]}>
+                        <Ionicons name="moon-outline" size={18} color="#FFFFFF" />
+                    </View>
+                    <View style={{ flex: 1, paddingHorizontal: 10 }}>
+                        <Text style={[styles.reminderCardTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                            {isUrdu ? 'شام کے اذکار کی یاددہانی' : 'Evening Azkar Reminder'}
+                        </Text>
+                        <Text style={[styles.reminderCardSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                            {isUrdu ? 'روزانہ شام 05:30 PM (مغرب سے قبل)' : 'Daily at 05:30 PM before Maghrib'}
+                        </Text>
+                    </View>
+                    <Switch
+                        value={eveningAzkarReminder}
+                        onValueChange={(val) => {
+                            soundHapticService.triggerFeedback();
+                            setEveningAzkarReminder(val);
+                        }}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                    />
+                </View>
+
+                {/* Reminder Toggle 3: Nightly Prayer Check-in */}
+                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#19241E' : '#FAF8F5', borderColor: colors.border }]}>
+                    <View style={[styles.reminderIconCircle, { backgroundColor: colors.primary }]}>
+                        <Ionicons name="time-outline" size={18} color="#FFFFFF" />
+                    </View>
+                    <View style={{ flex: 1, paddingHorizontal: 10 }}>
+                        <Text style={[styles.reminderCardTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                            {isUrdu ? 'رات کا نماز جائزہ و محاسبہ' : 'Nightly Prayer Check-in'}
+                        </Text>
+                        <Text style={[styles.reminderCardSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                            {isUrdu ? 'دن کی تمام نمازوں کا جائزہ اور قضا کا اندراج' : 'Review daily prayers and record missed slots'}
+                        </Text>
+                    </View>
+                    <Switch
+                        value={dailyCheckInEnabled}
+                        onValueChange={(val) => {
+                            soundHapticService.triggerFeedback();
+                            setDailyCheckInEnabled(val);
+                        }}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                    />
+                </View>
+
+                {/* Interactive Time Selector if Nightly Check-in enabled */}
+                {dailyCheckInEnabled && (
+                    <View style={[styles.timeSelectorBox, { backgroundColor: isDark ? '#1E2D25' : '#EDF5F0', borderColor: colors.border }]}>
+                        <Text style={[styles.timeSelectorHeader, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                            {isUrdu ? 'یاددہانی کا پسندیدہ وقت:' : 'Preferred Reminder Time:'}
+                        </Text>
+
+                        <View style={styles.stepperContainer}>
+                            <TouchableOpacity
+                                style={[styles.stepperButton, { borderColor: colors.border, backgroundColor: isDark ? '#16231D' : '#FFFFFF' }]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    setReviewTimeMinutes((m) => Math.max(0, m - 15));
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <Ionicons name="remove" size={18} color={colors.text} />
+                                <Text style={[styles.stepperBtnLabel, { color: colors.text, fontFamily: fonts.medium }]}>-15m</Text>
+                            </TouchableOpacity>
+
+                            <View style={styles.timeValueDisplay}>
+                                <Text style={[styles.timeValueText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                    {formatTimeFromMinutes(reviewTimeMinutes)}
+                                </Text>
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.stepperButton, { borderColor: colors.border, backgroundColor: isDark ? '#16231D' : '#FFFFFF' }]}
+                                onPress={() => {
+                                    soundHapticService.triggerFeedback();
+                                    setReviewTimeMinutes((m) => Math.min(24 * 60 - 1, m + 15));
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <Ionicons name="add" size={18} color={colors.text} />
+                                <Text style={[styles.stepperBtnLabel, { color: colors.text, fontFamily: fonts.medium }]}>+15m</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Quick Presets */}
+                        <View style={styles.timePresetsRow}>
+                            {[
+                                { label: '09:00 PM', mins: 21 * 60 },
+                                { label: '09:30 PM', mins: 21 * 60 + 30 },
+                                { label: '10:00 PM', mins: 22 * 60 },
+                                { label: '10:30 PM', mins: 22 * 60 + 30 },
+                            ].map((preset) => {
+                                const isSelected = formatTimeFromMinutes(reviewTimeMinutes) === preset.label;
+                                return (
+                                    <TouchableOpacity
+                                        key={preset.label}
+                                        style={[
+                                            styles.timePresetChip,
+                                            {
+                                                backgroundColor: isSelected ? colors.primary : isDark ? '#16231D' : '#FFFFFF',
+                                                borderColor: isSelected ? colors.primary : colors.border,
+                                            },
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setReviewTimeMinutes(preset.mins);
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.timePresetChipText,
+                                                {
+                                                    color: isSelected ? '#FFFFFF' : colors.text,
+                                                    fontFamily: isSelected ? fonts.bold : fonts.regular,
+                                                },
+                                            ]}
+                                        >
+                                            {preset.label}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </View>
+                )}
+            </ScrollView>
+
+            <TouchableOpacity
+                style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
+                onPress={() => goToSlide(4)}
+                activeOpacity={0.88}
+            >
+                <Text style={[styles.primaryActionBtnText, { fontFamily: fonts.bold }]}>
+                    {isUrdu ? 'جاری رکھیں' : 'Continue'}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
+            </TouchableOpacity>
+        </View>
+    );
+
+    // Slide 5: Ready to Begin (Personalized Summary)
+    const renderSlide5 = () => {
+        const goalNames = selectedGoals
+            .map((id) => {
+                const found = ONBOARDING_GOALS.find((g) => g.id === id);
+                return found ? (isUrdu ? found.titleUr : found.titleEn) : '';
+            })
+            .filter(Boolean);
+
+        return (
+            <View style={styles.slideContent}>
+                <View style={{ flex: 1 }}>
+                    <View style={styles.slideHeaderCenter}>
+                        <View
+                            style={[
+                                styles.readyIconCircle,
+                                {
+                                    backgroundColor: isDark ? '#1C2B22' : '#EDF5F0',
+                                    borderColor: colors.primary,
+                                },
+                            ]}
+                        >
+                            <Ionicons name="checkmark-circle-outline" size={44} color={colors.primary} />
+                        </View>
+
+                        <Text
+                            style={[
+                                styles.welcomeTitle,
+                                { color: colors.text, fontFamily: fonts.bold },
+                                isUrdu && { fontSize: 24, textAlign: 'center' },
+                            ]}
+                        >
+                            {isUrdu ? 'آپ کا روحانی سفر تیار ہے' : 'Your Sanctuary is Ready'}
+                        </Text>
+
+                        <Text
+                            style={[
+                                styles.welcomeSubtitle,
+                                { color: colors.secondaryText, fontFamily: fonts.regular },
+                                isUrdu && { fontSize: 13, textAlign: 'center' },
+                            ]}
+                        >
+                            {isUrdu
+                                ? 'آپ کے تمام ترجیحات محفوظ کر لی گئی ہیں۔ اللہ پاک آپ کے اس سفر میں برکت اور استقامت عطا فرمائے۔'
+                                : 'Everything is prepared for your journey. May it bring peace, mindfulness, and consistency.'}
+                        </Text>
+                    </View>
+
+                    {/* Clean Personalized Summary Card */}
+                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.summaryCardScroll}>
+                        <View style={[styles.summaryCard, { backgroundColor: isDark ? '#19241E' : '#FAF8F5', borderColor: colors.border }]}>
+                            {/* Summary Item 1: Priorities */}
+                            <View style={styles.summaryItemRow}>
+                                <View style={[styles.summaryIconBox, { backgroundColor: colors.primary }]}>
+                                    <Ionicons name="checkmark-done" size={16} color="#FFFFFF" />
+                                </View>
+                                <View style={{ flex: 1, marginLeft: 10 }}>
+                                    <Text style={[styles.summaryItemLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                        {isUrdu ? 'منتخب اہداف' : 'Focus Priorities'}
+                                    </Text>
+                                    <Text style={[styles.summaryItemValue, { color: colors.text, fontFamily: fonts.semiBold }]} numberOfLines={2}>
+                                        {goalNames.join(', ')}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={[styles.summaryDivider, { backgroundColor: colors.border }]} />
+
+                            {/* Summary Item 2: Location & Calculation */}
+                            <View style={styles.summaryItemRow}>
+                                <View style={[styles.summaryIconBox, { backgroundColor: colors.primary }]}>
+                                    <Ionicons name="location-outline" size={16} color="#FFFFFF" />
+                                </View>
+                                <View style={{ flex: 1, marginLeft: 10 }}>
+                                    <Text style={[styles.summaryItemLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                        {isUrdu ? 'شہر اور طریقہ' : 'Location & Juristic Method'}
+                                    </Text>
+                                    <Text style={[styles.summaryItemValue, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                        {selectedCity} ({asrMethod === 'hanafi' ? 'Hanafi' : 'Standard / Shafi'})
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={[styles.summaryDivider, { backgroundColor: colors.border }]} />
+
+                            {/* Summary Item 3: Reminders */}
+                            <View style={styles.summaryItemRow}>
+                                <View style={[styles.summaryIconBox, { backgroundColor: colors.primary }]}>
+                                    <Ionicons name="notifications-outline" size={16} color="#FFFFFF" />
+                                </View>
+                                <View style={{ flex: 1, marginLeft: 10 }}>
+                                    <Text style={[styles.summaryItemLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                        {isUrdu ? 'یاددہانی ترتیبات' : 'Gentle Reminders'}
+                                    </Text>
+                                    <Text style={[styles.summaryItemValue, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                        {dailyCheckInEnabled
+                                            ? `Nightly at ${formatTimeFromMinutes(reviewTimeMinutes)}`
+                                            : 'Silent mode active'}
+                                    </Text>
+                                </View>
+                            </View>
+                        </View>
+
+                        {/* Spiritual Calm Ayah Note */}
+                        <View style={[styles.ayahNoteBox, { backgroundColor: isDark ? '#142018' : '#EDF5F0', borderColor: colors.border }]}>
+                            <Text style={[styles.ayahNoteText, { color: colors.primary, fontFamily: fonts.regular }]}>
+                                {isUrdu
+                                    ? '"خبردار! اللہ کے ذکر سے ہی دلوں کو سکون اور اطمینان ملتا ہے۔" (سورۃ الرعد: ۲۸)'
+                                    : '"Verily, in the remembrance of Allah do hearts find rest." (13:28)'}
+                            </Text>
+                        </View>
+                    </ScrollView>
+                </View>
+
+                <TouchableOpacity
+                    style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
+                    onPress={handleSaveAndProceed}
+                    activeOpacity={0.88}
+                >
+                    <Text style={[styles.primaryActionBtnText, { fontFamily: fonts.bold }]}>
+                        {isUrdu ? 'مائی دین ڈائری شروع کریں' : 'Enter My Deen Diary'}
+                    </Text>
+                    <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                </TouchableOpacity>
+            </View>
+        );
+    };
+
+    // Render Slide Card Container
+    const renderSlideItem = ({ item, index }: { item: number; index: number }) => {
+        const inputRange = [
+            (index - 1) * SNAP_INTERVAL,
+            index * SNAP_INTERVAL,
+            (index + 1) * SNAP_INTERVAL,
+        ];
+
+        const scale = scrollX.interpolate({
+            inputRange,
+            outputRange: [0.92, 1.0, 0.92],
+            extrapolate: 'clamp',
+        });
+
+        const opacity = scrollX.interpolate({
+            inputRange,
+            outputRange: [0.65, 1.0, 0.65],
+            extrapolate: 'clamp',
+        });
+
+        return (
+            <Animated.View
+                style={[
+                    styles.slideOuter,
+                    {
+                        width: CARD_WIDTH,
+                        transform: [{ scale }],
+                        opacity,
+                    },
+                ]}
+            >
+                <View
+                    style={[
+                        styles.slideCard,
+                        {
+                            backgroundColor: isDark ? '#16231D' : '#FFFFFF',
+                            borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15, 41, 30, 0.08)',
+                        },
+                    ]}
+                >
+                    {index === 0 && renderSlide1()}
+                    {index === 1 && renderSlide2()}
+                    {index === 2 && renderSlide3()}
+                    {index === 3 && renderSlide4()}
+                    {index === 4 && renderSlide5()}
+                </View>
+            </Animated.View>
+        );
+    };
+
+    return (
+        <View style={styles.rootContainer}>
+            <StatusBar style={isDark ? 'light' : 'dark'} />
+
+            {/* Serene Multi-Stop Linear Gradient Background */}
+            <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+                <Defs>
+                    <LinearGradient id="sereneBgGrad" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0%" stopColor={isDark ? '#0D1612' : '#FAF8F5'} />
+                        <Stop offset="45%" stopColor={isDark ? '#121F19' : '#F2F7F4'} />
+                        <Stop offset="100%" stopColor={isDark ? '#172720' : '#E6EFEA'} />
+                    </LinearGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#sereneBgGrad)" />
+            </Svg>
+
+            {/* Subtle Islamic Geometric Star Watermark */}
+            <IslamicStarWatermark
+                size={420}
+                strokeColor={isDark ? '#34D399' : '#0D5C3A'}
+                opacity={isDark ? 0.055 : 0.045}
+            />
+
+            <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right', 'bottom']}>
+                {/* Header Row: Back / Brand, 5 Step Progress Pills, and Skip Button */}
+                <View style={styles.topHeaderBar}>
+                    <View style={styles.headerLeftCol}>
+                        {activeIndex > 0 ? (
+                            <TouchableOpacity
+                                style={[styles.backNavBtn, { backgroundColor: isDark ? '#1E2C24' : '#F2EFEB' }]}
+                                onPress={() => goToSlide(activeIndex - 1)}
+                                activeOpacity={0.7}
+                            >
+                                <Ionicons name="arrow-back" size={18} color={colors.text} />
                             </TouchableOpacity>
                         ) : (
-                            <View style={styles.brandPill}>
+                            <View style={styles.brandBadge}>
                                 <Ionicons name="compass-outline" size={16} color={colors.primary} style={{ marginRight: 5 }} />
-                                <Text style={[styles.brandText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                <Text style={[styles.brandBadgeText, { color: colors.primary, fontFamily: fonts.bold }]}>
                                     My Deen Diary
                                 </Text>
                             </View>
                         )}
                     </View>
 
-                    {/* Step Indicator Pills */}
+                    {/* 5 Step Indicator Pills */}
                     <View style={styles.progressPillsRow}>
-                        {[1, 2, 3, 4, 5].map((s) => (
-                            <View
-                                key={s}
-                                style={[
-                                    styles.progressPill,
-                                    {
-                                        backgroundColor:
-                                            s === currentStep
+                        {[0, 1, 2, 3, 4].map((step) => {
+                            const isCurrent = step === activeIndex;
+                            return (
+                                <TouchableOpacity
+                                    key={`step-pill-${step}`}
+                                    onPress={() => goToSlide(step)}
+                                    activeOpacity={0.7}
+                                    style={[
+                                        styles.stepPill,
+                                        {
+                                            backgroundColor: isCurrent
                                                 ? colors.primary
-                                                : s < currentStep
-                                                ? isDark
-                                                    ? '#2A3C32'
-                                                    : '#D1E5DA'
                                                 : isDark
-                                                ? '#232D28'
-                                                : '#E5E1D7',
-                                        width: s === currentStep ? 22 : 8,
-                                    },
-                                ]}
-                            />
-                        ))}
+                                                ? '#25352C'
+                                                : '#D2DFD8',
+                                            width: isCurrent ? 24 : 7,
+                                        },
+                                    ]}
+                                />
+                            );
+                        })}
                     </View>
 
-                    <TouchableOpacity style={styles.skipBtn} onPress={handleSkip} activeOpacity={0.7}>
-                        <Text style={[styles.skipText, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'چھوڑیں' : 'Skip'}
-                        </Text>
-                    </TouchableOpacity>
+                    {/* Skip Button (Steps 1 to 4) */}
+                    <View style={styles.headerRightCol}>
+                        {activeIndex < 4 ? (
+                            <TouchableOpacity style={styles.skipButton} onPress={handleSkip} activeOpacity={0.7}>
+                                <Text style={[styles.skipButtonText, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                    {isUrdu ? 'چھوڑیں' : 'Skip'}
+                                </Text>
+                            </TouchableOpacity>
+                        ) : (
+                            <View style={{ width: 44 }} />
+                        )}
+                    </View>
                 </View>
 
-                {/* Animated Body Container */}
-                <Animated.View
-                    style={[
-                        styles.animatedBody,
-                        {
-                            opacity: fadeAnim,
-                            transform: [{ translateX: slideAnim }],
-                        },
-                    ]}
-                >
-                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                        {/* =========================================================================
-                            SCREEN 1: Niyyah and Focus Areas
-                           ========================================================================= */}
-                        {currentStep === 1 && (
-                            <View>
-                                <Text style={[styles.stepHeading, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { textAlign: 'right', fontSize: 22 }]}>
-                                    {isUrdu ? 'آپ مائی دین ڈائری پر کن مقاصد کے لیے تشریف لائے ہیں؟' : 'What brings you to My Deen Diary?'}
-                                </Text>
-                                <Text style={[styles.stepSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { textAlign: 'right', fontSize: 14 }]}>
-                                    {isUrdu
-                                        ? 'اپنے روحانی اہداف منتخب فرمائیں تاکہ ہم آپ کے لیے ایپ کو مخصوص بنا سکیں۔'
-                                        : 'Select your spiritual priorities to personalize your experience.'}
-                                </Text>
-
-                                {/* All of the Above Toggle Chip */}
-                                <TouchableOpacity
-                                    style={[
-                                        styles.allChip,
-                                        {
-                                            backgroundColor:
-                                                selectedFocus.length === FOCUS_AREAS.length
-                                                    ? colors.primaryLight
-                                                    : isDark
-                                                    ? '#1C2621'
-                                                    : '#F4EFE6',
-                                            borderColor:
-                                                selectedFocus.length === FOCUS_AREAS.length
-                                                    ? colors.primary
-                                                    : isDark
-                                                    ? '#2F3F36'
-                                                    : '#DDD8CB',
-                                        },
-                                    ]}
-                                    onPress={toggleAllFocus}
-                                    activeOpacity={0.8}
-                                >
-                                    <Ionicons
-                                        name={selectedFocus.length === FOCUS_AREAS.length ? 'checkmark-circle' : 'ellipse-outline'}
-                                        size={18}
-                                        color={selectedFocus.length === FOCUS_AREAS.length ? colors.primary : colors.secondaryText}
-                                        style={{ marginRight: 8 }}
-                                    />
-                                    <Text
-                                        style={[
-                                            styles.allChipText,
-                                            {
-                                                color: selectedFocus.length === FOCUS_AREAS.length ? colors.primary : colors.text,
-                                                fontFamily: fonts.semiBold,
-                                            },
-                                            isUrdu && { fontSize: 14 },
-                                        ]}
-                                    >
-                                        {isUrdu ? 'مذکورہ تمام اہداف' : 'All of the Above'}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {/* Selectable Cards (2x2 Square Grid + 5th Full Width Card) */}
-                                <View style={styles.cardsGrid}>
-                                    {FOCUS_AREAS.map((item, index) => {
-                                        const isSelected = selectedFocus.includes(item.id);
-                                        const isWide = index === 4;
-                                        return (
-                                            <TouchableOpacity
-                                                key={item.id}
-                                                style={[
-                                                    isWide ? styles.focusCardWide : styles.focusCardSquare,
-                                                    {
-                                                        backgroundColor: isSelected
-                                                            ? isDark
-                                                                ? '#1E2C24'
-                                                                : '#F0F7F3'
-                                                            : isDark
-                                                            ? '#1A231E'
-                                                            : '#FCFAF7',
-                                                        borderColor: isSelected
-                                                            ? colors.primary
-                                                            : isDark
-                                                            ? '#2A3830'
-                                                            : '#E8E3D8',
-                                                    },
-                                                ]}
-                                                onPress={() => toggleFocus(item.id)}
-                                                activeOpacity={0.8}
-                                            >
-                                                {isWide ? (
-                                                    <View style={styles.focusCardWideInner}>
-                                                        <View
-                                                            style={[
-                                                                styles.iconCircle,
-                                                                {
-                                                                    backgroundColor: isSelected ? colors.primaryLight : isDark ? '#26342D' : '#EFECE4',
-                                                                },
-                                                            ]}
-                                                        >
-                                                            <Ionicons
-                                                                name={item.icon}
-                                                                size={20}
-                                                                color={isSelected ? colors.primary : colors.secondaryText}
-                                                            />
-                                                        </View>
-                                                        <View style={{ flex: 1, marginHorizontal: 12 }}>
-                                                            <Text
-                                                                style={[
-                                                                    styles.focusCardTitle,
-                                                                    { color: colors.text, fontFamily: fonts.semiBold, marginBottom: 2 },
-                                                                    isUrdu && { textAlign: 'right', fontSize: 14.5 },
-                                                                ]}
-                                                            >
-                                                                {isUrdu ? item.titleUr : item.titleEn}
-                                                            </Text>
-                                                            <Text
-                                                                style={[
-                                                                    styles.focusCardDesc,
-                                                                    { color: colors.secondaryText, fontFamily: fonts.regular },
-                                                                    isUrdu && { textAlign: 'right', fontSize: 12 },
-                                                                ]}
-                                                                numberOfLines={2}
-                                                            >
-                                                                {isUrdu ? item.descUr : item.descEn}
-                                                            </Text>
-                                                        </View>
-                                                        <View
-                                                            style={[
-                                                                styles.checkIndicator,
-                                                                {
-                                                                    borderColor: isSelected ? colors.primary : isDark ? '#3D4F44' : '#D1CBC0',
-                                                                    backgroundColor: isSelected ? colors.primary : 'transparent',
-                                                                },
-                                                            ]}
-                                                        >
-                                                            {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
-                                                        </View>
-                                                    </View>
-                                                ) : (
-                                                    <View style={{ flex: 1, justifyContent: 'space-between' }}>
-                                                        <View style={styles.focusCardTop}>
-                                                            <View
-                                                                style={[
-                                                                    styles.iconCircle,
-                                                                    {
-                                                                        backgroundColor: isSelected ? colors.primaryLight : isDark ? '#26342D' : '#EFECE4',
-                                                                    },
-                                                                ]}
-                                                            >
-                                                                <Ionicons
-                                                                    name={item.icon}
-                                                                    size={20}
-                                                                    color={isSelected ? colors.primary : colors.secondaryText}
-                                                                />
-                                                            </View>
-                                                            <View
-                                                                style={[
-                                                                    styles.checkIndicator,
-                                                                    {
-                                                                        borderColor: isSelected ? colors.primary : isDark ? '#3D4F44' : '#D1CBC0',
-                                                                        backgroundColor: isSelected ? colors.primary : 'transparent',
-                                                                    },
-                                                                ]}
-                                                            >
-                                                                {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
-                                                            </View>
-                                                        </View>
-
-                                                        <View style={{ marginTop: 8 }}>
-                                                            <Text
-                                                                style={[
-                                                                    styles.focusCardTitle,
-                                                                    { color: colors.text, fontFamily: fonts.semiBold },
-                                                                    isUrdu && { textAlign: 'right', fontSize: 13.5 },
-                                                                ]}
-                                                                numberOfLines={2}
-                                                            >
-                                                                {isUrdu ? item.titleUr : item.titleEn}
-                                                            </Text>
-                                                            <Text
-                                                                style={[
-                                                                    styles.focusCardDesc,
-                                                                    { color: colors.secondaryText, fontFamily: fonts.regular },
-                                                                    isUrdu && { textAlign: 'right', fontSize: 11 },
-                                                                ]}
-                                                                numberOfLines={2}
-                                                            >
-                                                                {isUrdu ? item.descUr : item.descEn}
-                                                            </Text>
-                                                        </View>
-                                                    </View>
-                                                )}
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            </View>
+                {/* Side-Peek Carousel */}
+                <View style={styles.carouselContainer}>
+                    <Animated.FlatList
+                        ref={flatListRef}
+                        data={[0, 1, 2, 3, 4]}
+                        keyExtractor={(item) => `slide-${item}`}
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        snapToInterval={SNAP_INTERVAL}
+                        snapToAlignment="start"
+                        decelerationRate="fast"
+                        contentContainerStyle={{
+                            paddingHorizontal: SIDE_PADDING,
+                            paddingTop: 8,
+                            paddingBottom: 16,
+                        }}
+                        ItemSeparatorComponent={() => <View style={{ width: SPACING }} />}
+                        onScroll={Animated.event(
+                            [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+                            { useNativeDriver: true }
                         )}
-
-                        {/* =========================================================================
-                            SCREEN 2: Current Consistency Assessment
-                           ========================================================================= */}
-                        {currentStep === 2 && (
-                            <View>
-                                <Text style={[styles.stepHeading, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { textAlign: 'right', fontSize: 22 }]}>
-                                    {isUrdu ? 'نماز کی پابندی میں آپ کا موجودہ سفر کہاں ہے؟' : 'Where are you currently on your prayer journey?'}
-                                </Text>
-                                <Text style={[styles.stepSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { textAlign: 'right', fontSize: 14 }]}>
-                                    {isUrdu
-                                        ? 'اپنی بنیاد کا انتخاب کریں تاکہ ہم آپ کی سہولت کے مطابق یاددہانی ترتیب دیں۔'
-                                        : 'Choose a baseline so we can pace your reminders with care.'}
-                                </Text>
-
-                                <View style={styles.consistencyList}>
-                                    {CONSISTENCY_OPTIONS.map((opt) => {
-                                        const isSelected = consistency === opt.id;
-                                        return (
-                                            <TouchableOpacity
-                                                key={opt.id}
-                                                style={[
-                                                    styles.consistencyCard,
-                                                    {
-                                                        backgroundColor: isSelected
-                                                            ? isDark
-                                                                ? '#1E2C24'
-                                                                : '#F0F7F3'
-                                                            : isDark
-                                                            ? '#1A231E'
-                                                            : '#FCFAF7',
-                                                        borderColor: isSelected
-                                                            ? colors.primary
-                                                            : isDark
-                                                            ? '#2A3830'
-                                                            : '#E8E3D8',
-                                                    },
-                                                ]}
-                                                onPress={() => {
-                                                    soundHapticService.triggerFeedback();
-                                                    setConsistency(opt.id);
-                                                }}
-                                                activeOpacity={0.8}
-                                            >
-                                                <View
-                                                    style={[
-                                                        styles.iconCircle,
-                                                        {
-                                                            backgroundColor: isSelected ? colors.primaryLight : isDark ? '#26342D' : '#EFECE4',
-                                                        },
-                                                    ]}
-                                                >
-                                                    <Ionicons
-                                                        name={opt.icon}
-                                                        size={22}
-                                                        color={isSelected ? colors.primary : colors.secondaryText}
-                                                    />
-                                                </View>
-                                                <View style={styles.consistencyTextCol}>
-                                                    <Text
-                                                        style={[
-                                                            styles.consistencyTitle,
-                                                            { color: colors.text, fontFamily: fonts.bold },
-                                                            isUrdu && { textAlign: 'right', fontSize: 16 },
-                                                        ]}
-                                                    >
-                                                        {isUrdu ? opt.titleUr : opt.titleEn}
-                                                    </Text>
-                                                    <Text
-                                                        style={[
-                                                            styles.consistencyDesc,
-                                                            { color: colors.secondaryText, fontFamily: fonts.regular },
-                                                            isUrdu && { textAlign: 'right', fontSize: 13 },
-                                                        ]}
-                                                    >
-                                                        {isUrdu ? opt.descUr : opt.descEn}
-                                                    </Text>
-                                                </View>
-                                                <View
-                                                    style={[
-                                                        styles.radioOuter,
-                                                        {
-                                                            borderColor: isSelected ? colors.primary : isDark ? '#3D4F44' : '#D1CBC0',
-                                                        },
-                                                    ]}
-                                                >
-                                                    {isSelected && <View style={[styles.radioInner, { backgroundColor: colors.primary }]} />}
-                                                </View>
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            </View>
-                        )}
-
-                        {/* =========================================================================
-                            SCREEN 3: Prayer Timings and Calculation
-                           ========================================================================= */}
-                        {currentStep === 3 && (
-                            <View>
-                                <Text style={[styles.stepHeading, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { textAlign: 'right', fontSize: 22 }]}>
-                                    {isUrdu ? 'اوقاتِ نماز کا درست حساب' : 'Accurate Salah Times'}
-                                </Text>
-                                <Text style={[styles.stepSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { textAlign: 'right', fontSize: 14 }]}>
-                                    {isUrdu
-                                        ? 'درست اور مستند اوقات کے لیے اپنا مقام منتخب فرمائیں۔'
-                                        : 'Set your location for precise daily prayer schedules.'}
-                                </Text>
-
-                                {/* Auto-Location Card */}
-                                <View
-                                    style={[
-                                        styles.settingCard,
-                                        {
-                                            backgroundColor: isDark ? '#1A231E' : '#FCFAF7',
-                                            borderColor: isDark ? '#2A3830' : '#E8E3D8',
-                                        },
-                                    ]}
-                                >
-                                    <View style={styles.settingCardLeft}>
-                                        <View style={[styles.iconCircle, { backgroundColor: colors.primaryLight }]}>
-                                            <Ionicons name="location-outline" size={20} color={colors.primary} />
-                                        </View>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={[styles.settingCardTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-                                                {isUrdu ? 'خودکار مقام کی تلاش (GPS)' : 'Auto-Detect Location (GPS)'}
-                                            </Text>
-                                            <Text style={[styles.settingCardSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                                {autoLocation
-                                                    ? isUrdu
-                                                        ? 'GPS کے ذریعے خودکار مقام فعال ہے'
-                                                        : 'Location coordinates determined via GPS'
-                                                    : isUrdu
-                                                    ? 'دستی شہر منتخب کیا گیا ہے'
-                                                    : 'Manual city selection active'}
-                                            </Text>
-                                        </View>
-                                    </View>
-                                    <Switch
-                                        value={autoLocation}
-                                        onValueChange={(val) => {
-                                            soundHapticService.triggerFeedback();
-                                            setAutoLocation(val);
-                                        }}
-                                        trackColor={{ false: isDark ? '#2F3F36' : '#E5E1D7', true: colors.primaryLight }}
-                                        thumbColor={autoLocation ? colors.primary : '#FFFFFF'}
-                                    />
-                                </View>
-
-                                {/* Manual City Fallback */}
-                                <View style={styles.citySection}>
-                                    <Text style={[styles.citySectionTitle, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                        {isUrdu ? 'متبادل شہر کا انتخاب:' : 'Selected City Fallback:'}
-                                    </Text>
-                                    <View style={styles.cityPillsWrap}>
-                                        {PRESET_CITIES.map((c) => (
-                                            <TouchableOpacity
-                                                key={c}
-                                                style={[
-                                                    styles.cityPill,
-                                                    {
-                                                        borderColor: selectedCity === c ? colors.primary : isDark ? '#2A3830' : '#E2DDCF',
-                                                        backgroundColor: selectedCity === c ? colors.primaryLight : isDark ? '#1C2621' : '#F6F3EC',
-                                                    },
-                                                ]}
-                                                onPress={() => {
-                                                    soundHapticService.triggerFeedback();
-                                                    setSelectedCity(c);
-                                                    setShowCityInput(false);
-                                                }}
-                                            >
-                                                <Text
-                                                    style={[
-                                                        styles.cityPillText,
-                                                        {
-                                                            color: selectedCity === c ? colors.primary : colors.text,
-                                                            fontFamily: selectedCity === c ? fonts.bold : fonts.regular,
-                                                        },
-                                                    ]}
-                                                >
-                                                    {c}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        ))}
-
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.cityPill,
-                                                {
-                                                    borderColor: showCityInput ? colors.primary : isDark ? '#2A3830' : '#E2DDCF',
-                                                    backgroundColor: showCityInput ? colors.primaryLight : isDark ? '#1C2621' : '#F6F3EC',
-                                                },
-                                            ]}
-                                            onPress={() => setShowCityInput(!showCityInput)}
-                                        >
-                                            <Text style={[styles.cityPillText, { color: colors.primary, fontFamily: fonts.medium }]}>
-                                                + {isUrdu ? 'دوسرا شہر' : 'Other City'}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    </View>
-
-                                    {showCityInput && (
-                                        <View style={styles.customCityRow}>
-                                            <TextInput
-                                                style={[
-                                                    styles.customCityInput,
-                                                    {
-                                                        backgroundColor: isDark ? '#141D18' : '#FFFFFF',
-                                                        borderColor: colors.border,
-                                                        color: colors.text,
-                                                        fontFamily: fonts.regular,
-                                                    },
-                                                ]}
-                                                placeholder={isUrdu ? 'شہر کا نام درج کریں...' : 'Enter your city name...'}
-                                                placeholderTextColor={colors.textPlaceholder}
-                                                value={customCityInput}
-                                                onChangeText={setCustomCityInput}
-                                            />
-                                            <TouchableOpacity
-                                                style={[styles.cityApplyBtn, { backgroundColor: colors.primary }]}
-                                                onPress={() => {
-                                                    if (customCityInput.trim()) {
-                                                        soundHapticService.triggerFeedback();
-                                                        setSelectedCity(customCityInput.trim());
-                                                        setShowCityInput(false);
-                                                    }
-                                                }}
-                                            >
-                                                <Text style={[styles.cityApplyBtnText, { fontFamily: fonts.bold }]}>
-                                                    {isUrdu ? 'طے کریں' : 'Set'}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        </View>
-                                    )}
-                                </View>
-
-                                {/* Juristic Method Chips */}
-                                <View style={styles.juristicSection}>
-                                    <Text style={[styles.citySectionTitle, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                        {isUrdu ? 'نمازِ عصر کا فقہی طریقہ:' : 'Asr Juristic Method:'}
-                                    </Text>
-                                    <View style={styles.juristicRow}>
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.juristicCard,
-                                                {
-                                                    borderColor: asrMethod === 'hanafi' ? colors.primary : isDark ? '#2A3830' : '#E2DDCF',
-                                                    backgroundColor: asrMethod === 'hanafi' ? (isDark ? '#1E2C24' : '#F0F7F3') : isDark ? '#1A231E' : '#FCFAF7',
-                                                },
-                                            ]}
-                                            onPress={() => {
-                                                soundHapticService.triggerFeedback();
-                                                setAsrMethod('hanafi');
-                                            }}
-                                        >
-                                            <Text style={[styles.juristicTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 15 }]}>
-                                                {isUrdu ? 'حنفی' : 'Hanafi'}
-                                            </Text>
-                                            <Text style={[styles.juristicSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                                {isUrdu ? 'عصر کا دیر سے وقت' : 'Shadow length factor: 2x'}
-                                            </Text>
-                                        </TouchableOpacity>
-
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.juristicCard,
-                                                {
-                                                    borderColor: asrMethod === 'standard' ? colors.primary : isDark ? '#2A3830' : '#E2DDCF',
-                                                    backgroundColor: asrMethod === 'standard' ? (isDark ? '#1E2C24' : '#F0F7F3') : isDark ? '#1A231E' : '#FCFAF7',
-                                                },
-                                            ]}
-                                            onPress={() => {
-                                                soundHapticService.triggerFeedback();
-                                                setAsrMethod('standard');
-                                            }}
-                                        >
-                                            <Text style={[styles.juristicTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 13.5 }]}>
-                                                {isUrdu ? 'جمہور (شافعی، مالکی، حنبلی)' : "Standard (Shafi'i, Maliki, Hanbali)"}
-                                            </Text>
-                                            <Text style={[styles.juristicSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                                {isUrdu ? 'شافعی، مالکی، حنبلی' : 'Shafi, Maliki, Hanbali (1x)'}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                </View>
-                            </View>
-                        )}
-
-                        {/* =========================================================================
-                            SCREEN 4: Notification Style and Alerts
-                           ========================================================================= */}
-                        {currentStep === 4 && (
-                            <View>
-                                <Text style={[styles.stepHeading, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { textAlign: 'right', fontSize: 22 }]}>
-                                    {isUrdu ? 'نماز کے انتباہات اور یاددہانی' : 'Daily Prayer Reminders'}
-                                </Text>
-                                <Text style={[styles.stepSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { textAlign: 'right', fontSize: 14 }]}>
-                                    {isUrdu
-                                        ? 'طے کریں کہ ہر نماز کی اطلاع کس انداز میں موصول ہو۔'
-                                        : 'Customize how you want each prayer alert delivered.'}
-                                </Text>
-
-                                <View style={styles.prayerAlertsContainer}>
-                                    {PRAYER_NAMES.map((p) => {
-                                        const currentAlert = prayerAlerts[p.key];
-                                        return (
-                                            <View
-                                                key={p.key}
-                                                style={[
-                                                    styles.prayerAlertRow,
-                                                    {
-                                                        backgroundColor: isDark ? '#1A231E' : '#FCFAF7',
-                                                        borderColor: isDark ? '#2A3830' : '#E8E3D8',
-                                                    },
-                                                ]}
-                                            >
-                                                <Text style={[styles.prayerAlertLabel, { color: colors.text, fontFamily: fonts.bold }]}>
-                                                    {isUrdu ? p.labelUr : p.labelEn}
-                                                </Text>
-
-                                                <View style={styles.alertModesWrap}>
-                                                    {(['Tone', 'Vibrate', 'Silent'] as AlertMode[]).map((mode) => {
-                                                        const isSelected = currentAlert === mode;
-                                                        return (
-                                                            <TouchableOpacity
-                                                                key={mode}
-                                                                style={[
-                                                                    styles.alertModePill,
-                                                                    {
-                                                                        borderColor: isSelected ? colors.primary : isDark ? '#2E3B33' : '#DDD8CB',
-                                                                        backgroundColor: isSelected ? colors.primaryLight : isDark ? '#141D18' : '#F6F3EC',
-                                                                    },
-                                                                ]}
-                                                                onPress={() => {
-                                                                    soundHapticService.triggerFeedback();
-                                                                    setPrayerAlerts((prev) => ({ ...prev, [p.key]: mode }));
-                                                                }}
-                                                            >
-                                                                <Text
-                                                                    style={[
-                                                                        styles.alertModeText,
-                                                                        {
-                                                                            color: isSelected ? colors.primary : colors.secondaryText,
-                                                                            fontFamily: isSelected ? fonts.bold : fonts.regular,
-                                                                        },
-                                                                    ]}
-                                                                >
-                                                                    {mode}
-                                                                </Text>
-                                                            </TouchableOpacity>
-                                                        );
-                                                    })}
-                                                </View>
-                                            </View>
-                                        );
-                                    })}
-                                </View>
-
-                                {/* Extra Reminder Switches */}
-                                <View
-                                    style={[
-                                        styles.extraRemindersCard,
-                                        {
-                                            backgroundColor: isDark ? '#1A231E' : '#FCFAF7',
-                                            borderColor: isDark ? '#2A3830' : '#E8E3D8',
-                                        },
-                                    ]}
-                                >
-                                    <View style={styles.reminderToggleRow}>
-                                        <View style={{ flex: 1, marginRight: 10 }}>
-                                            <Text style={[styles.reminderToggleTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                                {isUrdu ? 'صبح کے اذکار کی یاددہانی (05:30 AM)' : 'Morning Azkar Reminder (05:30 AM)'}
-                                            </Text>
-                                            <Text style={[styles.reminderToggleSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                                {isUrdu ? 'نمازِ فجر کے بعد مسنون اذکار' : 'Blessed daily protection adhkar after Fajr'}
-                                            </Text>
-                                        </View>
-                                        <Switch
-                                            value={morningAzkarReminder}
-                                            onValueChange={(val) => {
-                                                soundHapticService.triggerFeedback();
-                                                setMorningAzkarReminder(val);
-                                            }}
-                                            trackColor={{ false: isDark ? '#2F3F36' : '#E5E1D7', true: colors.primaryLight }}
-                                            thumbColor={morningAzkarReminder ? colors.primary : '#FFFFFF'}
-                                        />
-                                    </View>
-
-                                    <View style={[styles.divider, { backgroundColor: isDark ? '#2A3830' : '#EFECE4' }]} />
-
-                                    <View style={styles.reminderToggleRow}>
-                                        <View style={{ flex: 1, marginRight: 10 }}>
-                                            <Text style={[styles.reminderToggleTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                                {isUrdu ? 'جمعۃ المبارک سورۃ الکہف (08:30 AM)' : 'Friday Surah Al-Kahf Reminder (08:30 AM)'}
-                                            </Text>
-                                            <Text style={[styles.reminderToggleSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                                {isUrdu ? 'جمعہ کے دن نور اور حفاظت' : 'Light and protection between the two Fridays'}
-                                            </Text>
-                                        </View>
-                                        <Switch
-                                            value={fridayKahfReminder}
-                                            onValueChange={(val) => {
-                                                soundHapticService.triggerFeedback();
-                                                setFridayKahfReminder(val);
-                                            }}
-                                            trackColor={{ false: isDark ? '#2F3F36' : '#E5E1D7', true: colors.primaryLight }}
-                                            thumbColor={fridayKahfReminder ? colors.primary : '#FFFFFF'}
-                                        />
-                                    </View>
-                                </View>
-                            </View>
-                        )}
-
-                        {/* =========================================================================
-                            SCREEN 5: Nightly Review Time Setup
-                           ========================================================================= */}
-                        {currentStep === 5 && (
-                            <View>
-                                <Text style={[styles.stepHeading, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { textAlign: 'right', fontSize: 22 }]}>
-                                    {isUrdu ? 'روزانہ محاسبہ اور جائزے کا وقت' : 'Daily Prayer Review Time'}
-                                </Text>
-                                <Text style={[styles.stepSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { textAlign: 'right', fontSize: 14 }]}>
-                                    {isUrdu
-                                        ? 'شام کا ایک وقت منتخب کریں تاکہ آپ پورے دن کی نمازوں کا جائزہ لے سکیں اور قضا نوٹ فرما سکیں۔'
-                                        : 'Choose a time each evening to reflect, mark your day, and log any missed prayers.'}
-                                </Text>
-
-                                {/* Time Display Box */}
-                                <View
-                                    style={[
-                                        styles.timeDisplayCard,
-                                        {
-                                            backgroundColor: isDark ? '#1A231E' : '#FCFAF7',
-                                            borderColor: isDark ? '#2A3830' : '#E8E3D8',
-                                        },
-                                    ]}
-                                >
-                                    <Ionicons name="time-outline" size={26} color={colors.primary} style={{ marginBottom: 8 }} />
-                                    <Text style={[styles.timeDisplayNumber, { color: colors.text, fontFamily: fonts.bold }]}>
-                                        {formatReviewTime(reviewTimeMinutes)}
-                                    </Text>
-                                    <Text style={[styles.timeDisplaySub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                        {isUrdu ? 'روزانہ رات کی یاددہانی' : 'Every Evening Reminder'}
-                                    </Text>
-
-                                    {/* Stepper Buttons (-15m / +15m) */}
-                                    <View style={styles.timeStepperRow}>
-                                        <TouchableOpacity
-                                            style={[styles.stepperBtn, { backgroundColor: isDark ? '#233028' : '#F2EFEB', borderColor: colors.border }]}
-                                            onPress={() => adjustReviewTime(-15)}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Ionicons name="remove" size={18} color={colors.text} />
-                                            <Text style={[styles.stepperBtnText, { color: colors.text, fontFamily: fonts.semiBold }]}>-15m</Text>
-                                        </TouchableOpacity>
-
-                                        <TouchableOpacity
-                                            style={[styles.stepperBtn, { backgroundColor: isDark ? '#233028' : '#F2EFEB', borderColor: colors.border }]}
-                                            onPress={() => adjustReviewTime(15)}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Ionicons name="add" size={18} color={colors.text} />
-                                            <Text style={[styles.stepperBtnText, { color: colors.text, fontFamily: fonts.semiBold }]}>+15m</Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                </View>
-
-                                {/* Presets Row */}
-                                <View style={styles.presetsSection}>
-                                    <Text style={[styles.citySectionTitle, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                        {isUrdu ? 'مقبول اوقات کے انتخاب:' : 'Popular Check-in Times:'}
-                                    </Text>
-                                    <View style={styles.presetsRow}>
-                                        {[
-                                            { label: '09:00 PM', mins: 21 * 60 },
-                                            { label: '09:30 PM', mins: 21 * 60 + 30 },
-                                            { label: '10:00 PM', mins: 22 * 60 },
-                                            { label: '10:30 PM', mins: 22 * 60 + 30 },
-                                        ].map((preset) => {
-                                            const isSelected = formatReviewTime(reviewTimeMinutes) === preset.label;
-                                            return (
-                                                <TouchableOpacity
-                                                    key={preset.label}
-                                                    style={[
-                                                        styles.presetChip,
-                                                        {
-                                                            borderColor: isSelected ? colors.primary : isDark ? '#2A3830' : '#E2DDCF',
-                                                            backgroundColor: isSelected ? colors.primaryLight : isDark ? '#1C2621' : '#F6F3EC',
-                                                        },
-                                                    ]}
-                                                    onPress={() => {
-                                                        soundHapticService.triggerFeedback();
-                                                        setReviewTimeMinutes(preset.mins);
-                                                    }}
-                                                >
-                                                    <Text
-                                                        style={[
-                                                            styles.presetChipText,
-                                                            {
-                                                                color: isSelected ? colors.primary : colors.text,
-                                                                fontFamily: isSelected ? fonts.bold : fonts.regular,
-                                                            },
-                                                        ]}
-                                                    >
-                                                        {preset.label}
-                                                    </Text>
-                                                </TouchableOpacity>
-                                            );
-                                        })}
-                                    </View>
-                                </View>
-                            </View>
-                        )}
-                    </ScrollView>
-                </Animated.View>
-
-                {/* Bottom Action Button Bar */}
-                <View style={[styles.footerBar, { borderTopColor: isDark ? '#232D28' : '#EFECE4' }]}>
-                    {currentStep < 5 ? (
-                        <TouchableOpacity
-                            style={[
-                                styles.primaryButton,
-                                {
-                                    backgroundColor: (currentStep === 1 ? isStep1Valid : true)
-                                        ? colors.primary
-                                        : isDark
-                                        ? '#26342D'
-                                        : '#D5D1C8',
-                                },
-                            ]}
-                            onPress={() => transitionToStep(currentStep + 1, 'forward')}
-                            disabled={currentStep === 1 && !isStep1Valid}
-                            activeOpacity={0.85}
-                        >
-                            <Text
-                                style={[
-                                    styles.primaryButtonText,
-                                    {
-                                        color: (currentStep === 1 ? isStep1Valid : true) ? '#FFFFFF' : isDark ? '#5A6F64' : '#8A857B',
-                                        fontFamily: fonts.bold,
-                                        includeFontPadding: false,
-                                    },
-                                    isUrdu && { fontSize: 16 },
-                                ]}
-                            >
-                                {isUrdu ? 'جاری رکھیں' : 'Continue'}
-                            </Text>
-                            <Ionicons
-                                name="arrow-forward"
-                                size={18}
-                                color={(currentStep === 1 ? isStep1Valid : true) ? '#FFFFFF' : isDark ? '#5A6F64' : '#8A857B'}
-                                style={{ marginLeft: 6 }}
-                            />
-                        </TouchableOpacity>
-                    ) : (
-                        <TouchableOpacity
-                            style={[styles.primaryButton, { backgroundColor: colors.primary }]}
-                            onPress={handleSaveAndProceed}
-                            activeOpacity={0.85}
-                        >
-                            <Text
-                                style={[
-                                    styles.primaryButtonText,
-                                    {
-                                        color: '#FFFFFF',
-                                        fontFamily: fonts.bold,
-                                        includeFontPadding: false,
-                                    },
-                                    isUrdu && { fontSize: 16 },
-                                ]}
-                            >
-                                {isUrdu ? 'اپنا سفر شروع کریں' : 'Begin My Journey'}
-                            </Text>
-                            <Ionicons name="checkmark-circle-outline" size={19} color="#FFFFFF" style={{ marginLeft: 6 }} />
-                        </TouchableOpacity>
-                    )}
+                        scrollEventThrottle={16}
+                        onMomentumScrollEnd={handleMomentumScrollEnd}
+                        renderItem={renderSlideItem}
+                    />
                 </View>
             </SafeAreaView>
         </View>
@@ -1105,397 +1415,449 @@ export default function OnboardingScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-    fullBackground: {
+    rootContainer: {
         flex: 1,
     },
     safeContainer: {
         flex: 1,
-        paddingHorizontal: 20,
     },
-    headerRow: {
+    topHeaderBar: {
         height: 52,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        paddingHorizontal: 20,
     },
-    headerLeft: {
-        flex: 1,
+    headerLeftCol: {
+        minWidth: 80,
         flexDirection: 'row',
         alignItems: 'center',
     },
-    backButton: {
+    backNavBtn: {
         width: 36,
         height: 36,
         borderRadius: 18,
-        justifyContent: 'center',
         alignItems: 'center',
+        justifyContent: 'center',
     },
-    brandPill: {
+    brandBadge: {
         flexDirection: 'row',
         alignItems: 'center',
     },
-    brandText: {
-        fontSize: 15,
-        letterSpacing: 0.3,
+    brandBadgeText: {
+        fontSize: 14,
+        letterSpacing: 0.2,
     },
     progressPillsRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 5,
+        gap: 6,
     },
-    progressPill: {
-        height: 5,
+    stepPill: {
+        height: 6,
         borderRadius: 3,
     },
-    skipBtn: {
-        flex: 1,
+    headerRightCol: {
+        minWidth: 80,
         alignItems: 'flex-end',
+    },
+    skipButton: {
         paddingVertical: 6,
-        paddingHorizontal: 4,
+        paddingHorizontal: 12,
+        borderRadius: 14,
     },
-    skipText: {
-        fontSize: 13.5,
-    },
-    animatedBody: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingTop: 16,
-        paddingBottom: 24,
-    },
-    stepHeading: {
-        fontSize: 22,
-        lineHeight: 29,
-        marginBottom: 8,
-    },
-    stepSubtext: {
-        fontSize: 14,
-        lineHeight: 20,
-        marginBottom: 18,
-    },
-    allChip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 20,
-        borderWidth: 1,
-        marginBottom: 16,
-    },
-    allChipText: {
+    skipButtonText: {
         fontSize: 13,
     },
-    cardsGrid: {
+    carouselContainer: {
+        flex: 1,
+        justifyContent: 'center',
+    },
+    slideOuter: {
+        height: '100%',
+        justifyContent: 'center',
+    },
+    slideCard: {
+        flex: 1,
+        borderRadius: 24,
+        borderWidth: 1,
+        overflow: 'hidden',
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.08,
+        shadowRadius: 14,
+        elevation: 4,
+    },
+    slideContent: {
+        flex: 1,
+        padding: 20,
+        justifyContent: 'space-between',
+    },
+    slideHeaderCenter: {
+        alignItems: 'center',
+        paddingTop: 10,
+    },
+    emblemWrapper: {
+        marginBottom: 16,
+    },
+    welcomeTitle: {
+        fontSize: 22,
+        textAlign: 'center',
+        marginBottom: 8,
+    },
+    welcomeSubtitle: {
+        fontSize: 13.5,
+        lineHeight: 20,
+        textAlign: 'center',
+        paddingHorizontal: 8,
+        marginBottom: 16,
+    },
+    trustBadgesRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: 8,
+        marginTop: 6,
+    },
+    trustBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
+        gap: 5,
+    },
+    trustBadgeText: {
+        fontSize: 11.5,
+    },
+    slideHeader: {
+        marginBottom: 10,
+    },
+    slideTitle: {
+        fontSize: 19,
+        marginBottom: 4,
+    },
+    slideSubtext: {
+        fontSize: 12.5,
+        lineHeight: 18,
+    },
+    filterTopBar: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    selectAllText: {
+        fontSize: 12.5,
+    },
+    selectionCountText: {
+        fontSize: 12,
+    },
+    goalsGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
-        rowGap: 12,
+        gap: 8,
+        paddingBottom: 10,
     },
-    focusCardSquare: {
-        width: '48%',
-        aspectRatio: 1,
-        minHeight: 140,
-        borderWidth: 1.5,
-        borderRadius: 16,
-        padding: 12,
-        elevation: 1,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 3,
-    },
-    focusCardWide: {
-        width: '100%',
-        minHeight: 82,
-        borderWidth: 1.5,
-        borderRadius: 16,
-        padding: 12,
-        elevation: 1,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 3,
-    },
-    focusCardWideInner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    focusCardTop: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 10,
-    },
-    iconCircle: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    checkIndicator: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        borderWidth: 1.5,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    focusCardTitle: {
-        fontSize: 15,
-        marginBottom: 4,
-    },
-    focusCardDesc: {
-        fontSize: 12.5,
-        lineHeight: 18,
-    },
-    consistencyList: {
-        gap: 12,
-        marginTop: 6,
-    },
-    consistencyCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-        borderRadius: 16,
-        borderWidth: 1.5,
-    },
-    consistencyTextCol: {
-        flex: 1,
-        marginHorizontal: 12,
-    },
-    consistencyTitle: {
-        fontSize: 15.5,
-        marginBottom: 3,
-    },
-    consistencyDesc: {
-        fontSize: 12.5,
-        lineHeight: 18,
-    },
-    radioOuter: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        borderWidth: 2,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    radioInner: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
-    },
-    settingCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 16,
-        borderRadius: 16,
-        borderWidth: 1,
-        marginBottom: 18,
-    },
-    settingCardLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flex: 1,
-        marginRight: 10,
-        gap: 12,
-    },
-    settingCardTitle: {
-        fontSize: 14.5,
+    goalCard: {
+        width: '48.5%',
+        padding: 11,
+        borderRadius: 14,
+        borderWidth: 1.25,
         marginBottom: 2,
     },
-    settingCardSub: {
-        fontSize: 12,
+    goalCardTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
     },
-    citySection: {
-        marginBottom: 18,
+    goalIconCircle: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    citySectionTitle: {
+    checkboxCircle: {
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    goalTitle: {
+        fontSize: 13,
+        marginBottom: 2,
+    },
+    goalSub: {
+        fontSize: 11,
+        lineHeight: 14,
+    },
+    primaryActionBtn: {
+        height: 48,
+        borderRadius: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 8,
+    },
+    primaryActionBtnText: {
+        color: '#FFFFFF',
+        fontSize: 15,
+    },
+    gpsDetectBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 12,
+        borderRadius: 14,
+        borderWidth: 1.25,
+        marginBottom: 12,
+    },
+    gpsDetectLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+    },
+    gpsIconCircle: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    gpsDetectTitle: {
+        fontSize: 13.5,
+    },
+    gpsDetectSub: {
+        fontSize: 11.5,
+        marginTop: 1,
+    },
+    inputSectionLabel: {
         fontSize: 12,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-        marginBottom: 10,
-        marginLeft: 2,
+        marginBottom: 8,
     },
     cityPillsWrap: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
+        gap: 6,
+        marginBottom: 10,
     },
     cityPill: {
         paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 18,
+        paddingVertical: 6,
+        borderRadius: 16,
         borderWidth: 1,
     },
     cityPillText: {
-        fontSize: 12.5,
+        fontSize: 12,
     },
     customCityRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        marginTop: 10,
+        marginBottom: 10,
     },
     customCityInput: {
         flex: 1,
+        height: 40,
+        borderRadius: 10,
         borderWidth: 1,
-        borderRadius: 10,
         paddingHorizontal: 12,
-        paddingVertical: 8,
-        fontSize: 13.5,
+        fontSize: 13,
     },
-    cityApplyBtn: {
+    customCitySetBtn: {
+        height: 40,
         paddingHorizontal: 16,
-        paddingVertical: 9,
         borderRadius: 10,
-        justifyContent: 'center',
         alignItems: 'center',
+        justifyContent: 'center',
     },
-    cityApplyBtnText: {
+    customCitySetBtnText: {
         color: '#FFFFFF',
         fontSize: 13,
     },
-    juristicSection: {
-        marginTop: 4,
-    },
-    juristicRow: {
+    madhabRow: {
         flexDirection: 'row',
-        gap: 10,
-    },
-    juristicCard: {
-        flex: 1,
-        padding: 14,
-        borderRadius: 14,
-        borderWidth: 1.5,
-    },
-    juristicTitle: {
-        fontSize: 14,
-        marginBottom: 4,
-    },
-    juristicSub: {
-        fontSize: 11.5,
-        lineHeight: 16,
-    },
-    prayerAlertsContainer: {
         gap: 8,
-        marginBottom: 16,
+        marginBottom: 12,
     },
-    prayerAlertRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 14,
-        paddingVertical: 10,
+    madhabCard: {
+        flex: 1,
+        padding: 10,
         borderRadius: 12,
-        borderWidth: 1,
+        borderWidth: 1.25,
     },
-    prayerAlertLabel: {
-        fontSize: 14,
-    },
-    alertModesWrap: {
-        flexDirection: 'row',
-        gap: 6,
-    },
-    alertModePill: {
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 12,
-        borderWidth: 1,
-    },
-    alertModeText: {
-        fontSize: 11.5,
-    },
-    extraRemindersCard: {
-        borderRadius: 16,
-        borderWidth: 1,
-        padding: 14,
-    },
-    reminderToggleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 4,
-    },
-    reminderToggleTitle: {
-        fontSize: 13.5,
+    madhabTitle: {
+        fontSize: 13,
         marginBottom: 2,
     },
-    reminderToggleSub: {
+    madhabSub: {
+        fontSize: 10.5,
+        lineHeight: 14,
+    },
+    livePreviewStrip: {
+        padding: 12,
+        borderRadius: 14,
+        borderWidth: 1,
+        marginTop: 4,
+    },
+    livePreviewHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 8,
+    },
+    livePreviewTitle: {
+        fontSize: 12.5,
+    },
+    livePreviewTimesRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    previewTimeChip: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 7,
+        paddingHorizontal: 8,
+        borderRadius: 10,
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    previewTimeLabel: {
         fontSize: 11.5,
     },
-    divider: {
-        height: 1,
-        marginVertical: 10,
+    previewTimeValue: {
+        fontSize: 12,
     },
-    timeDisplayCard: {
+    reminderToggleCard: {
+        flexDirection: 'row',
         alignItems: 'center',
-        padding: 24,
-        borderRadius: 18,
+        padding: 12,
+        borderRadius: 14,
+        borderWidth: StyleSheet.hairlineWidth,
+        marginBottom: 10,
+    },
+    reminderIconCircle: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    reminderCardTitle: {
+        fontSize: 13,
+    },
+    reminderCardSub: {
+        fontSize: 11,
+        marginTop: 2,
+    },
+    timeSelectorBox: {
+        padding: 14,
+        borderRadius: 14,
         borderWidth: 1,
-        marginBottom: 20,
+        marginTop: 4,
     },
-    timeDisplayNumber: {
-        fontSize: 34,
-        letterSpacing: 1,
-        marginBottom: 4,
-    },
-    timeDisplaySub: {
+    timeSelectorHeader: {
         fontSize: 12.5,
-        marginBottom: 16,
+        marginBottom: 8,
     },
-    timeStepperRow: {
-        flexDirection: 'row',
-        gap: 14,
-    },
-    stepperBtn: {
+    stepperContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 14,
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    stepperButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
         paddingVertical: 8,
-        borderRadius: 20,
+        borderRadius: 10,
         borderWidth: 1,
         gap: 4,
     },
-    stepperBtnText: {
-        fontSize: 12.5,
+    stepperBtnLabel: {
+        fontSize: 12,
     },
-    presetsSection: {
+    timeValueDisplay: {
+        paddingHorizontal: 12,
+        alignItems: 'center',
+    },
+    timeValueText: {
+        fontSize: 20,
+    },
+    timePresetsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        gap: 6,
+    },
+    timePresetChip: {
+        flex: 1,
+        paddingVertical: 6,
+        borderRadius: 10,
+        borderWidth: 1,
+        alignItems: 'center',
+    },
+    timePresetChipText: {
+        fontSize: 11,
+    },
+    readyIconCircle: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        borderWidth: 1.5,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+    },
+    summaryCardScroll: {
+        paddingBottom: 8,
+    },
+    summaryCard: {
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
+        padding: 14,
         marginBottom: 10,
     },
-    presetsRow: {
+    summaryItemRow: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-    },
-    presetChip: {
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 18,
-        borderWidth: 1,
-    },
-    presetChipText: {
-        fontSize: 12.5,
-    },
-    footerBar: {
-        paddingVertical: 14,
-        borderTopWidth: 1,
-    },
-    primaryButton: {
-        height: 50,
-        borderRadius: 14,
-        flexDirection: 'row',
-        justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 2,
+        paddingVertical: 4,
     },
-    primaryButtonText: {
-        fontSize: 16,
+    summaryIconBox: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    summaryItemLabel: {
+        fontSize: 11,
+    },
+    summaryItemValue: {
+        fontSize: 13,
+        marginTop: 1,
+    },
+    summaryDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: 8,
+    },
+    ayahNoteBox: {
+        padding: 12,
+        borderRadius: 12,
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: 'center',
+    },
+    ayahNoteText: {
+        fontSize: 12,
+        fontStyle: 'italic',
+        textAlign: 'center',
+        lineHeight: 18,
     },
 });

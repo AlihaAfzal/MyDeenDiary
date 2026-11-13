@@ -648,14 +648,14 @@ export default function ProfileScreen({ navigation }: any) {
     const handleResetOnboarding = () => {
         soundHapticService.triggerFeedback();
         Alert.alert(
-            isUrdu ? 'آن بورڈنگ دوبارہ شروع کریں' : 'Replay Onboarding Journey',
+            isUrdu ? 'ویلکم ٹور دوبارہ چلائیں' : 'Replay Welcome Tour',
             isUrdu
                 ? 'کیا آپ آن بورڈنگ کا ۵ اسکرین سفر دوبارہ شروع کرنا چاہتے ہیں؟'
-                : 'This will reset your onboarding state and open the 5-screen personalization journey.',
+                : 'This will reset your onboarding state and reopen the 5-screen personalization tour.',
             [
                 { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
                 {
-                    text: isUrdu ? 'شروع کریں' : 'Start Onboarding',
+                    text: isUrdu ? 'شروع کریں' : 'Start Tour',
                     onPress: async () => {
                         await AsyncStorage.setItem('hasCompletedOnboarding', 'false');
                         await AsyncStorage.removeItem('hasSeenWalkthrough');
@@ -1787,7 +1787,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 >
                                     <Ionicons name="refresh-outline" size={16} color={colors.primary} style={{ marginRight: 8 }} />
                                     <Text style={[styles.outlineActionText, { color: colors.primary, fontFamily: fonts.medium }, isUrdu && { fontSize: 14.5 }]}>
-                                        {isUrdu ? 'آن بورڈنگ دوبارہ شروع کریں' : 'Replay Onboarding Journey'}
+                                        {isUrdu ? 'ویلکم ٹور دوبارہ چلائیں' : 'Replay Welcome Tour'}
                                     </Text>
                                 </TouchableOpacity>
 
