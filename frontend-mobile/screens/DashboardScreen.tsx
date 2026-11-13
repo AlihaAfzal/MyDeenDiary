@@ -37,6 +37,7 @@ import { getDailyAyah } from '../data/dailyAyahs';
 import { getUnreadNotificationCount, registerNotificationReceivedListener } from '../services/notificationService';
 import SideDrawer from '../components/SideDrawer';
 import WalkthroughModal from '../components/WalkthroughModal';
+import TasbeehIcon from '../components/TasbeehIcon';
 import UnmarkedPrayersResolutionModal, {
     ALL_FARZ_PRAYERS,
     UnmarkedPrayerItem,
@@ -1031,7 +1032,7 @@ export default function DashboardScreen({ navigation }: any) {
                                 activeOpacity={0.7}
                             >
                                 <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
-                                    <Ionicons name="disc-outline" size={22} color={colors.primary} />
+                                    <TasbeehIcon focused={false} size={22} color={colors.primary} />
                                 </View>
                                 <Text
                                     style={[
@@ -1093,7 +1094,7 @@ export default function DashboardScreen({ navigation }: any) {
                                 activeOpacity={0.7}
                             >
                                 <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
-                                    <Ionicons name="refresh-outline" size={22} color={colors.primary} />
+                                    <Ionicons name="refresh-circle-outline" size={22} color={colors.primary} />
                                 </View>
                                 <Text
                                     style={[

@@ -97,7 +97,7 @@ function TabNavigator() {
                     if (route.name === 'Tracker' || route.name === 'Home') {
                         iconName = focused ? 'home' : 'home-outline';
                     } else if (route.name === 'Qaza') {
-                        iconName = focused ? 'time' : 'time-outline';
+                        iconName = focused ? 'refresh-circle' : 'refresh-circle-outline';
                     } else if (route.name === 'Quran') {
                         iconName = focused ? 'book' : 'book-outline';
                     } else if (route.name === 'Azkar') {

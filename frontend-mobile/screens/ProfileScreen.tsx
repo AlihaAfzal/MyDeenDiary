@@ -35,6 +35,7 @@ import {
 } from '../services/notificationService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
 import WalkthroughModal from '../components/WalkthroughModal';
+import TasbeehIcon from '../components/TasbeehIcon';
 
 export default function ProfileScreen({ navigation }: any) {
     const { theme, setTheme, colors, isDark } = useTheme();
@@ -1524,7 +1525,7 @@ export default function ProfileScreen({ navigation }: any) {
                         activeOpacity={0.7}
                     >
                         <View style={styles.accordionHeaderLeft}>
-                            <Ionicons name="disc-outline" size={19} color={colors.primary} />
+                            <TasbeehIcon size={19} color={colors.primary} />
                             <Text style={[styles.categoryHeaderTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
                                 {isUrdu ? 'تسبیح اور صوتی ترجیحات' : 'Tasbeeh & Audio Preferences'}
                             </Text>
