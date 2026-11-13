@@ -32,7 +32,7 @@ export const ALL_FARZ_PRAYERS: UnmarkedPrayerItem[] = [
     { key: 'dhuhr', nameEn: 'Dhuhr', nameUr: 'ظہر', icon: 'sunny-outline' },
     { key: 'asr', nameEn: 'Asr', nameUr: 'عصر', icon: 'cloud-outline' },
     { key: 'maghrib', nameEn: 'Maghrib', nameUr: 'مغرب', icon: 'moon-outline' },
-    { key: 'isha', nameEn: 'Isha', nameUr: 'عشاء', icon: 'moon' },
+    { key: 'isha', nameEn: 'Isha', nameUr: 'عشاء', icon: 'cloudy-night-outline' },
 ];
 
 interface UnmarkedPrayersResolutionModalProps {
@@ -209,8 +209,12 @@ export default function UnmarkedPrayersResolutionModal({
             // Save Daily & Matrix
             await AsyncStorage.setItem(prayersStorageKey, JSON.stringify(dailyPrayers));
             await AsyncStorage.setItem(matrixKey, JSON.stringify(matrix));
+            const yesterdayMonthKey = `${yesterdayDate.getFullYear()}_${yesterdayDate.getMonth()}`;
+            const specificMonthKey = `userMonthlyMatrix_${emailKey}_${yesterdayMonthKey}`;
+            await AsyncStorage.setItem(specificMonthKey, JSON.stringify(matrix)).catch(() => {});
             if (userEmail !== 'guest') {
                 await AsyncStorage.setItem('userMonthlyMatrix_guest', JSON.stringify(matrix)).catch(() => {});
+                await AsyncStorage.setItem(`userMonthlyMatrix_guest_${yesterdayMonthKey}`, JSON.stringify(matrix)).catch(() => {});
             }
 
             // Save Qaza if any prayers were missed
@@ -305,7 +309,7 @@ export default function UnmarkedPrayersResolutionModal({
                             onPress={handleSetAllPrayed}
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="checkmark-done" size={16} color={colors.primary} />
+                            <Ionicons name="checkmark-done-outline" size={16} color={colors.primary} />
                             <Text style={[styles.quickActionText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
                                 {isUrdu ? 'سبھی ادا شدہ درج کریں' : 'Mark All as Prayed'}
                             </Text>

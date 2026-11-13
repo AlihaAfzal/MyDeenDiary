@@ -247,9 +247,24 @@ export default function DashboardScreen({ navigation }: any) {
                 return;
             }
 
-            // Load yesterday's prayer states
+            // Load yesterday's prayer states (prayed)
             const yesterdayPrayers = await loadTodayPrayers(email, yesterdayStr);
-            const unmarked = ALL_FARZ_PRAYERS.filter((p) => !yesterdayPrayers[p.key]);
+
+            // Load already logged missed/qaza records for yesterday
+            const qazaResolvedRaw = await AsyncStorage.getItem(`userQazaResolvedDates_${email || 'guest'}`);
+            let qazaResolved: string[] = [];
+            if (qazaResolvedRaw) {
+                try {
+                    qazaResolved = JSON.parse(qazaResolvedRaw);
+                } catch {}
+            }
+
+            // A prayer slot is unmarked if it is neither prayed nor already logged as missed/qaza
+            const unmarked = ALL_FARZ_PRAYERS.filter((p) => {
+                const isPrayed = !!yesterdayPrayers[p.key];
+                const isAlreadyQaza = qazaResolved.includes(`${yesterdayStr}_${p.key}`);
+                return !isPrayed && !isAlreadyQaza;
+            });
 
             if (unmarked.length > 0) {
                 setYesterdayDateObj(yesterday);
