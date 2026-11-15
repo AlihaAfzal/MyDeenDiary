@@ -69,7 +69,7 @@ export interface SurahDetail extends SurahSummary {
     ayahs: AyahItem[];
 }
 
-export type QuranViewMode = 'card' | 'urdu_only' | 'arabic_only';
+export type QuranViewMode = 'card' | 'urdu_only' | 'arabic_only' | 'mushaf';
 export type QuranTextStyle = 'indopak' | 'uthmani';
 
 export interface QuranReaderSettings {
