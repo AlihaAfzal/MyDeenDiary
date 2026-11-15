@@ -105,7 +105,13 @@ export interface TajweedNode {
     children?: TajweedNode[];
 }
 
+const AST_CACHE = new Map<string, TajweedNode[]>();
+
 export function parseTajweedString(raw: string): TajweedNode[] {
+    if (!raw) return [];
+    const cached = AST_CACHE.get(raw);
+    if (cached) return cached;
+
     const tagRegex = /<tajweed\s+class=[\"']?([a-zA-Z0-9_]+)[\"']?>|<\/tajweed>|([^<]+)/gi;
     const root: TajweedNode = { type: 'tag', children: [] };
     const stack: TajweedNode[] = [root];
@@ -135,7 +141,9 @@ export function parseTajweedString(raw: string): TajweedNode[] {
         }
     }
 
-    return root.children || [];
+    const result = root.children || [];
+    AST_CACHE.set(raw, result);
+    return result;
 }
 
 interface TajweedSpansProps {

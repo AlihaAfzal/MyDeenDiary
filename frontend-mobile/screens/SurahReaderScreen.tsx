@@ -43,7 +43,7 @@ import {
     QuranTextStyle,
     DEFAULT_QURAN_SETTINGS,
     QuranBookmarkItem,
-    getTajweedVerse,
+    getSurahTajweedMap,
 } from '../services/quranDataService';
 import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
 import { TajweedSpans, TajweedLegendBar } from '../components/TajweedText';
@@ -92,6 +92,14 @@ export default function SurahReaderScreen() {
     const flatListRef = useRef<FlatList<AyahItem>>(null);
     const mushafScrollRef = useRef<any>(null);
     const currentReadingVerseRef = useRef<number>(initialVerse || 1);
+
+    // Lazily load ONLY the currently open Surah's Tajweed data when Tajweed mode is toggled ON
+    const surahTajweedMap = useMemo<Record<string, string> | null>(() => {
+        if (!settings.showTajweed || !surah?.id) {
+            return null;
+        }
+        return getSurahTajweedMap(surah.id);
+    }, [settings.showTajweed, surah?.id]);
 
     // Load Surah, Settings, Bookmarks, and automatically record reading position on entry
     useEffect(() => {
@@ -289,9 +297,9 @@ export default function SurahReaderScreen() {
                                 },
                             ]}
                         >
-                            {settings.showTajweed ? (
+                            {settings.showTajweed && surahTajweedMap ? (
                                 <TajweedSpans
-                                    rawTajweed={getTajweedVerse(surah?.id ?? currentSurahNumber, item.n)}
+                                    rawTajweed={surahTajweedMap[String(item.n)]}
                                     defaultText={item.ar}
                                     isDark={isDark}
                                     defaultColor={arabicColor && arabicColor !== 'default' ? arabicColor : colors.text}
@@ -441,9 +449,9 @@ export default function SurahReaderScreen() {
                         },
                     ]}
                 >
-                    {settings.showTajweed ? (
+                    {settings.showTajweed && surahTajweedMap ? (
                         <TajweedSpans
-                            rawTajweed={getTajweedVerse(surah?.id ?? currentSurahNumber, item.n)}
+                            rawTajweed={surahTajweedMap[String(item.n)]}
                             defaultText={item.ar}
                             isDark={isDark}
                             defaultColor={arabicColor && arabicColor !== 'default' ? arabicColor : colors.text}
@@ -658,9 +666,9 @@ export default function SurahReaderScreen() {
                                                     : undefined
                                             }
                                         >
-                                            {settings.showTajweed ? (
+                                            {settings.showTajweed && surahTajweedMap ? (
                                                 <TajweedSpans
-                                                    rawTajweed={getTajweedVerse(surah?.id ?? currentSurahNumber, item.n)}
+                                                    rawTajweed={surahTajweedMap[String(item.n)]}
                                                     defaultText={item.ar}
                                                     isDark={isDark}
                                                     defaultColor={isBookmarked ? colors.primary : (arabicColor && arabicColor !== 'default' ? arabicColor : colors.text)}
@@ -714,8 +722,9 @@ export default function SurahReaderScreen() {
                     onViewableItemsChanged={onViewableItemsChanged}
                     viewabilityConfig={viewabilityConfig}
                     initialNumToRender={10}
-                    maxToRenderPerBatch={15}
-                    windowSize={8}
+                    maxToRenderPerBatch={10}
+                    windowSize={5}
+                    removeClippedSubviews={true}
                 />
             )}
 

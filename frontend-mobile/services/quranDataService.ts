@@ -139,20 +139,8 @@ function loadFullQuran(): { surahs: SurahDetail[]; juz: any[] } {
     return cachedFullQuran!;
 }
 
-// Cached full Tajweed data
-let cachedTajweedQuran: Record<string, string> | null = null;
-
-export function getTajweedVerse(surahId: number, ayahNumber: number): string | null {
-    if (!cachedTajweedQuran) {
-        try {
-            cachedTajweedQuran = require('../assets/Quran/quran_tajweed.json');
-        } catch {
-            return null;
-        }
-    }
-    const key = `${surahId}:${ayahNumber}`;
-    return cachedTajweedQuran ? cachedTajweedQuran[key] || null : null;
-}
+// Lazy per-surah Tajweed loaders
+export { getSurahTajweedMap, getTajweedVerse } from './tajweedLoaderService';
 
 /**
  * Returns all 114 Surahs metadata (lightweight, ~25KB instant load).
@@ -189,7 +177,11 @@ export async function getQuranSettings(): Promise<QuranReaderSettings> {
         const stored = await AsyncStorage.getItem(STORAGE_KEY_SETTINGS);
         if (stored) {
             const parsed = JSON.parse(stored);
-            return { ...DEFAULT_QURAN_SETTINGS, ...parsed };
+            return {
+                ...DEFAULT_QURAN_SETTINGS,
+                ...parsed,
+                showTajweed: Boolean(parsed.showTajweed),
+            };
         }
     } catch {
         // Ignore storage read error
