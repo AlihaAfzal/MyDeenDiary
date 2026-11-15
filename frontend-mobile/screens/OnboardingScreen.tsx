@@ -10,6 +10,7 @@ import {
     TextInput,
     Dimensions,
     ActivityIndicator,
+    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -17,7 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { Coordinates, CalculationMethod, Madhab, PrayerTimes } from 'adhan';
-import Svg, { Defs, LinearGradient, Stop, Rect, Circle, G, Polygon, Line, Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Stop, Rect, Circle, G, Polygon, Line, Path } from 'react-native-svg';
 
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -26,7 +27,7 @@ import { scheduleDailyCheckInReminder } from '../services/notificationService';
 import { PRESET_CITY_COORDINATES } from '../services/prayerTimeService';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const CARD_WIDTH = Math.round(SCREEN_WIDTH * 0.84);
+const CARD_WIDTH = Math.round(SCREEN_WIDTH * 0.85);
 const SPACING = 14;
 const SNAP_INTERVAL = CARD_WIDTH + SPACING;
 const SIDE_PADDING = (SCREEN_WIDTH - CARD_WIDTH) / 2;
@@ -98,20 +99,20 @@ const PRESET_CITIES = [
     'Islamabad',
     'Rawalpindi',
     'Peshawar',
-    'Quetta',
     'Multan',
     'Faisalabad',
-    'London',
+    'Quetta',
     'Makkah',
     'Madinah',
     'Dubai',
+    'London',
 ];
 
 /**
- * Islamic 8-Point Geometric Star Watermark Component
+ * Enhanced Islamic Sacred Geometric Rosette Watermark
  */
 function IslamicStarWatermark({
-    size = 420,
+    size = 460,
     strokeColor = '#0D5C3A',
     opacity = 0.045,
 }: {
@@ -121,10 +122,10 @@ function IslamicStarWatermark({
 }) {
     const cx = size / 2;
     const cy = size / 2;
-    const rOuter = size * 0.45;
-    const rMid = size * 0.32;
-    const rInner = size * 0.19;
-    const rCore = size * 0.07;
+    const rOuter = size * 0.46;
+    const rMid = size * 0.33;
+    const rInner = size * 0.20;
+    const rCore = size * 0.08;
 
     const get8PointStar = (outerR: number, innerR: number) => {
         const points: string[] = [];
@@ -152,7 +153,7 @@ function IslamicStarWatermark({
             ]}
             pointerEvents="none"
         >
-            <G opacity={opacity} stroke={strokeColor} strokeWidth={1.5} fill="none">
+            <G opacity={opacity} stroke={strokeColor} strokeWidth={1.2} fill="none">
                 <Circle cx={cx} cy={cy} r={rOuter} />
                 <Circle cx={cx} cy={cy} r={rMid} />
                 <Circle cx={cx} cy={cy} r={rInner} strokeDasharray="4, 4" />
@@ -189,10 +190,10 @@ function IslamicStarWatermark({
 }
 
 /**
- * Minimalist Crescent & Open Book SVG Outline Emblem
+ * Studio-Grade Crescent Moon & Open Mushaf Sacred Vector Emblem
  */
-function CrescentBookEmblem({
-    size = 96,
+function SpiritualSanctuaryEmblem({
+    size = 104,
     primaryColor = '#0D5C3A',
     accentColor = '#10B981',
 }: {
@@ -202,56 +203,56 @@ function CrescentBookEmblem({
 }) {
     return (
         <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
-            {/* Soft decorative backdrop */}
-            <Circle cx="50" cy="50" r="46" stroke={accentColor} strokeWidth="1" strokeDasharray="3, 3" opacity={0.35} />
-            <Circle cx="50" cy="50" r="42" fill={accentColor} fillOpacity={0.08} />
+            {/* Outer Decorative Halo Ring */}
+            <Circle cx="50" cy="50" r="47" stroke={accentColor} strokeWidth="1" strokeDasharray="3, 3" opacity={0.35} />
+            <Circle cx="50" cy="50" r="42" fill={accentColor} fillOpacity={0.06} />
 
-            {/* Crescent Moon Wrapping the Left */}
+            {/* Graceful Crescent Moon */}
             <Path
-                d="M48 18 C28 18 16 34 16 52 C16 70 30 84 48 84 C38 78 30 66 30 52 C30 36 38 24 48 18 Z"
+                d="M48 16 C28 16 15 32 15 52 C15 72 30 86 50 86 C38 80 29 68 29 52 C29 36 38 23 48 16 Z"
                 stroke={primaryColor}
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 fill={primaryColor}
-                fillOpacity={0.12}
+                fillOpacity={0.14}
             />
 
-            {/* Open Holy Quran Book */}
+            {/* Sacred Open Quran / Book with Soft Pages */}
             <Path
-                d="M50 68 C44 65 38 65 34 67 L34 46 C38 44 44 44 50 47 Z"
+                d="M50 67 C44 64 38 64 33 66 L33 46 C38 44 44 44 50 47 Z"
                 stroke={primaryColor}
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 fill="#FFFFFF"
-                fillOpacity={0.85}
+                fillOpacity={0.9}
             />
             <Path
-                d="M50 68 C56 65 62 65 66 67 L66 46 C62 44 56 44 50 47 Z"
+                d="M50 67 C56 64 62 64 67 66 L67 46 C62 44 56 44 50 47 Z"
                 stroke={primaryColor}
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 fill="#FFFFFF"
-                fillOpacity={0.85}
+                fillOpacity={0.9}
             />
-            <Line x1="50" y1="47" x2="50" y2="72" stroke={primaryColor} strokeWidth="2.2" strokeLinecap="round" />
+            <Line x1="50" y1="47" x2="50" y2="71" stroke={primaryColor} strokeWidth="2.2" strokeLinecap="round" />
 
-            {/* Bookmark Ribbon */}
+            {/* Bookmark Silk Ribbon */}
             <Path
-                d="M50 70 L50 78 L53 75 L56 78 L56 70"
+                d="M50 69 L50 78 L53 75 L56 78 L56 69"
                 stroke={accentColor}
                 strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 fill={accentColor}
-                fillOpacity={0.35}
+                fillOpacity={0.4}
             />
 
-            {/* Radiant Mini Star */}
+            {/* Radiant Celestial 8-Point Star */}
             <Path
-                d="M50 28 L52 33 L57 35 L52 37 L50 42 L48 37 L43 35 L48 33 Z"
+                d="M50 26 L52 31 L57 33 L52 35 L50 40 L48 35 L43 33 L48 31 Z"
                 fill={accentColor}
                 stroke={primaryColor}
                 strokeWidth="1"
@@ -413,6 +414,7 @@ export default function OnboardingScreen({ navigation }: any) {
         try {
             await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
             await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
+            await AsyncStorage.setItem('hasSeenAppWalkthrough', 'false');
             await AsyncStorage.setItem('userOnboardingGoals', JSON.stringify(selectedGoals));
             await AsyncStorage.setItem('prayerCity', selectedCity);
             await AsyncStorage.setItem('autoLocation', String(autoLocation));
@@ -438,6 +440,7 @@ export default function OnboardingScreen({ navigation }: any) {
         try {
             await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
             await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
+            await AsyncStorage.setItem('hasSeenAppWalkthrough', 'false');
             await scheduleDailyCheckInReminder().catch(() => {});
             navigation.replace('MainHub');
         } catch {
@@ -453,9 +456,16 @@ export default function OnboardingScreen({ navigation }: any) {
     const renderSlide1 = () => (
         <View style={styles.slideContent}>
             <View style={styles.slideHeaderCenter}>
+                {/* Step Tag */}
+                <View style={[styles.stepTagPill, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE' }]}>
+                    <Text style={[styles.stepTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                        {isUrdu ? 'پہلا مرحلہ: خوش آمدید' : 'STEP 1 OF 5 • WELCOME'}
+                    </Text>
+                </View>
+
                 <View style={styles.emblemWrapper}>
-                    <CrescentBookEmblem
-                        size={96}
+                    <SpiritualSanctuaryEmblem
+                        size={100}
                         primaryColor={colors.primary}
                         accentColor="#10B981"
                     />
@@ -465,7 +475,7 @@ export default function OnboardingScreen({ navigation }: any) {
                     style={[
                         styles.welcomeTitle,
                         { color: colors.text, fontFamily: fonts.bold },
-                        isUrdu && { fontSize: 24, textAlign: 'center' },
+                        isUrdu && { fontSize: 23, textAlign: 'center' },
                     ]}
                 >
                     {isUrdu ? 'مائی دین ڈائری میں خوش آمدید' : 'Welcome to My Deen Diary'}
@@ -475,33 +485,33 @@ export default function OnboardingScreen({ navigation }: any) {
                     style={[
                         styles.welcomeSubtitle,
                         { color: colors.secondaryText, fontFamily: fonts.regular },
-                        isUrdu && { fontSize: 14, textAlign: 'center' },
+                        isUrdu && { fontSize: 13.5, textAlign: 'center', lineHeight: 22 },
                     ]}
                 >
                     {isUrdu
-                        ? 'روزمرہ نمازوں، تلاوتِ قرآن اور قلبی مناجات کے لیے ایک پرسکون اور اشتہارات سے پاک ہم سفر۔'
-                        : 'A calm, distraction-free companion to nurture your daily Salah, Quran recitation, and private reflections.'}
+                        ? 'روزمرہ نمازوں، تلاوتِ قرآن اور قلبی مناجات کے لیے ایک پرسکون، پاکیزہ اور اشتہارات سے پاک ہم سفر۔'
+                        : 'A serene, distraction-free sanctuary designed to nurture your daily Salah, Quran recitation, and heartfelt private reflections.'}
                 </Text>
 
                 {/* Serene Trust Badges */}
                 <View style={styles.trustBadgesRow}>
-                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: colors.border }]}>
-                        <Ionicons name="shield-checkmark-outline" size={14} color={colors.primary} />
-                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: isDark ? 'rgba(52,211,153,0.2)' : 'rgba(13,92,58,0.12)' }]}>
+                        <Ionicons name="shield-checkmark-outline" size={13} color={colors.primary} />
+                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
                             {isUrdu ? '۱۰۰٪ محفوظ' : '100% Private'}
                         </Text>
                     </View>
 
-                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: colors.border }]}>
-                        <Ionicons name="cloud-offline-outline" size={14} color={colors.primary} />
-                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: isDark ? 'rgba(52,211,153,0.2)' : 'rgba(13,92,58,0.12)' }]}>
+                        <Ionicons name="cloud-offline-outline" size={13} color={colors.primary} />
+                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
                             {isUrdu ? 'مکمل آف لائن' : 'Offline Ready'}
                         </Text>
                     </View>
 
-                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: colors.border }]}>
-                        <Ionicons name="sparkles-outline" size={14} color={colors.primary} />
-                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                    <View style={[styles.trustBadge, { backgroundColor: isDark ? '#1C2B22' : '#EDF5F0', borderColor: isDark ? 'rgba(52,211,153,0.2)' : 'rgba(13,92,58,0.12)' }]}>
+                        <Ionicons name="sparkles-outline" size={13} color={colors.primary} />
+                        <Text style={[styles.trustBadgeText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
                             {isUrdu ? 'بغیر اشتہارات' : 'Zero Ads'}
                         </Text>
                     </View>
@@ -514,7 +524,7 @@ export default function OnboardingScreen({ navigation }: any) {
                 activeOpacity={0.88}
             >
                 <Text style={[styles.primaryActionBtnText, { fontFamily: fonts.bold }]}>
-                    {isUrdu ? 'سیٹ اپ شروع کریں' : 'Begin Setup'}
+                    {isUrdu ? 'سفر کا آغاز کریں' : 'Begin Your Journey'}
                 </Text>
                 <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
             </TouchableOpacity>
@@ -525,12 +535,19 @@ export default function OnboardingScreen({ navigation }: any) {
     const renderSlide2 = () => (
         <View style={styles.slideContent}>
             <View style={{ flex: 1 }}>
+                {/* Step Tag */}
+                <View style={[styles.stepTagPill, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE' }]}>
+                    <Text style={[styles.stepTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                        {isUrdu ? 'دوسرا مرحلہ: ترجیحات' : 'STEP 2 OF 5 • PERSONALIZATION'}
+                    </Text>
+                </View>
+
                 <View style={styles.slideHeader}>
                     <Text
                         style={[
                             styles.slideTitle,
                             { color: colors.text, fontFamily: fonts.bold },
-                            isUrdu && { textAlign: 'right', fontSize: 20 },
+                            isUrdu && { textAlign: 'right', fontSize: 19 },
                         ]}
                     >
                         {isUrdu ? 'آپ کا بنیادی مقصد کیا ہے؟' : 'What brings you here?'}
@@ -539,18 +556,18 @@ export default function OnboardingScreen({ navigation }: any) {
                         style={[
                             styles.slideSubtext,
                             { color: colors.secondaryText, fontFamily: fonts.regular },
-                            isUrdu && { textAlign: 'right', fontSize: 13 },
+                            isUrdu && { textAlign: 'right', fontSize: 12.5, lineHeight: 18 },
                         ]}
                     >
                         {isUrdu
-                            ? 'جن امور پر آپ توجہ دینا چاہتے ہیں ان کا انتخاب فرمائیں۔ ہم ایپ کو آپ کے مطابق ترتیب دیں گے۔'
-                            : 'Select the areas you want to focus on. We will tailor your experience around them.'}
+                            ? 'جن امور پر آپ توجہ دینا چاہتے ہیں ان کا انتخاب فرمائیں۔ ہم ڈیش بورڈ کو آپ کے مطابق ترتیب دیں گے۔'
+                            : 'Select the areas you want to prioritize. We will organize your daily sanctuary around them.'}
                     </Text>
                 </View>
 
                 {/* Select All Quick Button */}
                 <View style={styles.filterTopBar}>
-                    <TouchableOpacity onPress={toggleAllGoals} activeOpacity={0.7}>
+                    <TouchableOpacity onPress={toggleAllGoals} activeOpacity={0.7} style={styles.selectAllBtn}>
                         <Text style={[styles.selectAllText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
                             {selectedGoals.length === ONBOARDING_GOALS.length
                                 ? isUrdu
@@ -561,9 +578,11 @@ export default function OnboardingScreen({ navigation }: any) {
                                 : 'Select All'}
                         </Text>
                     </TouchableOpacity>
-                    <Text style={[styles.selectionCountText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                        {selectedGoals.length} {isUrdu ? 'منتخب' : 'selected'}
-                    </Text>
+                    <View style={[styles.countBadge, { backgroundColor: isDark ? '#1C2E24' : '#EDF5F0' }]}>
+                        <Text style={[styles.selectionCountText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                            {selectedGoals.length} {isUrdu ? 'منتخب' : 'selected'}
+                        </Text>
+                    </View>
                 </View>
 
                 {/* 2-Column Selectable Cards */}
@@ -578,16 +597,16 @@ export default function OnboardingScreen({ navigation }: any) {
                                     {
                                         backgroundColor: isSelected
                                             ? isDark
-                                                ? '#1E2D25'
-                                                : '#EDF5F0'
+                                                ? '#1E2F26'
+                                                : '#EDF7F2'
                                             : isDark
-                                            ? '#19241E'
+                                            ? '#17241E'
                                             : '#FAF8F5',
                                         borderColor: isSelected
                                             ? colors.primary
                                             : isDark
-                                            ? '#283830'
-                                            : '#E6EAE7',
+                                            ? 'rgba(52,211,153,0.12)'
+                                            : 'rgba(13,92,58,0.08)',
                                     },
                                 ]}
                                 onPress={() => toggleGoal(goal.id)}
@@ -608,7 +627,7 @@ export default function OnboardingScreen({ navigation }: any) {
                                     >
                                         <Ionicons
                                             name={goal.icon}
-                                            size={17}
+                                            size={16}
                                             color={isSelected ? '#FFFFFF' : colors.secondaryText}
                                         />
                                     </View>
@@ -626,7 +645,7 @@ export default function OnboardingScreen({ navigation }: any) {
                                         ]}
                                     >
                                         {isSelected && (
-                                            <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                                            <Ionicons name="checkmark" size={11} color="#FFFFFF" />
                                         )}
                                     </View>
                                 </View>
@@ -635,7 +654,7 @@ export default function OnboardingScreen({ navigation }: any) {
                                     style={[
                                         styles.goalTitle,
                                         { color: colors.text, fontFamily: fonts.semiBold },
-                                        isUrdu && { textAlign: 'right', fontSize: 13 },
+                                        isUrdu && { textAlign: 'right', fontSize: 12.5 },
                                     ]}
                                     numberOfLines={2}
                                 >
@@ -645,7 +664,7 @@ export default function OnboardingScreen({ navigation }: any) {
                                     style={[
                                         styles.goalSub,
                                         { color: colors.secondaryText, fontFamily: fonts.regular },
-                                        isUrdu && { textAlign: 'right', fontSize: 11 },
+                                        isUrdu && { textAlign: 'right', fontSize: 10.5 },
                                     ]}
                                     numberOfLines={2}
                                 >
@@ -674,12 +693,19 @@ export default function OnboardingScreen({ navigation }: any) {
     const renderSlide3 = () => (
         <View style={styles.slideContent}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+                {/* Step Tag */}
+                <View style={[styles.stepTagPill, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE' }]}>
+                    <Text style={[styles.stepTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                        {isUrdu ? 'تیسرا مرحلہ: اوقاتِ نماز' : 'STEP 3 OF 5 • ACCURATE TIMINGS'}
+                    </Text>
+                </View>
+
                 <View style={styles.slideHeader}>
                     <Text
                         style={[
                             styles.slideTitle,
                             { color: colors.text, fontFamily: fonts.bold },
-                            isUrdu && { textAlign: 'right', fontSize: 20 },
+                            isUrdu && { textAlign: 'right', fontSize: 19 },
                         ]}
                     >
                         {isUrdu ? 'اوقاتِ نماز کا درست حساب' : 'Accurate Prayer Timings'}
@@ -688,12 +714,12 @@ export default function OnboardingScreen({ navigation }: any) {
                         style={[
                             styles.slideSubtext,
                             { color: colors.secondaryText, fontFamily: fonts.regular },
-                            isUrdu && { textAlign: 'right', fontSize: 13 },
+                            isUrdu && { textAlign: 'right', fontSize: 12.5, lineHeight: 18 },
                         ]}
                     >
                         {isUrdu
                             ? 'درست اوقات اور قبلہ رخ کے لیے اپنا شہر اور فقہی طریقہ منتخب فرمائیں۔'
-                            : 'Set your city and juristic method for exact daily timings and Qibla direction.'}
+                            : 'Set your city and juristic method for exact daily timings and Kaaba Qibla direction.'}
                     </Text>
                 </View>
 
@@ -702,8 +728,8 @@ export default function OnboardingScreen({ navigation }: any) {
                     style={[
                         styles.gpsDetectBtn,
                         {
-                            borderColor: autoLocation ? colors.primary : isDark ? '#283830' : '#E6EAE7',
-                            backgroundColor: autoLocation ? (isDark ? '#1E2D25' : '#EDF5F0') : isDark ? '#19241E' : '#FAF8F5',
+                            borderColor: autoLocation ? colors.primary : isDark ? 'rgba(52,211,153,0.12)' : '#E6EAE7',
+                            backgroundColor: autoLocation ? (isDark ? '#1E2F26' : '#EDF7F2') : isDark ? '#17241E' : '#FAF8F5',
                         },
                     ]}
                     onPress={handleAutoDetectGPS}
@@ -749,12 +775,12 @@ export default function OnboardingScreen({ navigation }: any) {
                                         backgroundColor: isCurrent
                                             ? colors.primary
                                             : isDark
-                                            ? '#19241E'
+                                            ? '#17241E'
                                             : '#FAF8F5',
                                         borderColor: isCurrent
                                             ? colors.primary
                                             : isDark
-                                            ? '#283830'
+                                            ? 'rgba(52,211,153,0.12)'
                                             : '#E6EAE7',
                                     },
                                 ]}
@@ -785,8 +811,8 @@ export default function OnboardingScreen({ navigation }: any) {
                         style={[
                             styles.cityPill,
                             {
-                                backgroundColor: showCustomInput ? (isDark ? '#1E2D25' : '#EDF5F0') : isDark ? '#19241E' : '#FAF8F5',
-                                borderColor: showCustomInput ? colors.primary : isDark ? '#283830' : '#E6EAE7',
+                                backgroundColor: showCustomInput ? (isDark ? '#1E2F26' : '#EDF7F2') : isDark ? '#17241E' : '#FAF8F5',
+                                borderColor: showCustomInput ? colors.primary : isDark ? 'rgba(52,211,153,0.12)' : '#E6EAE7',
                             },
                         ]}
                         onPress={() => setShowCustomInput(!showCustomInput)}
@@ -843,8 +869,8 @@ export default function OnboardingScreen({ navigation }: any) {
                         style={[
                             styles.madhabCard,
                             {
-                                borderColor: asrMethod === 'hanafi' ? colors.primary : isDark ? '#283830' : '#E6EAE7',
-                                backgroundColor: asrMethod === 'hanafi' ? (isDark ? '#1E2D25' : '#EDF5F0') : isDark ? '#19241E' : '#FAF8F5',
+                                borderColor: asrMethod === 'hanafi' ? colors.primary : isDark ? 'rgba(52,211,153,0.12)' : '#E6EAE7',
+                                backgroundColor: asrMethod === 'hanafi' ? (isDark ? '#1E2F26' : '#EDF7F2') : isDark ? '#17241E' : '#FAF8F5',
                             },
                         ]}
                         onPress={() => {
@@ -865,8 +891,8 @@ export default function OnboardingScreen({ navigation }: any) {
                         style={[
                             styles.madhabCard,
                             {
-                                borderColor: asrMethod === 'standard' ? colors.primary : isDark ? '#283830' : '#E6EAE7',
-                                backgroundColor: asrMethod === 'standard' ? (isDark ? '#1E2D25' : '#EDF5F0') : isDark ? '#19241E' : '#FAF8F5',
+                                borderColor: asrMethod === 'standard' ? colors.primary : isDark ? 'rgba(52,211,153,0.12)' : '#E6EAE7',
+                                backgroundColor: asrMethod === 'standard' ? (isDark ? '#1E2F26' : '#EDF7F2') : isDark ? '#17241E' : '#FAF8F5',
                             },
                         ]}
                         onPress={() => {
@@ -930,12 +956,19 @@ export default function OnboardingScreen({ navigation }: any) {
     const renderSlide4 = () => (
         <View style={styles.slideContent}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
+                {/* Step Tag */}
+                <View style={[styles.stepTagPill, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE' }]}>
+                    <Text style={[styles.stepTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                        {isUrdu ? 'چوتھا مرحلہ: یاددہانیاں' : 'STEP 4 OF 5 • MINDFUL HABITS'}
+                    </Text>
+                </View>
+
                 <View style={styles.slideHeader}>
                     <Text
                         style={[
                             styles.slideTitle,
                             { color: colors.text, fontFamily: fonts.bold },
-                            isUrdu && { textAlign: 'right', fontSize: 20 },
+                            isUrdu && { textAlign: 'right', fontSize: 19 },
                         ]}
                     >
                         {isUrdu ? 'پرسکون روزانہ یاددہانیاں' : 'Stay Consistent Gently'}
@@ -944,17 +977,17 @@ export default function OnboardingScreen({ navigation }: any) {
                         style={[
                             styles.slideSubtext,
                             { color: colors.secondaryText, fontFamily: fonts.regular },
-                            isUrdu && { textAlign: 'right', fontSize: 13 },
+                            isUrdu && { textAlign: 'right', fontSize: 12.5, lineHeight: 18 },
                         ]}
                     >
                         {isUrdu
-                            ? 'صبح و شام کے اذکار اور رات کے جائزے کے لیے یاددہانیاں ترتیب دیں۔'
+                            ? 'صبح و شام کے اذکار اور رات کے جائزے کے لیے پرسکون یاددہانیاں ترتیب دیں۔'
                             : 'Enable quiet reminders for your daily Azkar and nightly prayer reflection.'}
                     </Text>
                 </View>
 
                 {/* Reminder Toggle 1: Morning Azkar */}
-                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#19241E' : '#FAF8F5', borderColor: colors.border }]}>
+                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#17241E' : '#FAF8F5', borderColor: colors.border }]}>
                     <View style={[styles.reminderIconCircle, { backgroundColor: colors.primary }]}>
                         <Ionicons name="sunny-outline" size={18} color="#FFFFFF" />
                     </View>
@@ -978,7 +1011,7 @@ export default function OnboardingScreen({ navigation }: any) {
                 </View>
 
                 {/* Reminder Toggle 2: Evening Azkar */}
-                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#19241E' : '#FAF8F5', borderColor: colors.border }]}>
+                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#17241E' : '#FAF8F5', borderColor: colors.border }]}>
                     <View style={[styles.reminderIconCircle, { backgroundColor: colors.primary }]}>
                         <Ionicons name="moon-outline" size={18} color="#FFFFFF" />
                     </View>
@@ -1002,7 +1035,7 @@ export default function OnboardingScreen({ navigation }: any) {
                 </View>
 
                 {/* Reminder Toggle 3: Nightly Prayer Check-in */}
-                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#19241E' : '#FAF8F5', borderColor: colors.border }]}>
+                <View style={[styles.reminderToggleCard, { backgroundColor: isDark ? '#17241E' : '#FAF8F5', borderColor: colors.border }]}>
                     <View style={[styles.reminderIconCircle, { backgroundColor: colors.primary }]}>
                         <Ionicons name="time-outline" size={18} color="#FFFFFF" />
                     </View>
@@ -1027,7 +1060,7 @@ export default function OnboardingScreen({ navigation }: any) {
 
                 {/* Interactive Time Selector if Nightly Check-in enabled */}
                 {dailyCheckInEnabled && (
-                    <View style={[styles.timeSelectorBox, { backgroundColor: isDark ? '#1E2D25' : '#EDF5F0', borderColor: colors.border }]}>
+                    <View style={[styles.timeSelectorBox, { backgroundColor: isDark ? '#1E2F26' : '#EDF7F2', borderColor: colors.border }]}>
                         <Text style={[styles.timeSelectorHeader, { color: colors.text, fontFamily: fonts.semiBold }]}>
                             {isUrdu ? 'یاددہانی کا پسندیدہ وقت:' : 'Preferred Reminder Time:'}
                         </Text>
@@ -1134,6 +1167,13 @@ export default function OnboardingScreen({ navigation }: any) {
             <View style={styles.slideContent}>
                 <View style={{ flex: 1 }}>
                     <View style={styles.slideHeaderCenter}>
+                        {/* Step Tag */}
+                        <View style={[styles.stepTagPill, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE' }]}>
+                            <Text style={[styles.stepTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                {isUrdu ? 'پانچواں مرحلہ: آغاز' : 'STEP 5 OF 5 • YOUR SANCTUARY'}
+                            </Text>
+                        </View>
+
                         <View
                             style={[
                                 styles.readyIconCircle,
@@ -1150,7 +1190,7 @@ export default function OnboardingScreen({ navigation }: any) {
                             style={[
                                 styles.welcomeTitle,
                                 { color: colors.text, fontFamily: fonts.bold },
-                                isUrdu && { fontSize: 24, textAlign: 'center' },
+                                isUrdu && { fontSize: 23, textAlign: 'center' },
                             ]}
                         >
                             {isUrdu ? 'آپ کا روحانی سفر تیار ہے' : 'Your Sanctuary is Ready'}
@@ -1160,18 +1200,18 @@ export default function OnboardingScreen({ navigation }: any) {
                             style={[
                                 styles.welcomeSubtitle,
                                 { color: colors.secondaryText, fontFamily: fonts.regular },
-                                isUrdu && { fontSize: 13, textAlign: 'center' },
+                                isUrdu && { fontSize: 13, textAlign: 'center', lineHeight: 20 },
                             ]}
                         >
                             {isUrdu
-                                ? 'آپ کے تمام ترجیحات محفوظ کر لی گئی ہیں۔ اللہ پاک آپ کے اس سفر میں برکت اور استقامت عطا فرمائے۔'
-                                : 'Everything is prepared for your journey. May it bring peace, mindfulness, and consistency.'}
+                                ? 'آپ کی تمام ترجیحات محفوظ کر لی گئی ہیں۔ اللہ پاک آپ کے اس سفر میں برکت اور استقامت عطا فرمائے۔'
+                                : 'Everything is prepared for your journey. May this bring peace, mindfulness, and consistency to your daily routine.'}
                         </Text>
                     </View>
 
                     {/* Clean Personalized Summary Card */}
                     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.summaryCardScroll}>
-                        <View style={[styles.summaryCard, { backgroundColor: isDark ? '#19241E' : '#FAF8F5', borderColor: colors.border }]}>
+                        <View style={[styles.summaryCard, { backgroundColor: isDark ? '#17241E' : '#FAF8F5', borderColor: colors.border }]}>
                             {/* Summary Item 1: Priorities */}
                             <View style={styles.summaryItemRow}>
                                 <View style={[styles.summaryIconBox, { backgroundColor: colors.primary }]}>
@@ -1225,7 +1265,7 @@ export default function OnboardingScreen({ navigation }: any) {
                         </View>
 
                         {/* Spiritual Calm Ayah Note */}
-                        <View style={[styles.ayahNoteBox, { backgroundColor: isDark ? '#142018' : '#EDF5F0', borderColor: colors.border }]}>
+                        <View style={[styles.ayahNoteBox, { backgroundColor: isDark ? '#142018' : '#EDF7F2', borderColor: isDark ? '#263B2F' : '#D1E6DA' }]}>
                             <Text style={[styles.ayahNoteText, { color: colors.primary, fontFamily: fonts.regular }]}>
                                 {isUrdu
                                     ? '"خبردار! اللہ کے ذکر سے ہی دلوں کو سکون اور اطمینان ملتا ہے۔" (سورۃ الرعد: ۲۸)'
@@ -1243,7 +1283,7 @@ export default function OnboardingScreen({ navigation }: any) {
                     <Text style={[styles.primaryActionBtnText, { fontFamily: fonts.bold }]}>
                         {isUrdu ? 'مائی دین ڈائری شروع کریں' : 'Enter My Deen Diary'}
                     </Text>
-                    <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                    <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
                 </TouchableOpacity>
             </View>
         );
@@ -1259,7 +1299,7 @@ export default function OnboardingScreen({ navigation }: any) {
 
         const scale = scrollX.interpolate({
             inputRange,
-            outputRange: [0.92, 1.0, 0.92],
+            outputRange: [0.93, 1.0, 0.93],
             extrapolate: 'clamp',
         });
 
@@ -1284,8 +1324,8 @@ export default function OnboardingScreen({ navigation }: any) {
                     style={[
                         styles.slideCard,
                         {
-                            backgroundColor: isDark ? '#16231D' : '#FFFFFF',
-                            borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15, 41, 30, 0.08)',
+                            backgroundColor: isDark ? '#15221B' : '#FFFFFF',
+                            borderColor: isDark ? 'rgba(52,211,153,0.16)' : 'rgba(13, 92, 58, 0.1)',
                         },
                     ]}
                 >
@@ -1307,9 +1347,9 @@ export default function OnboardingScreen({ navigation }: any) {
             <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
                 <Defs>
                     <LinearGradient id="sereneBgGrad" x1="0" y1="0" x2="0" y2="1">
-                        <Stop offset="0%" stopColor={isDark ? '#0D1612' : '#FAF8F5'} />
-                        <Stop offset="45%" stopColor={isDark ? '#121F19' : '#F2F7F4'} />
-                        <Stop offset="100%" stopColor={isDark ? '#172720' : '#E6EFEA'} />
+                        <Stop offset="0%" stopColor={isDark ? '#0A1410' : '#FAF8F5'} />
+                        <Stop offset="45%" stopColor={isDark ? '#101E17' : '#F2F7F4'} />
+                        <Stop offset="100%" stopColor={isDark ? '#15241D' : '#E6EFEA'} />
                     </LinearGradient>
                 </Defs>
                 <Rect width="100%" height="100%" fill="url(#sereneBgGrad)" />
@@ -1317,7 +1357,7 @@ export default function OnboardingScreen({ navigation }: any) {
 
             {/* Subtle Islamic Geometric Star Watermark */}
             <IslamicStarWatermark
-                size={420}
+                size={460}
                 strokeColor={isDark ? '#34D399' : '#0D5C3A'}
                 opacity={isDark ? 0.055 : 0.045}
             />
@@ -1454,17 +1494,17 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     stepPill: {
-        height: 6,
-        borderRadius: 3,
+        height: 7,
+        borderRadius: 3.5,
     },
     headerRightCol: {
         minWidth: 80,
         alignItems: 'flex-end',
+        justifyContent: 'center',
     },
     skipButton: {
         paddingVertical: 6,
-        paddingHorizontal: 12,
-        borderRadius: 14,
+        paddingHorizontal: 10,
     },
     skipButtonText: {
         fontSize: 13,
@@ -1474,69 +1514,100 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     slideOuter: {
-        height: '100%',
-        justifyContent: 'center',
+        flex: 1,
+        maxHeight: Math.min(SCREEN_HEIGHT * 0.84, 690),
+        marginVertical: 'auto',
     },
     slideCard: {
         flex: 1,
         borderRadius: 24,
-        borderWidth: 1,
-        overflow: 'hidden',
-        shadowColor: '#0F291E',
-        shadowOffset: { width: 0, height: 6 },
+        padding: 22,
+        borderWidth: 1.2,
+        shadowColor: '#071F14',
+        shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.08,
-        shadowRadius: 14,
-        elevation: 4,
+        shadowRadius: 20,
+        elevation: 6,
     },
     slideContent: {
         flex: 1,
-        padding: 20,
         justifyContent: 'space-between',
+    },
+    stepTagPill: {
+        alignSelf: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 10,
+        marginBottom: 10,
+    },
+    stepTagText: {
+        fontSize: 10.5,
+        letterSpacing: 0.6,
     },
     slideHeaderCenter: {
         alignItems: 'center',
-        paddingTop: 10,
+        paddingTop: 4,
     },
     emblemWrapper: {
-        marginBottom: 16,
+        marginBottom: 14,
     },
     welcomeTitle: {
-        fontSize: 22,
+        fontSize: 21,
         textAlign: 'center',
         marginBottom: 8,
+        letterSpacing: 0.2,
     },
     welcomeSubtitle: {
-        fontSize: 13.5,
-        lineHeight: 20,
+        fontSize: 13,
         textAlign: 'center',
-        paddingHorizontal: 8,
-        marginBottom: 16,
+        lineHeight: 19,
+        paddingHorizontal: 6,
+        marginBottom: 18,
     },
     trustBadgesRow: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
+        alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        marginTop: 6,
+        flexWrap: 'wrap',
     },
     trustBadge: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 16,
-        borderWidth: StyleSheet.hairlineWidth,
+        paddingVertical: 6,
+        borderRadius: 12,
+        borderWidth: 1,
         gap: 5,
     },
     trustBadgeText: {
         fontSize: 11.5,
     },
+    primaryActionBtn: {
+        height: 50,
+        borderRadius: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 12,
+        shadowColor: '#0D5C3A',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.22,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    primaryActionBtnText: {
+        color: '#FFFFFF',
+        fontSize: 15,
+        letterSpacing: 0.2,
+    },
     slideHeader: {
         marginBottom: 10,
     },
     slideTitle: {
-        fontSize: 19,
+        fontSize: 18,
         marginBottom: 4,
+        letterSpacing: 0.2,
     },
     slideSubtext: {
         fontSize: 12.5,
@@ -1544,40 +1615,47 @@ const styles = StyleSheet.create({
     },
     filterTopBar: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 8,
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    selectAllBtn: {
+        paddingVertical: 2,
     },
     selectAllText: {
         fontSize: 12.5,
     },
+    countBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 8,
+    },
     selectionCountText: {
-        fontSize: 12,
+        fontSize: 11,
     },
     goalsGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
-        gap: 8,
-        paddingBottom: 10,
+        paddingBottom: 6,
     },
     goalCard: {
         width: '48.5%',
-        padding: 11,
-        borderRadius: 14,
-        borderWidth: 1.25,
-        marginBottom: 2,
+        borderRadius: 15,
+        padding: 12,
+        borderWidth: 1,
+        marginBottom: 10,
     },
     goalCardTopRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
+        justifyContent: 'space-between',
         marginBottom: 8,
     },
     goalIconCircle: {
-        width: 30,
-        height: 30,
-        borderRadius: 15,
+        width: 32,
+        height: 32,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -1590,33 +1668,21 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     goalTitle: {
-        fontSize: 13,
+        fontSize: 12.5,
         marginBottom: 2,
     },
     goalSub: {
-        fontSize: 11,
+        fontSize: 10.5,
         lineHeight: 14,
-    },
-    primaryActionBtn: {
-        height: 48,
-        borderRadius: 14,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 8,
-    },
-    primaryActionBtnText: {
-        color: '#FFFFFF',
-        fontSize: 15,
     },
     gpsDetectBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 12,
         borderRadius: 14,
-        borderWidth: 1.25,
-        marginBottom: 12,
+        borderWidth: 1,
+        padding: 12,
+        marginBottom: 14,
     },
     gpsDetectLeft: {
         flexDirection: 'row',
@@ -1624,9 +1690,9 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     gpsIconCircle: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
+        width: 36,
+        height: 36,
+        borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -1648,9 +1714,9 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     cityPill: {
-        paddingHorizontal: 12,
+        paddingHorizontal: 11,
         paddingVertical: 6,
-        borderRadius: 16,
+        borderRadius: 10,
         borderWidth: 1,
     },
     cityPillText: {
@@ -1660,7 +1726,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        marginBottom: 10,
+        marginBottom: 12,
     },
     customCityInput: {
         flex: 1,
@@ -1683,14 +1749,14 @@ const styles = StyleSheet.create({
     },
     madhabRow: {
         flexDirection: 'row',
-        gap: 8,
-        marginBottom: 12,
+        gap: 10,
+        marginBottom: 14,
     },
     madhabCard: {
         flex: 1,
-        padding: 10,
         borderRadius: 12,
-        borderWidth: 1.25,
+        borderWidth: 1,
+        padding: 10,
     },
     madhabTitle: {
         fontSize: 13,
@@ -1701,10 +1767,10 @@ const styles = StyleSheet.create({
         lineHeight: 14,
     },
     livePreviewStrip: {
-        padding: 12,
-        borderRadius: 14,
+        borderRadius: 12,
         borderWidth: 1,
-        marginTop: 4,
+        padding: 12,
+        marginTop: 2,
     },
     livePreviewHeader: {
         flexDirection: 'row',
@@ -1713,7 +1779,7 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     livePreviewTitle: {
-        fontSize: 12.5,
+        fontSize: 12,
     },
     livePreviewTimesRow: {
         flexDirection: 'row',
@@ -1723,11 +1789,10 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
+        paddingHorizontal: 10,
         paddingVertical: 7,
-        paddingHorizontal: 8,
-        borderRadius: 10,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: 8,
+        borderWidth: 1,
     },
     previewTimeLabel: {
         fontSize: 11.5,
@@ -1738,33 +1803,33 @@ const styles = StyleSheet.create({
     reminderToggleCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 12,
         borderRadius: 14,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderWidth: 1,
+        padding: 12,
         marginBottom: 10,
     },
     reminderIconCircle: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
+        width: 36,
+        height: 36,
+        borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center',
     },
     reminderCardTitle: {
         fontSize: 13,
+        marginBottom: 2,
     },
     reminderCardSub: {
         fontSize: 11,
-        marginTop: 2,
     },
     timeSelectorBox: {
-        padding: 14,
         borderRadius: 14,
         borderWidth: 1,
+        padding: 12,
         marginTop: 4,
     },
     timeSelectorHeader: {
-        fontSize: 12.5,
+        fontSize: 12,
         marginBottom: 8,
     },
     stepperContainer: {
@@ -1786,11 +1851,12 @@ const styles = StyleSheet.create({
         fontSize: 12,
     },
     timeValueDisplay: {
-        paddingHorizontal: 12,
-        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 6,
     },
     timeValueText: {
-        fontSize: 20,
+        fontSize: 18,
+        letterSpacing: 0.5,
     },
     timePresetsRow: {
         flexDirection: 'row',
@@ -1799,65 +1865,65 @@ const styles = StyleSheet.create({
     },
     timePresetChip: {
         flex: 1,
-        paddingVertical: 6,
-        borderRadius: 10,
-        borderWidth: 1,
         alignItems: 'center',
+        paddingVertical: 6,
+        borderRadius: 8,
+        borderWidth: 1,
     },
     timePresetChipText: {
         fontSize: 11,
     },
     readyIconCircle: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
-        borderWidth: 1.5,
+        width: 74,
+        height: 74,
+        borderRadius: 37,
+        borderWidth: 2,
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 12,
     },
     summaryCardScroll: {
-        paddingBottom: 8,
+        paddingBottom: 6,
     },
     summaryCard: {
-        borderRadius: 16,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: 14,
+        borderWidth: 1,
         padding: 14,
         marginBottom: 10,
     },
     summaryItemRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 4,
     },
     summaryIconBox: {
-        width: 28,
-        height: 28,
-        borderRadius: 14,
+        width: 30,
+        height: 30,
+        borderRadius: 15,
         alignItems: 'center',
         justifyContent: 'center',
     },
     summaryItemLabel: {
         fontSize: 11,
+        marginBottom: 1,
     },
     summaryItemValue: {
-        fontSize: 13,
-        marginTop: 1,
+        fontSize: 12.5,
     },
     summaryDivider: {
         height: StyleSheet.hairlineWidth,
-        marginVertical: 8,
+        marginVertical: 10,
     },
     ayahNoteBox: {
-        padding: 12,
         borderRadius: 12,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderWidth: 1,
+        padding: 12,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     ayahNoteText: {
         fontSize: 12,
-        fontStyle: 'italic',
         textAlign: 'center',
         lineHeight: 18,
+        fontStyle: 'italic',
     },
 });

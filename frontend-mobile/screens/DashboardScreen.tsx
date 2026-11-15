@@ -243,7 +243,7 @@ export default function DashboardScreen({ navigation }: any) {
 
             // Don't interrupt walkthrough guide if it's pending
             const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
-            const hasSeen = await AsyncStorage.getItem('hasSeenWalkthrough');
+            const hasSeen = (await AsyncStorage.getItem('hasSeenAppWalkthrough')) || (await AsyncStorage.getItem('hasSeenWalkthrough'));
             if (shouldShow === 'true' && !hasSeen) {
                 return;
             }
@@ -337,7 +337,7 @@ export default function DashboardScreen({ navigation }: any) {
 
         // Interactive Walkthrough Guide check: displays only after user completes onboarding
         const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
-        const hasSeen = await AsyncStorage.getItem('hasSeenWalkthrough');
+        const hasSeen = (await AsyncStorage.getItem('hasSeenAppWalkthrough')) || (await AsyncStorage.getItem('hasSeenWalkthrough'));
         if (shouldShow === 'true' && !hasSeen) {
             setTimeout(() => {
                 setWalkthroughVisible(true);
@@ -429,7 +429,7 @@ export default function DashboardScreen({ navigation }: any) {
         const checkInitialWalkthrough = async () => {
             try {
                 const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
-                const hasSeen = await AsyncStorage.getItem('hasSeenWalkthrough');
+                const hasSeen = (await AsyncStorage.getItem('hasSeenAppWalkthrough')) || (await AsyncStorage.getItem('hasSeenWalkthrough'));
                 if (shouldShow === 'true' && !hasSeen) {
                     setTimeout(() => {
                         setWalkthroughVisible(true);

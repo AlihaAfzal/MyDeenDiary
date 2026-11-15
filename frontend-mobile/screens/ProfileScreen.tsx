@@ -659,6 +659,7 @@ export default function ProfileScreen({ navigation }: any) {
                     onPress: async () => {
                         await AsyncStorage.setItem('hasCompletedOnboarding', 'false');
                         await AsyncStorage.removeItem('hasSeenWalkthrough');
+                        await AsyncStorage.removeItem('hasSeenAppWalkthrough');
                         await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
                         navigation.navigate('Onboarding');
                     },
