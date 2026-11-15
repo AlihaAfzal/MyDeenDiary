@@ -43,10 +43,8 @@ import {
     QuranTextStyle,
     DEFAULT_QURAN_SETTINGS,
     QuranBookmarkItem,
-    getSurahTajweedMap,
 } from '../services/quranDataService';
 import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
-import { TajweedSpans, TajweedLegendBar } from '../components/TajweedText';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -94,14 +92,6 @@ export default function SurahReaderScreen() {
     const surahRef = useRef(surah);
     surahRef.current = surah;
     const saveLastReadTimerRef = useRef<any>(null);
-
-    // Lazily load ONLY the currently open Surah's Tajweed data when Tajweed mode is toggled ON
-    const surahTajweedMap = useMemo<Record<string, string> | null>(() => {
-        if (!settings.showTajweed || !surah?.id) {
-            return null;
-        }
-        return getSurahTajweedMap(surah.id);
-    }, [settings.showTajweed, surah?.id]);
 
     // Synchronize Surah detail when currentSurahNumber changes
     useEffect(() => {
@@ -339,16 +329,7 @@ export default function SurahReaderScreen() {
                                 },
                             ]}
                         >
-                            {settings.showTajweed && surahTajweedMap ? (
-                                <TajweedSpans
-                                    rawTajweed={surahTajweedMap[String(item.n)]}
-                                    defaultText={item.ar}
-                                    isDark={isDark}
-                                    defaultColor={arabicColor && arabicColor !== 'default' ? arabicColor : colors.text}
-                                />
-                            ) : (
-                                item.ar
-                            )}{' '}
+                            {item.ar}{' '}
                             <AyahMarker
                                 verseNumber={item.n}
                                 size={19}
@@ -490,16 +471,7 @@ export default function SurahReaderScreen() {
                         },
                     ]}
                 >
-                    {settings.showTajweed && surahTajweedMap ? (
-                        <TajweedSpans
-                            rawTajweed={surahTajweedMap[String(item.n)]}
-                            defaultText={item.ar}
-                            isDark={isDark}
-                            defaultColor={arabicColor && arabicColor !== 'default' ? arabicColor : colors.text}
-                        />
-                    ) : (
-                        item.ar
-                    )}
+                    {item.ar}
                 </Text>
                 <AyahMarker
                     verseNumber={item.n}
@@ -615,18 +587,7 @@ export default function SurahReaderScreen() {
                 </View>
             )}
 
-            {/* Tajweed Color Legend Bar (when enabled) */}
-            {settings.showTajweed && (
-                <View style={styles.topLegendWrap}>
-                    <TajweedLegendBar
-                        isDark={isDark}
-                        isUrdu={isUrdu}
-                        surfaceColor={colors.surface}
-                        borderColor={colors.border}
-                        textColor={colors.secondaryText}
-                    />
-                </View>
-            )}
+
 
             {/* Verses Reading Content */}
             <FlatList
@@ -1012,39 +973,6 @@ export default function SurahReaderScreen() {
                                     trackColor={{ false: colors.border, true: colors.primary }}
                                 />
                             </View>
-
-                            {/* Color-Coded Tajweed Toggle */}
-                            <View style={[styles.toggleRow, { borderBottomColor: colors.border }]}>
-                                <View style={{ flex: 1, paddingRight: 8 }}>
-                                    <Text style={[styles.toggleLabel, { color: colors.text }]}>
-                                        {isUrdu ? 'تجوید کے رنگ (Color-Coded Tajweed)' : 'Color-Coded Tajweed'}
-                                    </Text>
-                                    <Text style={[styles.toggleSubtext, { color: colors.secondaryText }]}>
-                                        {isUrdu ? 'غنہ، اخفاء، قلقلہ اور مد کے قواعد' : 'Highlights Ghunnah, Ikhfa, Qalqalah, and Madd'}
-                                    </Text>
-                                </View>
-                                <Switch
-                                    value={!!settings.showTajweed}
-                                    onValueChange={(val) => {
-                                        handleUpdateSettings({ showTajweed: val });
-                                        soundHapticService.triggerFeedback();
-                                    }}
-                                    trackColor={{ false: colors.border, true: colors.primary }}
-                                />
-                            </View>
-
-                            {/* Tajweed Legend Key in Settings Modal */}
-                            {settings.showTajweed && (
-                                <View style={styles.modalLegendWrap}>
-                                    <TajweedLegendBar
-                                        isDark={isDark}
-                                        isUrdu={isUrdu}
-                                        surfaceColor={isDark ? '#1e293b' : '#f8fafc'}
-                                        borderColor={colors.border}
-                                        textColor={colors.secondaryText}
-                                    />
-                                </View>
-                            )}
                         </ScrollView>
                     </Pressable>
                 </Pressable>
@@ -1363,15 +1291,6 @@ const styles = StyleSheet.create({
     toggleSubtext: {
         fontSize: 12,
         marginTop: 2,
-    },
-    topLegendWrap: {
-        paddingHorizontal: 16,
-        paddingTop: 4,
-        paddingBottom: 6,
-    },
-    modalLegendWrap: {
-        marginTop: 6,
-        marginBottom: 10,
     },
     fontPillScroll: {
         marginTop: 4,

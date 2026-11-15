@@ -79,7 +79,6 @@ export interface QuranReaderSettings {
     showArabic: boolean;
     showUrdu: boolean;
     showEnglish: boolean;
-    showTajweed?: boolean;
 }
 
 export interface QuranLastRead {
@@ -125,12 +124,10 @@ export const DEFAULT_QURAN_SETTINGS: QuranReaderSettings = {
     showArabic: true,
     showUrdu: true,
     showEnglish: true,
-    showTajweed: false,
 };
 
 // Lazy per-surah loaders
 export { clearSurahCache } from './surahLoaderService';
-export { getSurahTajweedMap, getTajweedVerse } from './tajweedLoaderService';
 
 /**
  * Returns all 114 Surahs metadata (lightweight, ~25KB instant load).
@@ -169,7 +166,6 @@ export async function getQuranSettings(): Promise<QuranReaderSettings> {
             return {
                 ...DEFAULT_QURAN_SETTINGS,
                 ...parsed,
-                showTajweed: Boolean(parsed.showTajweed),
             };
         }
     } catch {

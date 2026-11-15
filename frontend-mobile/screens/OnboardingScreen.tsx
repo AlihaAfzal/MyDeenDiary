@@ -62,8 +62,8 @@ const ONBOARDING_GOALS: GoalOption[] = [
         id: 'offline_quran',
         titleEn: 'Offline Quran',
         titleUr: 'آف لائن تلاوتِ قرآن',
-        subEn: 'Tajweed & Translations',
-        subUr: 'تجوید اور مستند تراجم',
+        subEn: 'Authentic Translations',
+        subUr: 'مستند اردو و انگریزی تراجم',
         icon: 'book-outline',
     },
     {
