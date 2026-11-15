@@ -4,9 +4,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Coordinates, CalculationMethod, Madhab, PrayerTimes } from 'adhan';
 import { Platform } from 'react-native';
 
+export const PRAYER_CHANNEL_ADHAN = 'deen_diary_prayer_adhan_channel';
 export const PRAYER_CHANNEL_TONE = 'deen_diary_prayer_tone_channel';
 export const PRAYER_CHANNEL_VIBRATE = 'deen_diary_prayer_vibrate_channel';
 export const PRAYER_CHANNEL_SILENT = 'deen_diary_prayer_silent_channel';
+
+export type PrayerNotificationAlertMode = 'adhan' | 'tone' | 'silent' | 'off';
 
 export interface CityCoordinate {
     latitude: number;
@@ -66,12 +69,22 @@ const PRAYER_NAMES: Record<PrayerKey, { en: string; ur: string }> = {
 
 export async function setupPrayerNotificationChannels(): Promise<void> {
     if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_TONE, {
-            name: 'Prayer Alerts (Tone & Adhan)',
+        await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_ADHAN, {
+            name: 'Prayer Alerts (Adhan Sound)',
             importance: Notifications.AndroidImportance.MAX,
             sound: 'default',
-            vibrationPattern: [0, 400, 200, 400],
-            lightColor: '#059669',
+            vibrationPattern: [0, 500, 200, 500, 200, 500],
+            lightColor: '#0D5C3A',
+            enableVibrate: true,
+            showBadge: true,
+        });
+
+        await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_TONE, {
+            name: 'Prayer Alerts (Standard Notification Tone)',
+            importance: Notifications.AndroidImportance.HIGH,
+            sound: 'default',
+            vibrationPattern: [0, 350, 150, 350],
+            lightColor: '#0D5C3A',
             enableVibrate: true,
             showBadge: true,
         });
@@ -81,17 +94,17 @@ export async function setupPrayerNotificationChannels(): Promise<void> {
             importance: Notifications.AndroidImportance.HIGH,
             sound: undefined,
             vibrationPattern: [0, 300, 200, 300],
-            lightColor: '#059669',
+            lightColor: '#0D5C3A',
             enableVibrate: true,
             showBadge: true,
         });
 
         await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_SILENT, {
-            name: 'Prayer Alerts (Silent)',
-            importance: Notifications.AndroidImportance.LOW,
+            name: 'Prayer Alerts (Silent Banner)',
+            importance: Notifications.AndroidImportance.DEFAULT,
             sound: undefined,
             enableVibrate: false,
-            showBadge: false,
+            showBadge: true,
         });
     }
 }
@@ -140,8 +153,22 @@ export function getCalculationParameters(calcMethodKey?: string, asrMethodKey?: 
 export async function resolveLocation(): Promise<{ coords: Coordinates; locationName: string }> {
     try {
         const autoLocationPref = (await AsyncStorage.getItem('autoLocation')) ?? (await AsyncStorage.getItem('prayerAutoLocation'));
-        const isAutoLocation = autoLocationPref !== 'false';
-        const manualCity = (await AsyncStorage.getItem('prayerCity')) || (await AsyncStorage.getItem('prayerLocationCity')) || 'Karachi';
+        const isAutoLocation = autoLocationPref === 'true';
+
+        const rawManualCity =
+            (await AsyncStorage.getItem('prayerCity')) ||
+            (await AsyncStorage.getItem('prayerLocationCity')) ||
+            'Rawalpindi';
+        const cleanManualCity = rawManualCity.split(',')[0].trim();
+
+        // Resolve matched preset city key case-insensitively
+        const matchKey = Object.keys(PRESET_CITY_COORDINATES).find(
+            (k) => k.toLowerCase() === cleanManualCity.toLowerCase()
+        );
+        const cityData = matchKey
+            ? PRESET_CITY_COORDINATES[matchKey]
+            : PRESET_CITY_COORDINATES.Rawalpindi || PRESET_CITY_COORDINATES.Karachi;
+        const resolvedDisplayName = matchKey || cleanManualCity || 'Rawalpindi';
 
         if (isAutoLocation) {
             try {
@@ -150,14 +177,14 @@ export async function resolveLocation(): Promise<{ coords: Coordinates; location
                     const loc = await Location.getCurrentPositionAsync({
                         accuracy: Location.Accuracy.Balanced,
                     });
-                    let resolvedName = manualCity;
+                    let resolvedName = resolvedDisplayName;
                     try {
                         const [geo] = await Location.reverseGeocodeAsync({
                             latitude: loc.coords.latitude,
                             longitude: loc.coords.longitude,
                         });
                         if (geo?.city || geo?.subregion || geo?.region) {
-                            resolvedName = geo.city || geo.subregion || geo.region || manualCity;
+                            resolvedName = geo.city || geo.subregion || geo.region || resolvedDisplayName;
                         }
                     } catch {}
                     return {
@@ -170,15 +197,15 @@ export async function resolveLocation(): Promise<{ coords: Coordinates; location
             }
         }
 
-        const cityData = PRESET_CITY_COORDINATES[manualCity] || PRESET_CITY_COORDINATES.Karachi;
         return {
             coords: new Coordinates(cityData.latitude, cityData.longitude),
-            locationName: manualCity,
+            locationName: resolvedDisplayName,
         };
     } catch {
+        const fallbackData = PRESET_CITY_COORDINATES.Rawalpindi || PRESET_CITY_COORDINATES.Karachi;
         return {
-            coords: new Coordinates(24.8607, 67.0011),
-            locationName: 'Karachi',
+            coords: new Coordinates(fallbackData.latitude, fallbackData.longitude),
+            locationName: 'Rawalpindi',
         };
     }
 }
@@ -291,13 +318,13 @@ export async function scheduleDailyPrayerAlerts(): Promise<void> {
         // 2. Load prayer alert preferences
         const rawModes = await AsyncStorage.getItem('prayerAlertModes');
         const singleAlertMode = await AsyncStorage.getItem('prayerAlertMode');
-        let alertModes: Record<string, string> = { fajr: 'Tone', dhuhr: 'Tone', asr: 'Tone', maghrib: 'Tone', isha: 'Tone' };
+        let alertModes: Record<string, string> = { fajr: 'adhan', dhuhr: 'adhan', asr: 'adhan', maghrib: 'adhan', isha: 'adhan' };
         if (rawModes) {
             try {
                 alertModes = JSON.parse(rawModes);
             } catch {}
         } else if (singleAlertMode) {
-            const mapped = singleAlertMode === 'mute' ? 'Silent' : singleAlertMode === 'beep' ? 'Vibrate' : 'Tone';
+            const mapped = singleAlertMode.toLowerCase();
             alertModes = { fajr: mapped, dhuhr: mapped, asr: mapped, maghrib: mapped, isha: mapped };
         }
 
@@ -324,24 +351,32 @@ export async function scheduleDailyPrayerAlerts(): Promise<void> {
         ];
 
         for (const item of prayersToSchedule) {
-            const rawMode = (alertModes[item.key] || 'Tone').toLowerCase();
-            if (rawMode === 'silent' || rawMode === 'mute') {
-                continue; // Skip alert for silent mode
+            const rawMode = (alertModes[item.key] || 'adhan').toLowerCase();
+            if (rawMode === 'off' || rawMode === 'none' || rawMode === 'disabled') {
+                continue; // User turned off alert for this prayer
             }
 
-            const isTone = rawMode === 'tone' || rawMode === 'adhan';
-            const channelId = isTone ? PRAYER_CHANNEL_TONE : PRAYER_CHANNEL_VIBRATE;
+            const isSilent = rawMode === 'silent' || rawMode === 'mute';
+            const isAdhan = rawMode === 'adhan';
+            const channelId = isSilent
+                ? PRAYER_CHANNEL_SILENT
+                : isAdhan
+                ? PRAYER_CHANNEL_ADHAN
+                : PRAYER_CHANNEL_TONE;
 
             const timeStr = formatTimeHM(item.time, false);
 
             const notifId = await Notifications.scheduleNotificationAsync({
                 content: {
-                    title: `${item.name} Prayer Time`,
+                    title: isAdhan ? `Adhan: ${item.name} Prayer Time` : `${item.name} Prayer Time`,
                     body: `It is now time for ${item.name} Salah in ${locationName} (${timeStr}).`,
-                    sound: isTone,
-                    priority: Notifications.AndroidNotificationPriority.MAX,
+                    sound: !isSilent,
+                    priority: isSilent
+                        ? Notifications.AndroidNotificationPriority.DEFAULT
+                        : Notifications.AndroidNotificationPriority.MAX,
                     data: {
                         prayerKey: item.key,
+                        mode: rawMode,
                         channelId,
                         scheduledFor: item.time.toISOString(),
                     },

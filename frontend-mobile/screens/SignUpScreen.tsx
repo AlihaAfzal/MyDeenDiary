@@ -101,15 +101,15 @@ export default function SignUpScreen({ navigation }: any) {
                 await AsyncStorage.setItem(`userStreak_${cleanEmail}`, '0');
                 await AsyncStorage.setItem(`userBestStreak_${cleanEmail}`, '0');
 
-                // Freshly registered users must experience the onboarding flow and feature tour
-                await AsyncStorage.setItem('hasCompletedOnboarding', 'false');
-                await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'false');
+                // Freshly registered users completed pre-auth intro, ready for dashboard & walkthrough
+                await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
+                await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'true');
                 await AsyncStorage.removeItem('hasSeenWalkthrough');
                 await AsyncStorage.removeItem('hasSeenAppWalkthrough');
                 await AsyncStorage.removeItem(`hasSeenAppWalkthrough_${cleanEmail}`);
                 await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
 
-                navigation.replace('Onboarding');
+                navigation.replace('MainHub', { screen: 'Tracker', params: { startWalkthrough: true } });
             } else {
                 const errorMsg = data.detail || 'This email is not authorized or already exists. Please verify your email or sign in directly.';
                 setErrorMessage(errorMsg);

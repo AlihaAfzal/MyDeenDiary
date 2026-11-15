@@ -11,11 +11,7 @@ export default function SplashScreen({ navigation }: any) {
             const hasCompleted = await AsyncStorage.getItem('hasCompletedOnboarding');
 
             if (savedEmail && savedEmail.trim() !== '') {
-                if (hasCompleted === 'true') {
-                    navigation.replace('MainHub');
-                } else {
-                    navigation.replace('Onboarding');
-                }
+                navigation.replace('MainHub');
                 return;
             }
 

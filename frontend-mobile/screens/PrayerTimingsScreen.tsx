@@ -45,7 +45,7 @@ export default function PrayerTimingsScreen() {
 
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-    const [locationCity, setLocationCity] = useState('Karachi');
+    const [locationCity, setLocationCity] = useState('Rawalpindi');
     const [scheduleItems, setScheduleItems] = useState<TimingWindowItem[]>([]);
     const [currentWindowId, setCurrentWindowId] = useState<string | null>(null);
     const [currentTime, setCurrentTime] = useState(new Date());

@@ -85,14 +85,9 @@ export default function LoginScreen({ navigation }: any) {
                     // Non-blocking fallback
                 }
 
-                const hasCompleted =
-                    (await AsyncStorage.getItem(`hasCompletedOnboarding_${cleanEmail}`)) ||
-                    (await AsyncStorage.getItem('hasCompletedOnboarding'));
-                if (hasCompleted === 'true') {
-                    navigation.replace('MainHub');
-                } else {
-                    navigation.replace('Onboarding');
-                }
+                await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
+                await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'true');
+                navigation.replace('MainHub');
             } else {
                 setErrorMessage(data.detail || 'Login failed. Please verify credentials.');
             }

@@ -90,12 +90,19 @@ export default function ProfileScreen({ navigation }: any) {
 
     // Prayer Timings & Location Settings
     const [calcMethod, setCalcMethod] = useState<'karachi' | 'isna' | 'mwl' | 'makkah'>('karachi');
-    const [autoLocation, setAutoLocation] = useState<boolean>(true);
-    const [locationCity, setLocationCity] = useState<string>('Karachi, Pakistan');
+    const [autoLocation, setAutoLocation] = useState<boolean>(false);
+    const [locationCity, setLocationCity] = useState<string>('Rawalpindi');
     const [asrMethod, setAsrMethod] = useState<'hanafi' | 'shafii'>('hanafi');
 
     // Alerts & Reminders Settings
-    const [prayerAlertMode, setPrayerAlertMode] = useState<'adhan' | 'beep' | 'mute'>('adhan');
+    const [prayerAlertMode, setPrayerAlertMode] = useState<'adhan' | 'tone' | 'silent' | 'off'>('adhan');
+    const [perPrayerAlertModes, setPerPrayerAlertModes] = useState<Record<string, string>>({
+        fajr: 'adhan',
+        dhuhr: 'adhan',
+        asr: 'adhan',
+        maghrib: 'adhan',
+        isha: 'adhan',
+    });
     const [dailyCheckInTime, setDailyCheckInTime] = useState<string>('09:30 PM');
     const [dailyCheckInEnabled, setDailyCheckInEnabled] = useState<boolean>(true);
 
@@ -219,10 +226,12 @@ export default function ProfileScreen({ navigation }: any) {
             const savedCalc = await AsyncStorage.getItem('prayerCalcMethod');
             if (savedCalc) setCalcMethod(savedCalc as any);
 
-            const savedCity = await AsyncStorage.getItem('prayerLocationCity');
-            if (savedCity) setLocationCity(savedCity);
+            const savedCity = (await AsyncStorage.getItem('prayerCity')) || (await AsyncStorage.getItem('prayerLocationCity'));
+            if (savedCity) {
+                setLocationCity(savedCity.split(',')[0].trim());
+            }
 
-            const savedAutoLoc = await AsyncStorage.getItem('prayerAutoLocation');
+            const savedAutoLoc = (await AsyncStorage.getItem('autoLocation')) ?? (await AsyncStorage.getItem('prayerAutoLocation'));
             if (savedAutoLoc !== null) setAutoLocation(savedAutoLoc === 'true');
 
             const savedAsr = await AsyncStorage.getItem('asrJuristicMethod');
@@ -231,6 +240,13 @@ export default function ProfileScreen({ navigation }: any) {
             // Alerts mode
             const savedAlertMode = await AsyncStorage.getItem('prayerAlertMode');
             if (savedAlertMode) setPrayerAlertMode(savedAlertMode as any);
+
+            const rawModes = await AsyncStorage.getItem('prayerAlertModes');
+            if (rawModes) {
+                try {
+                    setPerPrayerAlertModes(JSON.parse(rawModes));
+                } catch {}
+            }
 
             const savedCheckIn = await AsyncStorage.getItem('dailyCheckInTime');
             if (savedCheckIn) setDailyCheckInTime(savedCheckIn);
@@ -269,13 +285,25 @@ export default function ProfileScreen({ navigation }: any) {
         await scheduleDailyPrayerAlerts();
     };
 
-    const handleSelectAlertMode = async (mode: 'adhan' | 'beep' | 'mute') => {
+    const handleSelectAlertMode = async (mode: 'adhan' | 'tone' | 'silent' | 'off') => {
         soundHapticService.triggerFeedback();
         setPrayerAlertMode(mode);
         await AsyncStorage.setItem('prayerAlertMode', mode);
-        const mapped = mode === 'mute' ? 'Silent' : mode === 'beep' ? 'Vibrate' : 'Tone';
-        const modesObj = { fajr: mapped, dhuhr: mapped, asr: mapped, maghrib: mapped, isha: mapped };
+        const modesObj = { fajr: mode, dhuhr: mode, asr: mode, maghrib: mode, isha: mode };
+        setPerPrayerAlertModes(modesObj);
         await AsyncStorage.setItem('prayerAlertModes', JSON.stringify(modesObj));
+        await scheduleDailyPrayerAlerts();
+    };
+
+    const handleCyclePrayerAlertMode = async (prayerKey: string) => {
+        soundHapticService.triggerFeedback();
+        const cycleOrder: Array<'adhan' | 'tone' | 'silent' | 'off'> = ['adhan', 'tone', 'silent', 'off'];
+        const current = ((perPrayerAlertModes[prayerKey] || prayerAlertMode) as 'adhan' | 'tone' | 'silent' | 'off');
+        const nextIdx = (cycleOrder.indexOf(current) + 1) % cycleOrder.length;
+        const nextMode = cycleOrder[nextIdx];
+        const updated = { ...perPrayerAlertModes, [prayerKey]: nextMode };
+        setPerPrayerAlertModes(updated);
+        await AsyncStorage.setItem('prayerAlertModes', JSON.stringify(updated));
         await scheduleDailyPrayerAlerts();
     };
 
@@ -328,9 +356,13 @@ export default function ProfileScreen({ navigation }: any) {
         if (!tempCityInput.trim()) return;
         soundHapticService.triggerFeedback();
         const city = tempCityInput.trim();
-        setLocationCity(city);
-        await AsyncStorage.setItem('prayerLocationCity', city);
-        await AsyncStorage.setItem('prayerCity', city);
+        const cleanCity = city.split(',')[0].trim();
+        setLocationCity(cleanCity);
+        setAutoLocation(false);
+        await AsyncStorage.setItem('prayerLocationCity', cleanCity);
+        await AsyncStorage.setItem('prayerCity', cleanCity);
+        await AsyncStorage.setItem('autoLocation', 'false');
+        await AsyncStorage.setItem('prayerAutoLocation', 'false');
         setCityModalVisible(false);
         await scheduleDailyPrayerAlerts();
     };
@@ -653,25 +685,7 @@ export default function ProfileScreen({ navigation }: any) {
 
     const handleResetOnboarding = () => {
         soundHapticService.triggerFeedback();
-        Alert.alert(
-            isUrdu ? 'ویلکم ٹور دوبارہ چلائیں' : 'Replay Welcome Tour',
-            isUrdu
-                ? 'کیا آپ آن بورڈنگ کا ۵ اسکرین سفر دوبارہ شروع کرنا چاہتے ہیں؟'
-                : 'This will reset your onboarding state and reopen the 5-screen personalization tour.',
-            [
-                { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
-                {
-                    text: isUrdu ? 'شروع کریں' : 'Start Tour',
-                    onPress: async () => {
-                        await AsyncStorage.setItem('hasCompletedOnboarding', 'false');
-                        await AsyncStorage.removeItem('hasSeenWalkthrough');
-                        await AsyncStorage.removeItem('hasSeenAppWalkthrough');
-                        await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
-                        navigation.navigate('Onboarding');
-                    },
-                },
-            ]
-        );
+        navigation.navigate('Onboarding', { fromSettings: true });
     };
 
     const handleDeleteAccount = () => {
@@ -1189,39 +1203,198 @@ export default function ProfileScreen({ navigation }: any) {
                                 <View style={styles.prefLabelRow}>
                                     <Ionicons name="volume-high-outline" size={18} color={colors.primary} />
                                     <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                        {isUrdu ? 'اذان و اطلاعات کا موڈ' : 'Prayer Alert Mode'}
+                                        {isUrdu ? 'نماز کی اذان و اطلاعات کا طریقہ' : 'Prayer Notification & Alert Mode'}
                                     </Text>
                                 </View>
-                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5, marginBottom: 8 }]}>
-                                    {isUrdu ? 'مکمل اذان، ہلکی بیپ یا صرف وائبریشن' : 'Full Adhan tone, soft notification beep, or silent'}
+                                <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5, marginBottom: 12 }]}>
+                                    {isUrdu
+                                        ? 'منتخب کریں کہ ہر نماز پر آپ کو کس طرح مطلع کیا جائے'
+                                        : 'Choose how you wish to be notified when prayer times arrive'}
                                 </Text>
 
-                                <View style={[styles.themeSegmentContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                {/* 4 Global Alert Options */}
+                                <View style={{ gap: 8, marginBottom: 14 }}>
                                     {[
-                                        { id: 'adhan', labelEn: 'Adhan', labelUr: 'اذان' },
-                                        { id: 'beep', labelEn: 'Beep', labelUr: 'بیپ' },
-                                        { id: 'mute', labelEn: 'Mute', labelUr: 'خاموش' },
-                                    ].map((mode) => (
-                                        <TouchableOpacity
-                                            key={mode.id}
-                                            style={[
-                                                styles.themeSegment,
-                                                prayerAlertMode === mode.id && [styles.themeSegmentActive, { backgroundColor: colors.surface }],
-                                            ]}
-                                            onPress={() => handleSelectAlertMode(mode.id as any)}
-                                            activeOpacity={0.8}
-                                        >
-                                            <Text
+                                        {
+                                            id: 'adhan',
+                                            titleEn: 'Adhan Sound',
+                                            titleUr: 'اذان کی آواز',
+                                            descEn: 'Audible call to prayer and notification banner',
+                                            descUr: 'مکمل اذان اور نوٹیفکیشن بینر',
+                                            icon: 'volume-high',
+                                        },
+                                        {
+                                            id: 'tone',
+                                            titleEn: 'Standard Notification Tone',
+                                            titleUr: 'معیاری نوٹیفکیشن ٹون',
+                                            descEn: 'Standard alert chime tone and notification banner',
+                                            descUr: 'عام الارم ٹون اور نوٹیفکیشن',
+                                            icon: 'musical-notes',
+                                        },
+                                        {
+                                            id: 'silent',
+                                            titleEn: 'Silent Banner',
+                                            titleUr: 'خاموش بینر',
+                                            descEn: 'Visual notification banner without sound',
+                                            descUr: 'بغیر آواز صرف سکرین پر نوٹیفکیشن',
+                                            icon: 'notifications-outline',
+                                        },
+                                        {
+                                            id: 'off',
+                                            titleEn: 'Off',
+                                            titleUr: 'بند',
+                                            descEn: 'Disable notifications for prayer times',
+                                            descUr: 'نماز کے نوٹیفکیشن غیر فعال',
+                                            icon: 'notifications-off-outline',
+                                        },
+                                    ].map((opt) => {
+                                        const isSelected = prayerAlertMode === opt.id;
+                                        return (
+                                            <TouchableOpacity
+                                                key={opt.id}
                                                 style={[
-                                                    styles.themeSegmentText,
-                                                    { color: prayerAlertMode === mode.id ? colors.primary : colors.textPlaceholder, fontFamily: fonts.bold },
-                                                    isUrdu && { fontSize: 14 },
+                                                    styles.alertOptionCard,
+                                                    {
+                                                        backgroundColor: isSelected ? (isDark ? '#16291E' : '#E8F5EE') : colors.background,
+                                                        borderColor: isSelected ? colors.primary : colors.border,
+                                                    },
                                                 ]}
+                                                onPress={() => handleSelectAlertMode(opt.id as any)}
+                                                activeOpacity={0.75}
                                             >
-                                                {isUrdu ? mode.labelUr : mode.labelEn}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
+                                                <View style={styles.alertOptionLeft}>
+                                                    <View
+                                                        style={[
+                                                            styles.alertOptionIconBox,
+                                                            { backgroundColor: isSelected ? colors.primary : (isDark ? '#222' : '#E5E7EB') },
+                                                        ]}
+                                                    >
+                                                        <Ionicons
+                                                            name={opt.icon as any}
+                                                            size={17}
+                                                            color={isSelected ? '#FFFFFF' : colors.secondaryText}
+                                                        />
+                                                    </View>
+                                                    <View style={{ flex: 1 }}>
+                                                        <Text
+                                                            style={[
+                                                                styles.alertOptionTitle,
+                                                                { color: colors.text, fontFamily: fonts.semiBold },
+                                                                isUrdu && { fontSize: 14.5 },
+                                                            ]}
+                                                        >
+                                                            {isUrdu ? opt.titleUr : opt.titleEn}
+                                                        </Text>
+                                                        <Text
+                                                            style={[
+                                                                styles.alertOptionDesc,
+                                                                { color: colors.secondaryText, fontFamily: fonts.regular },
+                                                                isUrdu && { fontSize: 12 },
+                                                            ]}
+                                                        >
+                                                            {isUrdu ? opt.descUr : opt.descEn}
+                                                        </Text>
+                                                    </View>
+                                                </View>
+                                                <View
+                                                    style={[
+                                                        styles.radioCircle,
+                                                        { borderColor: isSelected ? colors.primary : colors.border },
+                                                    ]}
+                                                >
+                                                    {isSelected && <View style={[styles.radioDot, { backgroundColor: colors.primary }]} />}
+                                                </View>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+
+                                {/* Per-Prayer Customization Header */}
+                                <View style={styles.prefLabelRow}>
+                                    <Ionicons name="options-outline" size={16} color={colors.primary} />
+                                    <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, fontSize: 13.5, includeFontPadding: false }]}>
+                                        {isUrdu ? 'انفرادی نماز کی تخصیص (ٹیپ کر کے تبدیل کریں)' : 'Individual Prayer Overrides (Tap to cycle)'}
+                                    </Text>
+                                </View>
+
+                                {/* 5 Individual Prayers List */}
+                                <View style={{ marginTop: 8, gap: 6 }}>
+                                    {[
+                                        { key: 'fajr', nameEn: 'Fajr', nameUr: 'فجر' },
+                                        { key: 'dhuhr', nameEn: 'Dhuhr', nameUr: 'ظہر' },
+                                        { key: 'asr', nameEn: 'Asr', nameUr: 'عصر' },
+                                        { key: 'maghrib', nameEn: 'Maghrib', nameUr: 'مغرب' },
+                                        { key: 'isha', nameEn: 'Isha', nameUr: 'عشاء' },
+                                    ].map((p) => {
+                                        const pMode = (perPrayerAlertModes[p.key] || prayerAlertMode) as 'adhan' | 'tone' | 'silent' | 'off';
+                                        const modeLabelEn =
+                                            pMode === 'adhan'
+                                                ? 'Adhan Sound'
+                                                : pMode === 'tone'
+                                                ? 'Standard Tone'
+                                                : pMode === 'silent'
+                                                ? 'Silent Banner'
+                                                : 'Off';
+                                        const modeLabelUr =
+                                            pMode === 'adhan'
+                                                ? 'اذان'
+                                                : pMode === 'tone'
+                                                ? 'ٹون'
+                                                : pMode === 'silent'
+                                                ? 'خاموش بینر'
+                                                : 'بند';
+                                        const modeIcon =
+                                            pMode === 'adhan'
+                                                ? 'volume-high'
+                                                : pMode === 'tone'
+                                                ? 'musical-notes'
+                                                : pMode === 'silent'
+                                                ? 'notifications-outline'
+                                                : 'notifications-off-outline';
+
+                                        return (
+                                            <TouchableOpacity
+                                                key={p.key}
+                                                style={[
+                                                    styles.perPrayerRow,
+                                                    { backgroundColor: colors.background, borderColor: colors.border },
+                                                ]}
+                                                onPress={() => handleCyclePrayerAlertMode(p.key)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <Text style={[styles.perPrayerName, { color: colors.text, fontFamily: fonts.medium }]}>
+                                                    {isUrdu ? p.nameUr : p.nameEn}
+                                                </Text>
+                                                <View
+                                                    style={[
+                                                        styles.perPrayerBadge,
+                                                        {
+                                                            backgroundColor:
+                                                                pMode === 'off'
+                                                                    ? (isDark ? '#2A1B1B' : '#FEE2E2')
+                                                                    : (isDark ? '#1C2E24' : '#E8F5EE'),
+                                                            borderColor: pMode === 'off' ? '#EF4444' : colors.primary,
+                                                        },
+                                                    ]}
+                                                >
+                                                    <Ionicons
+                                                        name={modeIcon as any}
+                                                        size={13}
+                                                        color={pMode === 'off' ? '#EF4444' : colors.primary}
+                                                        style={{ marginRight: 4 }}
+                                                    />
+                                                    <Text
+                                                        style={[
+                                                            styles.perPrayerBadgeText,
+                                                            { color: pMode === 'off' ? '#EF4444' : colors.primary, fontFamily: fonts.bold },
+                                                        ]}
+                                                    >
+                                                        {isUrdu ? modeLabelUr : modeLabelEn}
+                                                    </Text>
+                                                </View>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
                                 </View>
                             </View>
 
@@ -1791,9 +1964,9 @@ export default function ProfileScreen({ navigation }: any) {
                                     onPress={handleResetOnboarding}
                                     activeOpacity={0.7}
                                 >
-                                    <Ionicons name="refresh-outline" size={16} color={colors.primary} style={{ marginRight: 8 }} />
+                                    <Ionicons name="compass-outline" size={16} color={colors.primary} style={{ marginRight: 8 }} />
                                     <Text style={[styles.outlineActionText, { color: colors.primary, fontFamily: fonts.medium }, isUrdu && { fontSize: 14.5 }]}>
-                                        {isUrdu ? 'ویلکم ٹور دوبارہ چلائیں' : 'Replay Welcome Tour'}
+                                        {isUrdu ? 'ایپ کا تعارف دیکھیں' : 'View App Intro'}
                                     </Text>
                                 </TouchableOpacity>
 
@@ -3083,5 +3256,74 @@ const styles = StyleSheet.create({
     successNotice: {
         fontSize: 12.5,
         marginBottom: 8,
+    },
+    alertOptionCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 12,
+        borderRadius: 12,
+        borderWidth: 1.2,
+    },
+    alertOptionLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        flex: 1,
+        marginRight: 10,
+    },
+    alertOptionIconBox: {
+        width: 32,
+        height: 32,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    alertOptionTitle: {
+        fontSize: 14,
+        includeFontPadding: false,
+    },
+    alertOptionDesc: {
+        fontSize: 12,
+        marginTop: 2,
+        includeFontPadding: false,
+    },
+    radioCircle: {
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        borderWidth: 1.8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    radioDot: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+    },
+    perPrayerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 10,
+        borderWidth: 1,
+    },
+    perPrayerName: {
+        fontSize: 14,
+        includeFontPadding: false,
+    },
+    perPrayerBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 16,
+        borderWidth: 1,
+    },
+    perPrayerBadgeText: {
+        fontSize: 11.5,
+        includeFontPadding: false,
     },
 });
