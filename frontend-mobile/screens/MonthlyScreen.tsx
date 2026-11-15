@@ -32,6 +32,7 @@ import {
     getMonthlyMatrixStorageKey,
     getTodayPrayersStorageKey,
     getTodayAzkarStorageKey,
+    getCustomHabitsStorageKey,
 } from '../services/trackingService';
 
 export default function MonthlyScreen({ navigation }: any) {
@@ -107,10 +108,14 @@ export default function MonthlyScreen({ navigation }: any) {
         const name = await AsyncStorage.getItem('userName');
         if (name) setUserName(name);
 
-        const savedSignup = await AsyncStorage.getItem('userCreatedAt');
+        const savedSignup = (await AsyncStorage.getItem(`userCreatedAt_${getEmailKey(email)}`)) || (await AsyncStorage.getItem('userCreatedAt'));
         if (savedSignup) setSignupDateStr(savedSignup);
 
-        const savedCustom = await AsyncStorage.getItem('userCustomHabits');
+        const habitsKey = getCustomHabitsStorageKey(email);
+        let savedCustom = await AsyncStorage.getItem(habitsKey);
+        if (!savedCustom && getEmailKey(email) === 'guest') {
+            savedCustom = await AsyncStorage.getItem('userCustomHabits');
+        }
         if (savedCustom) {
             try {
                 const parsed = JSON.parse(savedCustom);
@@ -202,7 +207,12 @@ export default function MonthlyScreen({ navigation }: any) {
         const cleanName = newHabitInput.trim();
         const cleanId = cleanName.toLowerCase().replace(/\s+/g, '_');
         try {
-            const raw = await AsyncStorage.getItem('userCustomHabits');
+            const email = await AsyncStorage.getItem('userEmail');
+            const habitsKey = getCustomHabitsStorageKey(email);
+            let raw = await AsyncStorage.getItem(habitsKey);
+            if (!raw && getEmailKey(email) === 'guest') {
+                raw = await AsyncStorage.getItem('userCustomHabits');
+            }
             let currentHabits: Array<{ id: string; name: string; checked: boolean }> = [];
             if (raw) {
                 try {
@@ -212,7 +222,10 @@ export default function MonthlyScreen({ navigation }: any) {
             }
             if (!currentHabits.some((h) => h.id === cleanId)) {
                 const updated = [...currentHabits, { id: cleanId, name: cleanName, checked: false }];
-                await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated));
+                await AsyncStorage.setItem(habitsKey, JSON.stringify(updated));
+                if (getEmailKey(email) === 'guest') {
+                    await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated));
+                }
             }
             setNewHabitInput('');
             setAddHabitModalVisible(false);

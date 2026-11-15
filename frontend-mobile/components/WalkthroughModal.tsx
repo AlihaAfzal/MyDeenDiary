@@ -156,8 +156,14 @@ export default function WalkthroughModal({
     const handleFinish = async () => {
         soundHapticService.triggerFeedback();
         try {
+            const email = (await AsyncStorage.getItem('userEmail')) || '';
+            const cleanEmail = email.trim().toLowerCase();
+            if (cleanEmail) {
+                await AsyncStorage.setItem(`hasSeenAppWalkthrough_${cleanEmail}`, 'true');
+            }
             await AsyncStorage.setItem(STORAGE_KEY_APP_WALKTHROUGH, 'true');
             await AsyncStorage.setItem(STORAGE_KEY_WALKTHROUGH, 'true');
+            await AsyncStorage.removeItem('shouldShowWalkthrough');
         } catch {
             // Non-blocking fallback
         }

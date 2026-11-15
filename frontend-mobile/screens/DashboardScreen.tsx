@@ -28,6 +28,7 @@ import {
     savePrayerCheck,
     saveAzkarCheck,
     saveCustomHabitCheck,
+    getCustomHabitsStorageKey,
 } from '../services/trackingService';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -266,9 +267,12 @@ export default function DashboardScreen({ navigation, route }: any) {
             if (dismissed === 'true') return;
 
             // Don't interrupt walkthrough guide if it's pending
-            const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
-            const hasSeen = (await AsyncStorage.getItem('hasSeenAppWalkthrough')) || (await AsyncStorage.getItem('hasSeenWalkthrough'));
-            if (shouldShow === 'true' && !hasSeen) {
+            const shouldShow = (await AsyncStorage.getItem('shouldShowWalkthrough')) === 'true';
+            const hasSeen =
+                (await AsyncStorage.getItem(`hasSeenAppWalkthrough_${emailKey}`)) === 'true' ||
+                (await AsyncStorage.getItem('hasSeenAppWalkthrough')) === 'true' ||
+                (await AsyncStorage.getItem('hasSeenWalkthrough')) === 'true';
+            if (shouldShow && !hasSeen) {
                 return;
             }
 
@@ -306,20 +310,20 @@ export default function DashboardScreen({ navigation, route }: any) {
     // Load user data, profile photo, and streaks
     const loadUserData = useCallback(async () => {
         const email = await AsyncStorage.getItem('userEmail');
+        const emailKey = getEmailKey(email);
         const cachedName = await AsyncStorage.getItem('userName');
 
-        if (cachedName) setUserName(cachedName);
+        setUserName(cachedName || (email ? email.split('@')[0] : 'Servant of Allah'));
+        setUserEmail(email || '');
 
         if (email) {
-            setUserEmail(email);
-
             const userSpecificPic = await AsyncStorage.getItem(`userProfilePic_${email}`);
             setProfileImage(userSpecificPic || null);
 
             const savedStreak = await AsyncStorage.getItem(`userStreak_${email}`);
             const savedBest = await AsyncStorage.getItem(`userBestStreak_${email}`);
-            if (savedStreak) setStreak(parseInt(savedStreak, 10));
-            if (savedBest) setBestStreak(parseInt(savedBest, 10));
+            setStreak(savedStreak ? parseInt(savedStreak, 10) : 0);
+            setBestStreak(savedBest ? parseInt(savedBest, 10) : 0);
 
             try {
                 const res = await fetch(`${API_BASE_URL}/profile/${email}`);
@@ -333,9 +337,16 @@ export default function DashboardScreen({ navigation, route }: any) {
             }
         } else {
             setProfileImage(null);
+            setStreak(0);
+            setBestStreak(0);
         }
 
-        const savedHabits = await AsyncStorage.getItem('userCustomHabits');
+        // Strictly scoped custom habits per user
+        const habitsKey = getCustomHabitsStorageKey(email);
+        let savedHabits = await AsyncStorage.getItem(habitsKey);
+        if (!savedHabits && emailKey === 'guest') {
+            savedHabits = await AsyncStorage.getItem('userCustomHabits');
+        }
         if (savedHabits) {
             try {
                 const parsed = JSON.parse(savedHabits);
@@ -348,7 +359,7 @@ export default function DashboardScreen({ navigation, route }: any) {
             setCustomHabits([]);
         }
 
-        // Load today's prayers and azkar from local storage immediately (instant reactivity)
+        // Load today's prayers and azkar from local storage immediately (strictly isolated per account)
         const todayPrayers = await loadTodayPrayers(email);
         setPrayers(todayPrayers);
 
@@ -360,19 +371,20 @@ export default function DashboardScreen({ navigation, route }: any) {
         setUnreadCount(unread);
 
         // Interactive Walkthrough Guide check: displays after user completes onboarding or when triggered from Settings
-        if (route?.params?.startWalkthrough) {
+        const shouldLaunchFromParams = route?.params?.startWalkthrough === true;
+        const shouldShowFlag = (await AsyncStorage.getItem('shouldShowWalkthrough')) === 'true';
+        const hasSeenFlag =
+            (await AsyncStorage.getItem(`hasSeenAppWalkthrough_${emailKey}`)) === 'true' ||
+            (await AsyncStorage.getItem('hasSeenAppWalkthrough')) === 'true' ||
+            (await AsyncStorage.getItem('hasSeenWalkthrough')) === 'true';
+
+        if (shouldLaunchFromParams || (shouldShowFlag && !hasSeenFlag)) {
             setTimeout(() => {
                 setWalkthroughVisible(true);
-            }, 350);
-            navigation.setParams({ startWalkthrough: undefined });
-        } else {
-            const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
-            const hasSeen = (await AsyncStorage.getItem('hasSeenAppWalkthrough')) || (await AsyncStorage.getItem('hasSeenWalkthrough'));
-            if (shouldShow === 'true' && !hasSeen) {
-                setTimeout(() => {
-                    setWalkthroughVisible(true);
-                }, 700);
-                await AsyncStorage.removeItem('shouldShowWalkthrough');
+            }, 600);
+            await AsyncStorage.removeItem('shouldShowWalkthrough');
+            if (shouldLaunchFromParams) {
+                navigation.setParams({ startWalkthrough: undefined });
             }
         }
 
@@ -391,18 +403,24 @@ export default function DashboardScreen({ navigation, route }: any) {
             const todayStr = getLocalDateStr();
             const reflKey = `userReflections_${email || 'guest'}`;
             const rawRefls = await AsyncStorage.getItem(reflKey);
+            let foundReflection = false;
             if (rawRefls) {
                 const parsedRefls = JSON.parse(rawRefls);
                 const match = parsedRefls.find((r: any) => r.date === todayStr);
                 if (match && match.text) {
                     setReflection(match.text);
                     setTodayMood(match.mood);
-                } else {
-                    setReflection('');
-                    setTodayMood(undefined);
+                    foundReflection = true;
                 }
             }
-        } catch { }
+            if (!foundReflection) {
+                setReflection('');
+                setTodayMood(undefined);
+            }
+        } catch {
+            setReflection('');
+            setTodayMood(undefined);
+        }
 
         // Fetch cloud progress for today in background if logged in
         if (email) {
@@ -422,7 +440,6 @@ export default function DashboardScreen({ navigation, route }: any) {
                                 isha: prev.isha || !!d.isha,
                             };
                             AsyncStorage.setItem(`todayPrayers_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => { });
-                            AsyncStorage.setItem(`todayPrayers_${todayStr}`, JSON.stringify(merged)).catch(() => { });
                             return merged;
                         });
                         setAzkar((prev) => {
@@ -431,7 +448,6 @@ export default function DashboardScreen({ navigation, route }: any) {
                                 evening: prev.evening || !!d.evening_azkar,
                             };
                             AsyncStorage.setItem(`todayAzkar_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => { });
-                            AsyncStorage.setItem(`todayAzkar_${todayStr}`, JSON.stringify(merged)).catch(() => { });
                             return merged;
                         });
                         if (d.reflection_text && !reflection) {
@@ -441,7 +457,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                 }
             } catch { }
         }
-    }, [isUrdu, reflection]);
+    }, [isUrdu, reflection, route?.params?.startWalkthrough]);
 
     useFocusEffect(
         useCallback(() => {
@@ -455,23 +471,6 @@ export default function DashboardScreen({ navigation, route }: any) {
             const unread = await getUnreadNotificationCount(email || undefined);
             setUnreadCount(unread);
         });
-
-        // First-time user onboarding walkthrough check (triggers only when user arrives from completed onboarding)
-        const checkInitialWalkthrough = async () => {
-            try {
-                const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
-                const hasSeen = (await AsyncStorage.getItem('hasSeenAppWalkthrough')) || (await AsyncStorage.getItem('hasSeenWalkthrough'));
-                if (shouldShow === 'true' && !hasSeen) {
-                    setTimeout(() => {
-                        setWalkthroughVisible(true);
-                    }, 700);
-                    await AsyncStorage.removeItem('shouldShowWalkthrough');
-                }
-            } catch {
-                // Non-blocking fallback
-            }
-        };
-        checkInitialWalkthrough();
 
         return () => {
             sub.remove();
@@ -555,7 +554,11 @@ export default function DashboardScreen({ navigation, route }: any) {
         setCustomHabits(updated);
 
         const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
-        await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
+        const habitsKey = getCustomHabitsStorageKey(email);
+        await AsyncStorage.setItem(habitsKey, JSON.stringify(updated)).catch(() => { });
+        if (getEmailKey(email) === 'guest') {
+            await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
+        }
         await saveCustomHabitCheck(id, toggledVal, email);
     };
 
@@ -567,7 +570,12 @@ export default function DashboardScreen({ navigation, route }: any) {
         if (!customHabits.some((h) => h.id === cleanId)) {
             const updated = [...customHabits, { id: cleanId, name: cleanName, checked: false }];
             setCustomHabits(updated);
-            await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
+            const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+            const habitsKey = getCustomHabitsStorageKey(email);
+            await AsyncStorage.setItem(habitsKey, JSON.stringify(updated)).catch(() => { });
+            if (getEmailKey(email) === 'guest') {
+                await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
+            }
         }
         setNewHabitText('');
     };
@@ -576,7 +584,12 @@ export default function DashboardScreen({ navigation, route }: any) {
         soundHapticService.triggerFeedback();
         const updated = customHabits.filter((h) => h.id !== id);
         setCustomHabits(updated);
-        await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
+        const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+        const habitsKey = getCustomHabitsStorageKey(email);
+        await AsyncStorage.setItem(habitsKey, JSON.stringify(updated)).catch(() => { });
+        if (getEmailKey(email) === 'guest') {
+            await AsyncStorage.setItem('userCustomHabits', JSON.stringify(updated)).catch(() => { });
+        }
     };
 
     const handleSaveReflection = async () => {

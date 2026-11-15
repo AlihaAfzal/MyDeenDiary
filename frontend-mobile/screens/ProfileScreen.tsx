@@ -34,6 +34,7 @@ import {
     ReminderSetting,
 } from '../services/notificationService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
+import { clearSessionOnSignOut, getCustomHabitsStorageKey } from '../services/trackingService';
 import WalkthroughModal from '../components/WalkthroughModal';
 import TasbeehIcon from '../components/TasbeehIcon';
 
@@ -515,7 +516,11 @@ export default function ProfileScreen({ navigation }: any) {
         if (!email) return;
         setFetchingHistory(true);
 
-        const savedCustom = await AsyncStorage.getItem('userCustomHabits');
+        const habitsKey = getCustomHabitsStorageKey(email);
+        let savedCustom = await AsyncStorage.getItem(habitsKey);
+        if (!savedCustom) {
+            savedCustom = await AsyncStorage.getItem('userCustomHabits');
+        }
         let combinedHabits = [...defaultHabits];
         if (savedCustom) {
             try {
@@ -635,8 +640,9 @@ export default function ProfileScreen({ navigation }: any) {
                     text: isUrdu ? 'لاگ آؤٹ کریں' : 'Sign Out',
                     style: 'destructive',
                     onPress: async () => {
-                        await AsyncStorage.removeItem('userEmail');
-                        await AsyncStorage.removeItem('userName');
+                        await clearSessionOnSignOut();
+                        setEmail('');
+                        setName('');
                         setProfileImage(null);
                         navigation.replace('Login');
                     },
@@ -706,13 +712,12 @@ export default function ProfileScreen({ navigation }: any) {
                                 await AsyncStorage.removeItem(`userQazaHistory_${email}`);
                                 await AsyncStorage.removeItem(`userQazaResolvedDates_${email}`);
                                 await AsyncStorage.removeItem(`userNotifications_${email}`);
+                                await AsyncStorage.removeItem(`userCustomHabits_${email}`);
+                                await AsyncStorage.removeItem(`hasCompletedOnboarding_${email}`);
+                                await AsyncStorage.removeItem(`hasSeenAppWalkthrough_${email}`);
                             }
 
-                            await AsyncStorage.removeItem('userEmail');
-                            await AsyncStorage.removeItem('userName');
-                            await AsyncStorage.removeItem('userCustomHabits');
-                            await AsyncStorage.removeItem('user_notifications_list');
-
+                            await clearSessionOnSignOut();
                             setEmail('');
                             setName('');
                             setProfileImage(null);

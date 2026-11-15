@@ -23,6 +23,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
 import { scheduleDailyCheckInReminder } from '../services/notificationService';
 import { PRESET_CITY_COORDINATES } from '../services/prayerTimeService';
+import { getEmailKey } from '../services/trackingService';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const CARD_WIDTH = Math.round(SCREEN_WIDTH * 0.85);
@@ -398,30 +399,48 @@ export default function OnboardingScreen({ navigation }: any) {
     const handleSaveAndProceed = async () => {
         soundHapticService.triggerFeedback();
         try {
+            const email = (await AsyncStorage.getItem('userEmail')) || '';
+            const emailKey = getEmailKey(email);
+
             await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
+            if (emailKey !== 'guest') {
+                await AsyncStorage.setItem(`hasCompletedOnboarding_${emailKey}`, 'true');
+                await AsyncStorage.removeItem(`hasSeenAppWalkthrough_${emailKey}`);
+            }
             await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
-            await AsyncStorage.setItem('hasSeenAppWalkthrough', 'false');
+            await AsyncStorage.removeItem('hasSeenAppWalkthrough');
+            await AsyncStorage.removeItem('hasSeenWalkthrough');
+
             await AsyncStorage.setItem('userOnboardingGoals', JSON.stringify(selectedIntentions));
             await AsyncStorage.setItem('prayerCity', selectedCity);
             await AsyncStorage.setItem('autoLocation', String(autoLocation));
             await AsyncStorage.setItem('asrMethod', asrMethod);
             await scheduleDailyCheckInReminder().catch(() => {});
-            navigation.replace('MainHub');
+            navigation.replace('MainHub', { screen: 'Tracker', params: { startWalkthrough: true } });
         } catch {
-            navigation.replace('MainHub');
+            navigation.replace('MainHub', { screen: 'Tracker', params: { startWalkthrough: true } });
         }
     };
 
     const handleSkip = async () => {
         soundHapticService.triggerFeedback();
         try {
+            const email = (await AsyncStorage.getItem('userEmail')) || '';
+            const emailKey = getEmailKey(email);
+
             await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
+            if (emailKey !== 'guest') {
+                await AsyncStorage.setItem(`hasCompletedOnboarding_${emailKey}`, 'true');
+                await AsyncStorage.removeItem(`hasSeenAppWalkthrough_${emailKey}`);
+            }
             await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
-            await AsyncStorage.setItem('hasSeenAppWalkthrough', 'false');
+            await AsyncStorage.removeItem('hasSeenAppWalkthrough');
+            await AsyncStorage.removeItem('hasSeenWalkthrough');
+
             await scheduleDailyCheckInReminder().catch(() => {});
-            navigation.replace('MainHub');
+            navigation.replace('MainHub', { screen: 'Tracker', params: { startWalkthrough: true } });
         } catch {
-            navigation.replace('MainHub');
+            navigation.replace('MainHub', { screen: 'Tracker', params: { startWalkthrough: true } });
         }
     };
 

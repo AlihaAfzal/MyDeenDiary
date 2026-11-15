@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, fetchWithTimeout } from './config';
 import { FONTS, COLORS } from '../constants/theme';
+import { clearSessionOnSignOut } from '../services/trackingService';
 
 export default function SignUpScreen({ navigation }: any) {
     const [name, setName] = useState('');
@@ -81,17 +82,32 @@ export default function SignUpScreen({ navigation }: any) {
                     // Non-blocking fallback
                 }
 
+                // Clean out any stale generic device data before initializing fresh account state
+                await clearSessionOnSignOut();
+
                 await AsyncStorage.setItem('userEmail', cleanEmail);
                 await AsyncStorage.setItem('userName', cleanName);
                 const signupDateStr = new Date().toISOString().split('T')[0];
                 await AsyncStorage.setItem('userCreatedAt', signupDateStr);
-                // Fresh accounts initialize with clean, empty custom habits (no mock 'water glass' habit)
+                await AsyncStorage.setItem(`userCreatedAt_${cleanEmail}`, signupDateStr);
+
+                // Fresh accounts initialize with clean, empty custom habits
+                await AsyncStorage.setItem(`userCustomHabits_${cleanEmail}`, JSON.stringify([]));
                 await AsyncStorage.setItem('userCustomHabits', JSON.stringify([]));
                 await AsyncStorage.setItem(`userNotifications_${cleanEmail}`, JSON.stringify([]));
                 await AsyncStorage.setItem('user_notifications_list', JSON.stringify([]));
-                // Freshly registered users must experience the 5-screen onboarding flow
+
+                // Initialize fresh zero streaks for new account
+                await AsyncStorage.setItem(`userStreak_${cleanEmail}`, '0');
+                await AsyncStorage.setItem(`userBestStreak_${cleanEmail}`, '0');
+
+                // Freshly registered users must experience the onboarding flow and feature tour
                 await AsyncStorage.setItem('hasCompletedOnboarding', 'false');
+                await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'false');
                 await AsyncStorage.removeItem('hasSeenWalkthrough');
+                await AsyncStorage.removeItem('hasSeenAppWalkthrough');
+                await AsyncStorage.removeItem(`hasSeenAppWalkthrough_${cleanEmail}`);
+                await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
 
                 navigation.replace('Onboarding');
             } else {

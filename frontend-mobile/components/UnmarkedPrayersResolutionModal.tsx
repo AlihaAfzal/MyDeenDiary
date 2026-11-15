@@ -212,7 +212,7 @@ export default function UnmarkedPrayersResolutionModal({
             const yesterdayMonthKey = `${yesterdayDate.getFullYear()}_${yesterdayDate.getMonth()}`;
             const specificMonthKey = `userMonthlyMatrix_${emailKey}_${yesterdayMonthKey}`;
             await AsyncStorage.setItem(specificMonthKey, JSON.stringify(matrix)).catch(() => {});
-            if (userEmail !== 'guest') {
+            if (userEmail === 'guest') {
                 await AsyncStorage.setItem('userMonthlyMatrix_guest', JSON.stringify(matrix)).catch(() => {});
                 await AsyncStorage.setItem(`userMonthlyMatrix_guest_${yesterdayMonthKey}`, JSON.stringify(matrix)).catch(() => {});
             }
