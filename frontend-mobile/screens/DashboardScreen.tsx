@@ -121,7 +121,7 @@ const PRAYER_DETAILS: Record<string, {
     },
 };
 
-export default function DashboardScreen({ navigation }: any) {
+export default function DashboardScreen({ navigation, route }: any) {
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
     const { getArabicStyle, getUrduStyle } = useArabic();
@@ -136,6 +136,30 @@ export default function DashboardScreen({ navigation }: any) {
     const [bestStreak, setBestStreak] = useState(14);
     const [drawerVisible, setDrawerVisible] = useState(false);
     const [walkthroughVisible, setWalkthroughVisible] = useState(false);
+    const dashboardScrollRef = useRef<any>(null);
+
+    const handleWalkthroughStepChange = (stepIndex: number) => {
+        switch (stepIndex) {
+            case 0:
+                dashboardScrollRef.current?.scrollTo({ y: 0, animated: true });
+                break;
+            case 1:
+                dashboardScrollRef.current?.scrollTo({ y: 130, animated: true });
+                break;
+            case 2:
+                dashboardScrollRef.current?.scrollTo({ y: 260, animated: true });
+                break;
+            case 3:
+                dashboardScrollRef.current?.scrollTo({ y: 390, animated: true });
+                break;
+            case 4:
+                dashboardScrollRef.current?.scrollTo({ y: 0, animated: true });
+                break;
+            case 5:
+                // Bottom tab bar is fixed at viewport bottom
+                break;
+        }
+    };
     const [selectedPrayerDetail, setSelectedPrayerDetail] = useState<string | null>(null);
     const [reflectionDrawerVisible, setReflectionDrawerVisible] = useState(false);
 
@@ -335,14 +359,21 @@ export default function DashboardScreen({ navigation }: any) {
         const unread = await getUnreadNotificationCount(email || undefined);
         setUnreadCount(unread);
 
-        // Interactive Walkthrough Guide check: displays only after user completes onboarding
-        const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
-        const hasSeen = (await AsyncStorage.getItem('hasSeenAppWalkthrough')) || (await AsyncStorage.getItem('hasSeenWalkthrough'));
-        if (shouldShow === 'true' && !hasSeen) {
+        // Interactive Walkthrough Guide check: displays after user completes onboarding or when triggered from Settings
+        if (route?.params?.startWalkthrough) {
             setTimeout(() => {
                 setWalkthroughVisible(true);
-            }, 700);
-            await AsyncStorage.removeItem('shouldShowWalkthrough');
+            }, 350);
+            navigation.setParams({ startWalkthrough: undefined });
+        } else {
+            const shouldShow = await AsyncStorage.getItem('shouldShowWalkthrough');
+            const hasSeen = (await AsyncStorage.getItem('hasSeenAppWalkthrough')) || (await AsyncStorage.getItem('hasSeenWalkthrough'));
+            if (shouldShow === 'true' && !hasSeen) {
+                setTimeout(() => {
+                    setWalkthroughVisible(true);
+                }, 700);
+                await AsyncStorage.removeItem('shouldShowWalkthrough');
+            }
         }
 
         // Check for yesterday's unmarked prayers
@@ -598,7 +629,7 @@ export default function DashboardScreen({ navigation }: any) {
         <View style={[styles.fullBackground, { backgroundColor: colors.background }]}>
             <StatusBar style="light" />
             <SafeAreaView style={[styles.topSafeArea, { backgroundColor: colors.primary }]} edges={['top']}>
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, { backgroundColor: colors.background }]}>
+                <ScrollView ref={dashboardScrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, { backgroundColor: colors.background }]}>
                     {/* Dark Emerald Hero Banner */}
                     <View style={[styles.heroBanner, { backgroundColor: colors.primary }]}>
                         {/* Top Navigation Bar */}
@@ -1285,6 +1316,7 @@ export default function DashboardScreen({ navigation }: any) {
             <WalkthroughModal
                 visible={walkthroughVisible}
                 onClose={() => setWalkthroughVisible(false)}
+                onStepChange={handleWalkthroughStepChange}
             />
 
             {/* Next-Day Unmarked Prayer Resolution Bottom Sheet */}

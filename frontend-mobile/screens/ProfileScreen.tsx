@@ -1690,7 +1690,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 style={[styles.interactiveRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
                                 onPress={() => {
                                     soundHapticService.triggerFeedback();
-                                    setWalkthroughModalVisible(true);
+                                    navigation.navigate('Tracker', { startWalkthrough: true });
                                 }}
                                 activeOpacity={0.8}
                             >
