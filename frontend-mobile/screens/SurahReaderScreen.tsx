@@ -329,10 +329,11 @@ export default function SurahReaderScreen() {
                                 },
                             ]}
                         >
-                            {item.ar}{' '}
+                            {item.ar}
                             <AyahMarker
                                 verseNumber={item.n}
-                                size={19}
+                                size={Math.round(settings.fontSize * 0.95)}
+                                fontFamily={arabicFontFamily}
                                 color={colors.primary}
                             />
                         </Text>
@@ -472,12 +473,13 @@ export default function SurahReaderScreen() {
                     ]}
                 >
                     {item.ar}
+                    <AyahMarker
+                        verseNumber={item.n}
+                        size={Math.round(settings.fontSize * 0.95)}
+                        fontFamily={arabicFontFamily}
+                        color={colors.primary}
+                    />
                 </Text>
-                <AyahMarker
-                    verseNumber={item.n}
-                    size={19}
-                    color={colors.primary}
-                />
             </View>
         );
     };
@@ -999,9 +1001,9 @@ const styles = StyleSheet.create({
         borderBottomWidth: StyleSheet.hairlineWidth,
     },
     iconButton: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
@@ -1073,6 +1075,11 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         padding: 14,
         marginBottom: 12,
+        shadowColor: '#0F291E',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     ayahHeaderRow: {
         flexDirection: 'row',
@@ -1092,7 +1099,11 @@ const styles = StyleSheet.create({
         letterSpacing: 0.3,
     },
     bookmarkButton: {
-        padding: 2,
+        padding: 4,
+        minWidth: 44,
+        minHeight: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     arabicTextRow: {
         flexDirection: 'row-reverse',

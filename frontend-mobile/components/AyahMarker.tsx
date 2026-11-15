@@ -1,10 +1,11 @@
 import React from 'react';
 import { Text, StyleSheet, TextStyle } from 'react-native';
 
-interface AyahMarkerProps {
+export interface AyahMarkerProps {
     verseNumber: number;
     size?: number;
     color?: string;
+    fontFamily?: string;
     useEasternDigits?: boolean;
     onPress?: () => void;
     style?: TextStyle | TextStyle[];
@@ -19,13 +20,13 @@ export const toEasternArabic = (num: number): string => {
 
 export const AyahMarker: React.FC<AyahMarkerProps> = ({
     verseNumber,
-    size = 19,
-    color = '#059669',
+    size,
+    color = '#16a34a',
+    fontFamily = 'PDMS_Saleem_Quran',
     useEasternDigits = true,
     style,
 }) => {
     const displayText = useEasternDigits ? toEasternArabic(verseNumber) : String(verseNumber);
-    const markerFontSize = Math.round(size * 0.9);
 
     return (
         <Text
@@ -33,22 +34,19 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
                 styles.ayahMarkerText,
                 {
                     color,
-                    fontSize: markerFontSize,
+                    fontFamily,
+                    ...(size ? { fontSize: size } : {}),
                 },
                 style,
             ]}
         >
-            {` \uFD3F${displayText}\uFD3E `}
+            {`\u00A0\uFD3F${displayText}\uFD3E`}
         </Text>
     );
 };
 
 const styles = StyleSheet.create({
     ayahMarkerText: {
-        fontFamily: 'Dubai-W23',
-        fontWeight: '600',
-        textAlign: 'center',
-        textAlignVertical: 'center',
         includeFontPadding: false,
         writingDirection: 'rtl',
     },

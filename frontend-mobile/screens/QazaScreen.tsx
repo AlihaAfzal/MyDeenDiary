@@ -1403,7 +1403,7 @@ export default function QazaScreen({ navigation }: any) {
                                                                 ]}
                                                             >
                                                                 {dItem.isPrayed
-                                                                    ? (isUrdu ? 'ادا کی گئی ✓' : 'Prayed ✓')
+                                                                    ? (isUrdu ? 'ادا کی گئی' : 'Prayed')
                                                                     : (isUrdu ? 'قضا باقی (ادا کریں)' : 'Mark Prayed')}
                                                             </Text>
                                                         </TouchableOpacity>
