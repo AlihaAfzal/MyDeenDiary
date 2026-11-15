@@ -82,7 +82,7 @@ export default function SurahReaderScreen() {
     const initialVerse: number | undefined = route.params?.initialVerse;
     const readSource: 'surah' | 'juz' = route.params?.source || 'surah';
 
-    const [surah, setSurah] = useState<SurahDetail | null>(null);
+    const [surah, setSurah] = useState<SurahDetail | null>(() => getSurahDetail(currentSurahNumber));
     const [settings, setSettings] = useState<QuranReaderSettings>(DEFAULT_QURAN_SETTINGS);
     const [settingsVisible, setSettingsVisible] = useState(false);
     const [bookmarkedVerse, setBookmarkedVerse] = useState<number>(1);
@@ -90,8 +90,10 @@ export default function SurahReaderScreen() {
     const [bookmarkToast, setBookmarkToast] = useState<string | null>(null);
 
     const flatListRef = useRef<FlatList<AyahItem>>(null);
-    const mushafScrollRef = useRef<any>(null);
     const currentReadingVerseRef = useRef<number>(initialVerse || 1);
+    const surahRef = useRef(surah);
+    surahRef.current = surah;
+    const saveLastReadTimerRef = useRef<any>(null);
 
     // Lazily load ONLY the currently open Surah's Tajweed data when Tajweed mode is toggled ON
     const surahTajweedMap = useMemo<Record<string, string> | null>(() => {
@@ -101,15 +103,19 @@ export default function SurahReaderScreen() {
         return getSurahTajweedMap(surah.id);
     }, [settings.showTajweed, surah?.id]);
 
-    // Load Surah, Settings, Bookmarks, and record reading position in a single batched run
+    // Synchronize Surah detail when currentSurahNumber changes
     useEffect(() => {
-        let isMounted = true;
         const detail = getSurahDetail(currentSurahNumber);
         if (detail) {
             setSurah(detail);
             const startV = initialVerse || 1;
             currentReadingVerseRef.current = startV;
         }
+    }, [currentSurahNumber, initialVerse]);
+
+    // Load Settings, Bookmarks, and record initial reading position once on mount
+    useEffect(() => {
+        let isMounted = true;
 
         const loadAllData = async () => {
             try {
@@ -141,9 +147,10 @@ export default function SurahReaderScreen() {
                     setSavedBookmarks(bookmarksData);
                 }
 
-                if (detail) {
+                const targetSurah = surahRef.current || getSurahDetail(currentSurahNumber);
+                if (targetSurah) {
                     const trackingVerse = initialVerse || (lastReadPos && lastReadPos.surahNumber === currentSurahNumber ? lastReadPos.verseNumber : 1);
-                    saveLastReadPosition(detail.id, trackingVerse, detail.name, readSource);
+                    saveLastReadPosition(targetSurah.id, trackingVerse, targetSurah.name, readSource);
                 }
             } catch {
                 // Ignore storage read error
@@ -160,33 +167,43 @@ export default function SurahReaderScreen() {
     // Save position on back/unmount as safety net
     useEffect(() => {
         return () => {
-            if (surah && currentReadingVerseRef.current) {
-                saveLastReadPosition(surah.id, currentReadingVerseRef.current, surah.name, readSource);
+            if (saveLastReadTimerRef.current) {
+                clearTimeout(saveLastReadTimerRef.current);
+            }
+            if (surahRef.current && currentReadingVerseRef.current) {
+                saveLastReadPosition(surahRef.current.id, currentReadingVerseRef.current, surahRef.current.name, readSource);
             }
         };
-    }, [surah, readSource]);
+    }, [readSource]);
 
-    // Scroll to initial verse if requested
+    // Scroll to initial verse if requested (instant, non-animated jump)
     useEffect(() => {
         if (initialVerse && surah && initialVerse > 1 && initialVerse <= surah.ayahs.length) {
             const timer = setTimeout(() => {
                 flatListRef.current?.scrollToIndex({
                     index: initialVerse - 1,
-                    animated: true,
-                    viewPosition: 0.1,
+                    animated: false,
+                    viewPosition: 0,
                 });
-            }, 300);
+            }, 80);
             return () => clearTimeout(timer);
         }
-    }, [initialVerse, surah]);
+    }, [initialVerse, surah?.id]);
 
-    // Auto-bookmark first visible verse on scroll
+    // Auto-bookmark first visible verse on scroll with debounce
     const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
-        if (viewableItems && viewableItems.length > 0 && surah) {
+        if (viewableItems && viewableItems.length > 0 && surahRef.current) {
             const firstItem = viewableItems[0].item as AyahItem;
             if (firstItem) {
                 currentReadingVerseRef.current = firstItem.n;
-                saveLastReadPosition(surah.id, firstItem.n, surah.name, readSource);
+                if (saveLastReadTimerRef.current) {
+                    clearTimeout(saveLastReadTimerRef.current);
+                }
+                saveLastReadTimerRef.current = setTimeout(() => {
+                    if (surahRef.current) {
+                        saveLastReadPosition(surahRef.current.id, firstItem.n, surahRef.current.name, readSource);
+                    }
+                }, 400);
             }
         }
     }).current;
@@ -612,32 +629,13 @@ export default function SurahReaderScreen() {
             )}
 
             {/* Verses Reading Content */}
-            {settings.viewMode === 'arabic_only' ? (
-                <ScrollView
-                    ref={mushafScrollRef}
-                    contentContainerStyle={styles.mushafScrollContent}
-                    showsVerticalScrollIndicator={false}
-                    scrollEventThrottle={100}
-                    onScroll={(event) => {
-                        if (!surah || !surah.ayahs.length) return;
-                        const y = event.nativeEvent.contentOffset.y;
-                        const contentHeight = event.nativeEvent.contentSize.height;
-                        const layoutHeight = event.nativeEvent.layoutMeasurement.height;
-                        const maxScroll = Math.max(1, contentHeight - layoutHeight);
-                        const progress = Math.min(1, Math.max(0, y / maxScroll));
-                        const approxIdx = Math.floor(progress * surah.ayahs.length);
-                        const targetAyah = surah.ayahs[Math.min(approxIdx, surah.ayahs.length - 1)];
-                        if (targetAyah) {
-                            currentReadingVerseRef.current = targetAyah.n;
-                        }
-                    }}
-                    onMomentumScrollEnd={() => {
-                        if (surah && currentReadingVerseRef.current) {
-                            saveLastReadPosition(surah.id, currentReadingVerseRef.current, surah.name, readSource);
-                        }
-                    }}
-                >
-                    {showBismillahBanner ? (
+            <FlatList
+                ref={flatListRef}
+                data={surah.ayahs}
+                keyExtractor={(item) => `ayah-${surah.id}-${item.n}`}
+                renderItem={renderItem}
+                ListHeaderComponent={
+                    showBismillahBanner ? (
                         <View style={styles.bismillahContainer}>
                             <View style={[styles.bismillahBox, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                                 <Text
@@ -653,121 +651,36 @@ export default function SurahReaderScreen() {
                                 </Text>
                             </View>
                         </View>
-                    ) : null}
-
-                    <View
-                        style={[
-                            styles.mushafContinuousCard,
-                            {
-                                backgroundColor: colors.surface,
-                                borderColor: colors.border,
-                            },
-                        ]}
-                    >
-                        <Text
-                            style={[
-                                styles.continuousMushafText,
-                                {
-                                    fontFamily: arabicFontFamily,
-                                    fontSize: settings.fontSize,
-                                    lineHeight: Math.round(settings.fontSize * 2.3),
-                                    color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
-                                },
-                            ]}
-                        >
-                            {surah.ayahs.map((item) => {
-                                const isBookmarked = isVerseBookmarked(item.n) || bookmarkedVerse === item.n;
-                                return (
-                                    <React.Fragment key={`mushaf-${surah.id}-${item.n}`}>
-                                        <Text
-                                            onPress={() => handleToggleBookmark(item)}
-                                            style={
-                                                isBookmarked
-                                                    ? [
-                                                        styles.mushafAyahTextBookmarked,
-                                                        { color: colors.primary },
-                                                    ]
-                                                    : undefined
-                                            }
-                                        >
-                                            {settings.showTajweed && surahTajweedMap ? (
-                                                <TajweedSpans
-                                                    rawTajweed={surahTajweedMap[String(item.n)]}
-                                                    defaultText={item.ar}
-                                                    isDark={isDark}
-                                                    defaultColor={isBookmarked ? colors.primary : (arabicColor && arabicColor !== 'default' ? arabicColor : colors.text)}
-                                                />
-                                            ) : (
-                                                item.ar
-                                            )}
-                                        </Text>
-                                        <AyahMarker
-                                            verseNumber={item.n}
-                                            size={19}
-                                            color={colors.primary}
-                                        />
-                                    </React.Fragment>
-                                );
-                            })}
-                        </Text>
-                    </View>
-
-                    {renderFooter()}
-                </ScrollView>
-            ) : (
-                <FlatList
-                    ref={flatListRef}
-                    data={surah.ayahs}
-                    keyExtractor={(item) => `ayah-${surah.id}-${item.n}`}
-                    renderItem={renderItem}
-                    ListHeaderComponent={
-                        showBismillahBanner ? (
-                            <View style={styles.bismillahContainer}>
-                                <View style={[styles.bismillahBox, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                                    <Text
-                                        style={[
-                                            styles.bismillahText,
-                                            {
-                                                fontFamily: arabicFontFamily,
-                                                color: colors.primary,
-                                            },
-                                        ]}
-                                    >
-                                        بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ
-                                    </Text>
-                                </View>
-                            </View>
-                        ) : undefined
-                    }
-                    ListFooterComponent={renderFooter}
-                    contentContainerStyle={styles.listContent}
-                    showsVerticalScrollIndicator={false}
-                    onViewableItemsChanged={onViewableItemsChanged}
-                    viewabilityConfig={viewabilityConfig}
-                    initialNumToRender={initialVerse && initialVerse > 1 ? Math.min(surah.ayahs.length, initialVerse + 10) : 10}
-                    maxToRenderPerBatch={10}
-                    windowSize={5}
-                    removeClippedSubviews={true}
-                    onScrollToIndexFailed={(info) => {
-                        const estimatedOffset = info.averageItemLength
-                            ? info.averageItemLength * info.index
-                            : info.index * 130;
-                        flatListRef.current?.scrollToOffset({
-                            offset: estimatedOffset,
-                            animated: false,
-                        });
-                        setTimeout(() => {
-                            if (flatListRef.current && initialVerse && initialVerse <= surah.ayahs.length) {
-                                flatListRef.current.scrollToIndex({
-                                    index: initialVerse - 1,
-                                    animated: true,
-                                    viewPosition: 0.1,
-                                });
-                            }
-                        }, 150);
-                    }}
-                />
-            )}
+                    ) : undefined
+                }
+                ListFooterComponent={renderFooter}
+                contentContainerStyle={styles.listContent}
+                showsVerticalScrollIndicator={false}
+                onViewableItemsChanged={onViewableItemsChanged}
+                viewabilityConfig={viewabilityConfig}
+                initialNumToRender={8}
+                maxToRenderPerBatch={8}
+                windowSize={7}
+                removeClippedSubviews={false}
+                onScrollToIndexFailed={(info) => {
+                    const estimatedOffset = info.averageItemLength
+                        ? info.averageItemLength * info.index
+                        : info.index * 120;
+                    flatListRef.current?.scrollToOffset({
+                        offset: estimatedOffset,
+                        animated: false,
+                    });
+                    setTimeout(() => {
+                        if (flatListRef.current && initialVerse && initialVerse <= surah.ayahs.length) {
+                            flatListRef.current.scrollToIndex({
+                                index: initialVerse - 1,
+                                animated: false,
+                                viewPosition: 0,
+                            });
+                        }
+                    }, 80);
+                }}
+            />
 
             {/* Reading Settings Bottom Sheet Modal */}
             <Modal
