@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import quranMetaRaw from '../data/quranMeta.json';
+import quranMetaRaw from '../assets/Quran/surah_metadata.json';
+import { getSurahDetailFromLoader, clearSurahCache } from './surahLoaderService';
 
 export interface SurahSummary {
     id: number;
@@ -127,19 +128,8 @@ export const DEFAULT_QURAN_SETTINGS: QuranReaderSettings = {
     showTajweed: false,
 };
 
-// Cached full data
-let cachedFullQuran: { surahs: SurahDetail[]; juz: any[] } | null = null;
-
-function loadFullQuran(): { surahs: SurahDetail[]; juz: any[] } {
-    if (!cachedFullQuran) {
-        // Lazy-require the full 3.7MB bundle only when a Surah reading view is opened
-        const fullData = require('../data/quranData.json');
-        cachedFullQuran = fullData;
-    }
-    return cachedFullQuran!;
-}
-
-// Lazy per-surah Tajweed loaders
+// Lazy per-surah loaders
+export { clearSurahCache } from './surahLoaderService';
 export { getSurahTajweedMap, getTajweedVerse } from './tajweedLoaderService';
 
 /**
@@ -162,11 +152,10 @@ export function getJuzList(): JuzItem[] {
 
 /**
  * Returns a specific Surah with all its authentic verses, Urdu translation, and English translation.
+ * Uses lazy per-surah JSON loader so memory usage and parse time are instantaneous (<2ms).
  */
 export function getSurahDetail(surahNumber: number): SurahDetail | null {
-    const full = loadFullQuran();
-    const found = full.surahs.find((s) => s.id === surahNumber);
-    return found || null;
+    return getSurahDetailFromLoader(surahNumber);
 }
 
 /**

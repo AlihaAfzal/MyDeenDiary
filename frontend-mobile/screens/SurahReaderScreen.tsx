@@ -101,35 +101,60 @@ export default function SurahReaderScreen() {
         return getSurahTajweedMap(surah.id);
     }, [settings.showTajweed, surah?.id]);
 
-    // Load Surah, Settings, Bookmarks, and automatically record reading position on entry
+    // Load Surah, Settings, Bookmarks, and record reading position in a single batched run
     useEffect(() => {
+        let isMounted = true;
         const detail = getSurahDetail(currentSurahNumber);
         if (detail) {
             setSurah(detail);
             const startV = initialVerse || 1;
             currentReadingVerseRef.current = startV;
-            // Immediate auto-tracking so returning to QuranScreen shows Resume Reading right away
-            saveLastReadPosition(detail.id, startV, detail.name, readSource);
         }
-        getQuranSettings().then((s) => {
-            if (arabicFontSize && s.fontSize === DEFAULT_QURAN_SETTINGS.fontSize && arabicFontSize !== DEFAULT_QURAN_SETTINGS.fontSize) {
-                setSettings({ ...s, fontSize: arabicFontSize });
-            } else {
-                setSettings(s);
+
+        const loadAllData = async () => {
+            try {
+                const [settingsData, lastReadPos, bookmarksData] = await Promise.all([
+                    getQuranSettings(),
+                    getLastReadPosition(),
+                    getAllBookmarks(),
+                ]);
+
+                if (!isMounted) return;
+
+                if (settingsData) {
+                    if (arabicFontSize && settingsData.fontSize === DEFAULT_QURAN_SETTINGS.fontSize && arabicFontSize !== DEFAULT_QURAN_SETTINGS.fontSize) {
+                        setSettings({ ...settingsData, fontSize: arabicFontSize });
+                    } else {
+                        setSettings(settingsData);
+                    }
+                }
+
+                if (lastReadPos && lastReadPos.surahNumber === currentSurahNumber) {
+                    setBookmarkedVerse(lastReadPos.verseNumber);
+                    currentReadingVerseRef.current = lastReadPos.verseNumber;
+                } else if (initialVerse) {
+                    setBookmarkedVerse(initialVerse);
+                    currentReadingVerseRef.current = initialVerse;
+                }
+
+                if (bookmarksData) {
+                    setSavedBookmarks(bookmarksData);
+                }
+
+                if (detail) {
+                    const trackingVerse = initialVerse || (lastReadPos && lastReadPos.surahNumber === currentSurahNumber ? lastReadPos.verseNumber : 1);
+                    saveLastReadPosition(detail.id, trackingVerse, detail.name, readSource);
+                }
+            } catch {
+                // Ignore storage read error
             }
-        });
-        getLastReadPosition().then((pos) => {
-            if (pos && pos.surahNumber === currentSurahNumber) {
-                setBookmarkedVerse(pos.verseNumber);
-                currentReadingVerseRef.current = pos.verseNumber;
-            } else if (initialVerse) {
-                setBookmarkedVerse(initialVerse);
-                currentReadingVerseRef.current = initialVerse;
-            }
-        });
-        getAllBookmarks().then((items) => {
-            setSavedBookmarks(items);
-        });
+        };
+
+        loadAllData();
+
+        return () => {
+            isMounted = false;
+        };
     }, [currentSurahNumber, initialVerse, arabicFontSize, readSource]);
 
     // Save position on back/unmount as safety net
@@ -311,7 +336,6 @@ export default function SurahReaderScreen() {
                                 verseNumber={item.n}
                                 size={19}
                                 color={colors.primary}
-                                onPress={() => handleToggleBookmark(item)}
                             />
                         </Text>
                     </View>
@@ -681,7 +705,6 @@ export default function SurahReaderScreen() {
                                             verseNumber={item.n}
                                             size={19}
                                             color={colors.primary}
-                                            onPress={() => handleToggleBookmark(item)}
                                         />
                                     </React.Fragment>
                                 );
@@ -721,10 +744,28 @@ export default function SurahReaderScreen() {
                     showsVerticalScrollIndicator={false}
                     onViewableItemsChanged={onViewableItemsChanged}
                     viewabilityConfig={viewabilityConfig}
-                    initialNumToRender={10}
+                    initialNumToRender={initialVerse && initialVerse > 1 ? Math.min(surah.ayahs.length, initialVerse + 10) : 10}
                     maxToRenderPerBatch={10}
                     windowSize={5}
                     removeClippedSubviews={true}
+                    onScrollToIndexFailed={(info) => {
+                        const estimatedOffset = info.averageItemLength
+                            ? info.averageItemLength * info.index
+                            : info.index * 130;
+                        flatListRef.current?.scrollToOffset({
+                            offset: estimatedOffset,
+                            animated: false,
+                        });
+                        setTimeout(() => {
+                            if (flatListRef.current && initialVerse && initialVerse <= surah.ayahs.length) {
+                                flatListRef.current.scrollToIndex({
+                                    index: initialVerse - 1,
+                                    animated: true,
+                                    viewPosition: 0.1,
+                                });
+                            }
+                        }, 150);
+                    }}
                 />
             )}
 

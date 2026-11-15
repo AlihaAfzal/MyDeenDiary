@@ -1,0 +1,1446 @@
+{
+  "surahs": [
+    {
+      "id": 1,
+      "name": "Al-Fatihah",
+      "arabic": "الفاتحة",
+      "translit": "Al-Fātiĥah",
+      "place": "makkah",
+      "verses": 7,
+      "order": 5,
+      "page": 1
+    },
+    {
+      "id": 2,
+      "name": "Al-Baqarah",
+      "arabic": "البقرة",
+      "translit": "Al-Baqarah",
+      "place": "madinah",
+      "verses": 286,
+      "order": 87,
+      "page": 2
+    },
+    {
+      "id": 3,
+      "name": "Ali 'Imran",
+      "arabic": "آل عمران",
+      "translit": "Āli `Imrān",
+      "place": "madinah",
+      "verses": 200,
+      "order": 89,
+      "page": 45
+    },
+    {
+      "id": 4,
+      "name": "An-Nisa",
+      "arabic": "النساء",
+      "translit": "An-Nisā",
+      "place": "madinah",
+      "verses": 176,
+      "order": 92,
+      "page": 69
+    },
+    {
+      "id": 5,
+      "name": "Al-Ma'idah",
+      "arabic": "المائدة",
+      "translit": "Al-Mā'idah",
+      "place": "madinah",
+      "verses": 120,
+      "order": 112,
+      "page": 96
+    },
+    {
+      "id": 6,
+      "name": "Al-An'am",
+      "arabic": "الأنعام",
+      "translit": "Al-'An`ām",
+      "place": "makkah",
+      "verses": 165,
+      "order": 55,
+      "page": 115
+    },
+    {
+      "id": 7,
+      "name": "Al-A'raf",
+      "arabic": "الأعراف",
+      "translit": "Al-'A`rāf",
+      "place": "makkah",
+      "verses": 206,
+      "order": 39,
+      "page": 136
+    },
+    {
+      "id": 8,
+      "name": "Al-Anfal",
+      "arabic": "الأنفال",
+      "translit": "Al-'Anfāl",
+      "place": "madinah",
+      "verses": 75,
+      "order": 88,
+      "page": 159
+    },
+    {
+      "id": 9,
+      "name": "At-Tawbah",
+      "arabic": "التوبة",
+      "translit": "At-Tawbah",
+      "place": "madinah",
+      "verses": 129,
+      "order": 113,
+      "page": 168
+    },
+    {
+      "id": 10,
+      "name": "Yunus",
+      "arabic": "يونس",
+      "translit": "Yūnus",
+      "place": "makkah",
+      "verses": 109,
+      "order": 51,
+      "page": 187
+    },
+    {
+      "id": 11,
+      "name": "Hud",
+      "arabic": "هود",
+      "translit": "Hūd",
+      "place": "makkah",
+      "verses": 123,
+      "order": 52,
+      "page": 199
+    },
+    {
+      "id": 12,
+      "name": "Yusuf",
+      "arabic": "يوسف",
+      "translit": "Yūsuf",
+      "place": "makkah",
+      "verses": 111,
+      "order": 53,
+      "page": 212
+    },
+    {
+      "id": 13,
+      "name": "Ar-Ra'd",
+      "arabic": "الرعد",
+      "translit": "Ar-Ra`d",
+      "place": "madinah",
+      "verses": 43,
+      "order": 96,
+      "page": 224
+    },
+    {
+      "id": 14,
+      "name": "Ibrahim",
+      "arabic": "ابراهيم",
+      "translit": "Ibrāhīm",
+      "place": "makkah",
+      "verses": 52,
+      "order": 72,
+      "page": 230
+    },
+    {
+      "id": 15,
+      "name": "Al-Hijr",
+      "arabic": "الحجر",
+      "translit": "Al-Ĥijr",
+      "place": "makkah",
+      "verses": 99,
+      "order": 54,
+      "page": 235
+    },
+    {
+      "id": 16,
+      "name": "An-Nahl",
+      "arabic": "النحل",
+      "translit": "An-Naĥl",
+      "place": "makkah",
+      "verses": 128,
+      "order": 70,
+      "page": 240
+    },
+    {
+      "id": 17,
+      "name": "Al-Isra",
+      "arabic": "الإسراء",
+      "translit": "Al-'Isrā",
+      "place": "makkah",
+      "verses": 111,
+      "order": 50,
+      "page": 254
+    },
+    {
+      "id": 18,
+      "name": "Al-Kahf",
+      "arabic": "الكهف",
+      "translit": "Al-Kahf",
+      "place": "makkah",
+      "verses": 110,
+      "order": 69,
+      "page": 264
+    },
+    {
+      "id": 19,
+      "name": "Maryam",
+      "arabic": "مريم",
+      "translit": "Maryam",
+      "place": "makkah",
+      "verses": 98,
+      "order": 44,
+      "page": 275
+    },
+    {
+      "id": 20,
+      "name": "Taha",
+      "arabic": "طه",
+      "translit": "Ţāhā",
+      "place": "makkah",
+      "verses": 135,
+      "order": 45,
+      "page": 281
+    },
+    {
+      "id": 21,
+      "name": "Al-Anbya",
+      "arabic": "الأنبياء",
+      "translit": "Al-'Anbyā",
+      "place": "makkah",
+      "verses": 112,
+      "order": 73,
+      "page": 290
+    },
+    {
+      "id": 22,
+      "name": "Al-Hajj",
+      "arabic": "الحج",
+      "translit": "Al-Ĥajj",
+      "place": "madinah",
+      "verses": 78,
+      "order": 103,
+      "page": 299
+    },
+    {
+      "id": 23,
+      "name": "Al-Mu'minun",
+      "arabic": "المؤمنون",
+      "translit": "Al-Mu'minūn",
+      "place": "makkah",
+      "verses": 118,
+      "order": 74,
+      "page": 308
+    },
+    {
+      "id": 24,
+      "name": "An-Nur",
+      "arabic": "النور",
+      "translit": "An-Nūr",
+      "place": "madinah",
+      "verses": 64,
+      "order": 102,
+      "page": 315
+    },
+    {
+      "id": 25,
+      "name": "Al-Furqan",
+      "arabic": "الفرقان",
+      "translit": "Al-Furqān",
+      "place": "makkah",
+      "verses": 77,
+      "order": 42,
+      "page": 324
+    },
+    {
+      "id": 26,
+      "name": "Ash-Shu'ara",
+      "arabic": "الشعراء",
+      "translit": "Ash-Shu`arā",
+      "place": "makkah",
+      "verses": 227,
+      "order": 47,
+      "page": 330
+    },
+    {
+      "id": 27,
+      "name": "An-Naml",
+      "arabic": "النمل",
+      "translit": "An-Naml",
+      "place": "makkah",
+      "verses": 93,
+      "order": 48,
+      "page": 339
+    },
+    {
+      "id": 28,
+      "name": "Al-Qasas",
+      "arabic": "القصص",
+      "translit": "Al-Qaşaş",
+      "place": "makkah",
+      "verses": 88,
+      "order": 49,
+      "page": 347
+    },
+    {
+      "id": 29,
+      "name": "Al-'Ankabut",
+      "arabic": "العنكبوت",
+      "translit": "Al-`Ankabūt",
+      "place": "makkah",
+      "verses": 69,
+      "order": 85,
+      "page": 357
+    },
+    {
+      "id": 30,
+      "name": "Ar-Rum",
+      "arabic": "الروم",
+      "translit": "Ar-Rūm",
+      "place": "makkah",
+      "verses": 60,
+      "order": 84,
+      "page": 364
+    },
+    {
+      "id": 31,
+      "name": "Luqman",
+      "arabic": "لقمان",
+      "translit": "Luqmān",
+      "place": "makkah",
+      "verses": 34,
+      "order": 57,
+      "page": 370
+    },
+    {
+      "id": 32,
+      "name": "As-Sajdah",
+      "arabic": "السجدة",
+      "translit": "As-Sajdah",
+      "place": "makkah",
+      "verses": 30,
+      "order": 75,
+      "page": 373
+    },
+    {
+      "id": 33,
+      "name": "Al-Ahzab",
+      "arabic": "الأحزاب",
+      "translit": "Al-'Aĥzāb",
+      "place": "madinah",
+      "verses": 73,
+      "order": 90,
+      "page": 376
+    },
+    {
+      "id": 34,
+      "name": "Saba",
+      "arabic": "سبإ",
+      "translit": "Saba",
+      "place": "makkah",
+      "verses": 54,
+      "order": 58,
+      "page": 385
+    },
+    {
+      "id": 35,
+      "name": "Fatir",
+      "arabic": "فاطر",
+      "translit": "Fāţir",
+      "place": "makkah",
+      "verses": 45,
+      "order": 43,
+      "page": 391
+    },
+    {
+      "id": 36,
+      "name": "Ya-Sin",
+      "arabic": "يس",
+      "translit": "Yā-Sīn",
+      "place": "makkah",
+      "verses": 83,
+      "order": 41,
+      "page": 396
+    },
+    {
+      "id": 37,
+      "name": "As-Saffat",
+      "arabic": "الصافات",
+      "translit": "Aş-Şāffāt",
+      "place": "makkah",
+      "verses": 182,
+      "order": 56,
+      "page": 401
+    },
+    {
+      "id": 38,
+      "name": "Sad",
+      "arabic": "ص",
+      "translit": "Şād",
+      "place": "makkah",
+      "verses": 88,
+      "order": 38,
+      "page": 408
+    },
+    {
+      "id": 39,
+      "name": "Az-Zumar",
+      "arabic": "الزمر",
+      "translit": "Az-Zumar",
+      "place": "makkah",
+      "verses": 75,
+      "order": 59,
+      "page": 412
+    },
+    {
+      "id": 40,
+      "name": "Ghafir",
+      "arabic": "غافر",
+      "translit": "Ghāfir",
+      "place": "makkah",
+      "verses": 85,
+      "order": 60,
+      "page": 420
+    },
+    {
+      "id": 41,
+      "name": "Fussilat",
+      "arabic": "فصلت",
+      "translit": "Fuşşilat",
+      "place": "makkah",
+      "verses": 54,
+      "order": 61,
+      "page": 429
+    },
+    {
+      "id": 42,
+      "name": "Ash-Shuraa",
+      "arabic": "الشورى",
+      "translit": "Ash-Shūraá",
+      "place": "makkah",
+      "verses": 53,
+      "order": 62,
+      "page": 434
+    },
+    {
+      "id": 43,
+      "name": "Az-Zukhruf",
+      "arabic": "الزخرف",
+      "translit": "Az-Zukhruf",
+      "place": "makkah",
+      "verses": 89,
+      "order": 63,
+      "page": 440
+    },
+    {
+      "id": 44,
+      "name": "Ad-Dukhan",
+      "arabic": "الدخان",
+      "translit": "Ad-Dukhān",
+      "place": "makkah",
+      "verses": 59,
+      "order": 64,
+      "page": 446
+    },
+    {
+      "id": 45,
+      "name": "Al-Jathiyah",
+      "arabic": "الجاثية",
+      "translit": "Al-Jāthiyah",
+      "place": "makkah",
+      "verses": 37,
+      "order": 65,
+      "page": 448
+    },
+    {
+      "id": 46,
+      "name": "Al-Ahqaf",
+      "arabic": "الأحقاف",
+      "translit": "Al-'Aĥqāf",
+      "place": "makkah",
+      "verses": 35,
+      "order": 66,
+      "page": 452
+    },
+    {
+      "id": 47,
+      "name": "Muhammad",
+      "arabic": "محمد",
+      "translit": "Muĥammad",
+      "place": "madinah",
+      "verses": 38,
+      "order": 95,
+      "page": 456
+    },
+    {
+      "id": 48,
+      "name": "Al-Fath",
+      "arabic": "الفتح",
+      "translit": "Al-Fatĥ",
+      "place": "madinah",
+      "verses": 29,
+      "order": 111,
+      "page": 460
+    },
+    {
+      "id": 49,
+      "name": "Al-Hujurat",
+      "arabic": "الحجرات",
+      "translit": "Al-Ĥujurāt",
+      "place": "madinah",
+      "verses": 18,
+      "order": 106,
+      "page": 463
+    },
+    {
+      "id": 50,
+      "name": "Qaf",
+      "arabic": "ق",
+      "translit": "Qāf",
+      "place": "makkah",
+      "verses": 45,
+      "order": 34,
+      "page": 466
+    },
+    {
+      "id": 51,
+      "name": "Adh-Dhariyat",
+      "arabic": "الذاريات",
+      "translit": "Adh-Dhāriyāt",
+      "place": "makkah",
+      "verses": 60,
+      "order": 67,
+      "page": 468
+    },
+    {
+      "id": 52,
+      "name": "At-Tur",
+      "arabic": "الطور",
+      "translit": "Aţ-Ţūr",
+      "place": "makkah",
+      "verses": 49,
+      "order": 76,
+      "page": 471
+    },
+    {
+      "id": 53,
+      "name": "An-Najm",
+      "arabic": "النجم",
+      "translit": "An-Najm",
+      "place": "makkah",
+      "verses": 62,
+      "order": 23,
+      "page": 473
+    },
+    {
+      "id": 54,
+      "name": "Al-Qamar",
+      "arabic": "القمر",
+      "translit": "Al-Qamar",
+      "place": "makkah",
+      "verses": 55,
+      "order": 37,
+      "page": 475
+    },
+    {
+      "id": 55,
+      "name": "Ar-Rahman",
+      "arabic": "الرحمن",
+      "translit": "Ar-Raĥmān",
+      "place": "madinah",
+      "verses": 78,
+      "order": 97,
+      "page": 478
+    },
+    {
+      "id": 56,
+      "name": "Al-Waqi'ah",
+      "arabic": "الواقعة",
+      "translit": "Al-Wāqi`ah",
+      "place": "makkah",
+      "verses": 96,
+      "order": 46,
+      "page": 481
+    },
+    {
+      "id": 57,
+      "name": "Al-Hadid",
+      "arabic": "الحديد",
+      "translit": "Al-Ĥadīd",
+      "place": "madinah",
+      "verses": 29,
+      "order": 94,
+      "page": 484
+    },
+    {
+      "id": 58,
+      "name": "Al-Mujadila",
+      "arabic": "المجادلة",
+      "translit": "Al-Mujādila",
+      "place": "madinah",
+      "verses": 22,
+      "order": 105,
+      "page": 488
+    },
+    {
+      "id": 59,
+      "name": "Al-Hashr",
+      "arabic": "الحشر",
+      "translit": "Al-Ĥashr",
+      "place": "madinah",
+      "verses": 24,
+      "order": 101,
+      "page": 491
+    },
+    {
+      "id": 60,
+      "name": "Al-Mumtahanah",
+      "arabic": "الممتحنة",
+      "translit": "Al-Mumtaĥanah",
+      "place": "madinah",
+      "verses": 13,
+      "order": 91,
+      "page": 495
+    },
+    {
+      "id": 61,
+      "name": "As-Saf",
+      "arabic": "الصف",
+      "translit": "Aş-Şaf",
+      "place": "madinah",
+      "verses": 14,
+      "order": 109,
+      "page": 497
+    },
+    {
+      "id": 62,
+      "name": "Al-Jumu'ah",
+      "arabic": "الجمعة",
+      "translit": "Al-Jumu`ah",
+      "place": "madinah",
+      "verses": 11,
+      "order": 110,
+      "page": 499
+    },
+    {
+      "id": 63,
+      "name": "Al-Munafiqun",
+      "arabic": "المنافقون",
+      "translit": "Al-Munāfiqūn",
+      "place": "madinah",
+      "verses": 11,
+      "order": 104,
+      "page": 500
+    },
+    {
+      "id": 64,
+      "name": "At-Taghabun",
+      "arabic": "التغابن",
+      "translit": "At-Taghābun",
+      "place": "madinah",
+      "verses": 18,
+      "order": 108,
+      "page": 502
+    },
+    {
+      "id": 65,
+      "name": "At-Talaq",
+      "arabic": "الطلاق",
+      "translit": "Aţ-Ţalāq",
+      "place": "madinah",
+      "verses": 12,
+      "order": 99,
+      "page": 504
+    },
+    {
+      "id": 66,
+      "name": "At-Tahrim",
+      "arabic": "التحريم",
+      "translit": "At-Taĥrīm",
+      "place": "madinah",
+      "verses": 12,
+      "order": 107,
+      "page": 506
+    },
+    {
+      "id": 67,
+      "name": "Al-Mulk",
+      "arabic": "الملك",
+      "translit": "Al-Mulk",
+      "place": "makkah",
+      "verses": 30,
+      "order": 77,
+      "page": 508
+    },
+    {
+      "id": 68,
+      "name": "Al-Qalam",
+      "arabic": "القلم",
+      "translit": "Al-Qalam",
+      "place": "makkah",
+      "verses": 52,
+      "order": 2,
+      "page": 510
+    },
+    {
+      "id": 69,
+      "name": "Al-Haqqah",
+      "arabic": "الحاقة",
+      "translit": "Al-Ĥāqqah",
+      "place": "makkah",
+      "verses": 52,
+      "order": 78,
+      "page": 512
+    },
+    {
+      "id": 70,
+      "name": "Al-Ma'arij",
+      "arabic": "المعارج",
+      "translit": "Al-Ma`ārij",
+      "place": "makkah",
+      "verses": 44,
+      "order": 79,
+      "page": 514
+    },
+    {
+      "id": 71,
+      "name": "Nuh",
+      "arabic": "نوح",
+      "translit": "Nūĥ",
+      "place": "makkah",
+      "verses": 28,
+      "order": 71,
+      "page": 516
+    },
+    {
+      "id": 72,
+      "name": "Al-Jinn",
+      "arabic": "الجن",
+      "translit": "Al-Jinn",
+      "place": "makkah",
+      "verses": 28,
+      "order": 40,
+      "page": 518
+    },
+    {
+      "id": 73,
+      "name": "Al-Muzzammil",
+      "arabic": "المزمل",
+      "translit": "Al-Muzzammil",
+      "place": "makkah",
+      "verses": 20,
+      "order": 3,
+      "page": 520
+    },
+    {
+      "id": 74,
+      "name": "Al-Muddaththir",
+      "arabic": "المدثر",
+      "translit": "Al-Muddaththir",
+      "place": "makkah",
+      "verses": 56,
+      "order": 4,
+      "page": 521
+    },
+    {
+      "id": 75,
+      "name": "Al-Qiyamah",
+      "arabic": "القيامة",
+      "translit": "Al-Qiyāmah",
+      "place": "makkah",
+      "verses": 40,
+      "order": 31,
+      "page": 523
+    },
+    {
+      "id": 76,
+      "name": "Al-Insan",
+      "arabic": "الانسان",
+      "translit": "Al-'Insān",
+      "place": "madinah",
+      "verses": 31,
+      "order": 98,
+      "page": 524
+    },
+    {
+      "id": 77,
+      "name": "Al-Mursalat",
+      "arabic": "المرسلات",
+      "translit": "Al-Mursalāt",
+      "place": "makkah",
+      "verses": 50,
+      "order": 33,
+      "page": 526
+    },
+    {
+      "id": 78,
+      "name": "An-Naba",
+      "arabic": "النبإ",
+      "translit": "An-Naba",
+      "place": "makkah",
+      "verses": 40,
+      "order": 80,
+      "page": 528
+    },
+    {
+      "id": 79,
+      "name": "An-Nazi'at",
+      "arabic": "النازعات",
+      "translit": "An-Nāzi`āt",
+      "place": "makkah",
+      "verses": 46,
+      "order": 81,
+      "page": 529
+    },
+    {
+      "id": 80,
+      "name": "'Abasa",
+      "arabic": "عبس",
+      "translit": "`Abasa",
+      "place": "makkah",
+      "verses": 42,
+      "order": 24,
+      "page": 530
+    },
+    {
+      "id": 81,
+      "name": "At-Takwir",
+      "arabic": "التكوير",
+      "translit": "At-Takwīr",
+      "place": "makkah",
+      "verses": 29,
+      "order": 7,
+      "page": 532
+    },
+    {
+      "id": 82,
+      "name": "Al-Infitar",
+      "arabic": "الإنفطار",
+      "translit": "Al-'Infiţār",
+      "place": "makkah",
+      "verses": 19,
+      "order": 82,
+      "page": 532
+    },
+    {
+      "id": 83,
+      "name": "Al-Mutaffifin",
+      "arabic": "المطففين",
+      "translit": "Al-Muţaffifīn",
+      "place": "makkah",
+      "verses": 36,
+      "order": 86,
+      "page": 533
+    },
+    {
+      "id": 84,
+      "name": "Al-Inshiqaq",
+      "arabic": "الإنشقاق",
+      "translit": "Al-'Inshiqāq",
+      "place": "makkah",
+      "verses": 25,
+      "order": 83,
+      "page": 534
+    },
+    {
+      "id": 85,
+      "name": "Al-Buruj",
+      "arabic": "البروج",
+      "translit": "Al-Burūj",
+      "place": "makkah",
+      "verses": 22,
+      "order": 27,
+      "page": 535
+    },
+    {
+      "id": 86,
+      "name": "At-Tariq",
+      "arabic": "الطارق",
+      "translit": "Aţ-Ţāriq",
+      "place": "makkah",
+      "verses": 17,
+      "order": 36,
+      "page": 536
+    },
+    {
+      "id": 87,
+      "name": "Al-A'la",
+      "arabic": "الأعلى",
+      "translit": "Al-'A`lá",
+      "place": "makkah",
+      "verses": 19,
+      "order": 8,
+      "page": 537
+    },
+    {
+      "id": 88,
+      "name": "Al-Ghashiyah",
+      "arabic": "الغاشية",
+      "translit": "Al-Ghāshiyah",
+      "place": "makkah",
+      "verses": 26,
+      "order": 68,
+      "page": 537
+    },
+    {
+      "id": 89,
+      "name": "Al-Fajr",
+      "arabic": "الفجر",
+      "translit": "Al-Fajr",
+      "place": "makkah",
+      "verses": 30,
+      "order": 10,
+      "page": 538
+    },
+    {
+      "id": 90,
+      "name": "Al-Balad",
+      "arabic": "البلد",
+      "translit": "Al-Balad",
+      "place": "makkah",
+      "verses": 20,
+      "order": 35,
+      "page": 539
+    },
+    {
+      "id": 91,
+      "name": "Ash-Shams",
+      "arabic": "الشمس",
+      "translit": "Ash-Shams",
+      "place": "makkah",
+      "verses": 15,
+      "order": 26,
+      "page": 540
+    },
+    {
+      "id": 92,
+      "name": "Al-Layl",
+      "arabic": "الليل",
+      "translit": "Al-Layl",
+      "place": "makkah",
+      "verses": 21,
+      "order": 9,
+      "page": 540
+    },
+    {
+      "id": 93,
+      "name": "Ad-Duhaa",
+      "arabic": "الضحى",
+      "translit": "Ađ-Đuĥaá",
+      "place": "makkah",
+      "verses": 11,
+      "order": 11,
+      "page": 541
+    },
+    {
+      "id": 94,
+      "name": "Ash-Sharh",
+      "arabic": "الشرح",
+      "translit": "Ash-Sharĥ",
+      "place": "makkah",
+      "verses": 8,
+      "order": 12,
+      "page": 541
+    },
+    {
+      "id": 95,
+      "name": "At-Tin",
+      "arabic": "التين",
+      "translit": "At-Tīn",
+      "place": "makkah",
+      "verses": 8,
+      "order": 28,
+      "page": 542
+    },
+    {
+      "id": 96,
+      "name": "Al-'Alaq",
+      "arabic": "العلق",
+      "translit": "Al-`Alaq",
+      "place": "makkah",
+      "verses": 19,
+      "order": 1,
+      "page": 542
+    },
+    {
+      "id": 97,
+      "name": "Al-Qadr",
+      "arabic": "القدر",
+      "translit": "Al-Qadr",
+      "place": "makkah",
+      "verses": 5,
+      "order": 25,
+      "page": 543
+    },
+    {
+      "id": 98,
+      "name": "Al-Bayyinah",
+      "arabic": "البينة",
+      "translit": "Al-Bayyinah",
+      "place": "madinah",
+      "verses": 8,
+      "order": 100,
+      "page": 543
+    },
+    {
+      "id": 99,
+      "name": "Az-Zalzalah",
+      "arabic": "الزلزلة",
+      "translit": "Az-Zalzalah",
+      "place": "madinah",
+      "verses": 8,
+      "order": 93,
+      "page": 544
+    },
+    {
+      "id": 100,
+      "name": "Al-'Adiyat",
+      "arabic": "العاديات",
+      "translit": "Al-`Ādiyāt",
+      "place": "makkah",
+      "verses": 11,
+      "order": 14,
+      "page": 544
+    },
+    {
+      "id": 101,
+      "name": "Al-Qari'ah",
+      "arabic": "القارعة",
+      "translit": "Al-Qāri`ah",
+      "place": "makkah",
+      "verses": 11,
+      "order": 30,
+      "page": 544
+    },
+    {
+      "id": 102,
+      "name": "At-Takathur",
+      "arabic": "التكاثر",
+      "translit": "At-Takāthur",
+      "place": "makkah",
+      "verses": 8,
+      "order": 16,
+      "page": 545
+    },
+    {
+      "id": 103,
+      "name": "Al-'Asr",
+      "arabic": "العصر",
+      "translit": "Al-`Aşr",
+      "place": "makkah",
+      "verses": 3,
+      "order": 13,
+      "page": 545
+    },
+    {
+      "id": 104,
+      "name": "Al-Humazah",
+      "arabic": "الهمزة",
+      "translit": "Al-Humazah",
+      "place": "makkah",
+      "verses": 9,
+      "order": 32,
+      "page": 545
+    },
+    {
+      "id": 105,
+      "name": "Al-Fil",
+      "arabic": "الفيل",
+      "translit": "Al-Fīl",
+      "place": "makkah",
+      "verses": 5,
+      "order": 19,
+      "page": 546
+    },
+    {
+      "id": 106,
+      "name": "Quraysh",
+      "arabic": "قريش",
+      "translit": "Quraysh",
+      "place": "makkah",
+      "verses": 4,
+      "order": 29,
+      "page": 546
+    },
+    {
+      "id": 107,
+      "name": "Al-Ma'un",
+      "arabic": "الماعون",
+      "translit": "Al-Mā`ūn",
+      "place": "makkah",
+      "verses": 7,
+      "order": 17,
+      "page": 546
+    },
+    {
+      "id": 108,
+      "name": "Al-Kawthar",
+      "arabic": "الكوثر",
+      "translit": "Al-Kawthar",
+      "place": "makkah",
+      "verses": 3,
+      "order": 15,
+      "page": 546
+    },
+    {
+      "id": 109,
+      "name": "Al-Kafirun",
+      "arabic": "الكافرون",
+      "translit": "Al-Kāfirūn",
+      "place": "makkah",
+      "verses": 6,
+      "order": 18,
+      "page": 547
+    },
+    {
+      "id": 110,
+      "name": "An-Nasr",
+      "arabic": "النصر",
+      "translit": "An-Naşr",
+      "place": "madinah",
+      "verses": 3,
+      "order": 114,
+      "page": 547
+    },
+    {
+      "id": 111,
+      "name": "Al-Masad",
+      "arabic": "المسد",
+      "translit": "Al-Masad",
+      "place": "makkah",
+      "verses": 5,
+      "order": 6,
+      "page": 547
+    },
+    {
+      "id": 112,
+      "name": "Al-Ikhlas",
+      "arabic": "الإخلاص",
+      "translit": "Al-'Ikhlāş",
+      "place": "makkah",
+      "verses": 4,
+      "order": 22,
+      "page": 547
+    },
+    {
+      "id": 113,
+      "name": "Al-Falaq",
+      "arabic": "الفلق",
+      "translit": "Al-Falaq",
+      "place": "makkah",
+      "verses": 5,
+      "order": 20,
+      "page": 548
+    },
+    {
+      "id": 114,
+      "name": "An-Nas",
+      "arabic": "الناس",
+      "translit": "An-Nās",
+      "place": "makkah",
+      "verses": 6,
+      "order": 21,
+      "page": 548
+    }
+  ],
+  "juz": [
+    {
+      "n": 1,
+      "name": "Alif Lam Meem",
+      "arabic": "الم",
+      "start": "1:1",
+      "page": 1,
+      "span": "1. Al-Fatihah Verse 1 - 7, 2. Al-Baqarah Verse 1 - 141",
+      "startSurah": 1,
+      "startAyah": 1
+    },
+    {
+      "n": 2,
+      "name": "Sayaqool",
+      "arabic": "سیقول",
+      "start": "2:142",
+      "page": 20,
+      "span": "2. Al-Baqarah Verse 142 - 252",
+      "startSurah": 2,
+      "startAyah": 142
+    },
+    {
+      "n": 3,
+      "name": "Tilkal Rusul",
+      "arabic": "تلک الرسل",
+      "start": "2:253",
+      "page": 38,
+      "span": "2. Al-Baqarah Verse 253 - 286, 3. Ali 'Imran Verse 1 - 91",
+      "startSurah": 2,
+      "startAyah": 253
+    },
+    {
+      "n": 4,
+      "name": "Lan Tanaloo",
+      "arabic": "لن تنالوا",
+      "start": "3:92",
+      "page": 56,
+      "span": "3. Ali 'Imran Verse 92 - 200, 4. An-Nisa Verse 1 - 23",
+      "startSurah": 3,
+      "startAyah": 92
+    },
+    {
+      "n": 5,
+      "name": "Wal Mohsanat",
+      "arabic": "والمحصنات",
+      "start": "4:24",
+      "page": 74,
+      "span": "4. An-Nisa Verse 24 - 147",
+      "startSurah": 4,
+      "startAyah": 24
+    },
+    {
+      "n": 6,
+      "name": "La Yuhibbullah",
+      "arabic": "لا یحب اللہ",
+      "start": "4:148",
+      "page": 92,
+      "span": "4. An-Nisa Verse 148 - 176, 5. Al-Ma'idah Verse 1 - 82",
+      "startSurah": 4,
+      "startAyah": 148
+    },
+    {
+      "n": 7,
+      "name": "Wa Iza Samiu",
+      "arabic": "واذا سمعوا",
+      "start": "5:83",
+      "page": 110,
+      "span": "5. Al-Ma'idah Verse 83 - 120, 6. Al-An'am Verse 1 - 110",
+      "startSurah": 5,
+      "startAyah": 83
+    },
+    {
+      "n": 8,
+      "name": "Wa Lau Annana",
+      "arabic": "ولو اننا",
+      "start": "6:111",
+      "page": 128,
+      "span": "6. Al-An'am Verse 111 - 165, 7. Al-A'raf Verse 1 - 87",
+      "startSurah": 6,
+      "startAyah": 111
+    },
+    {
+      "n": 9,
+      "name": "Qalal Malao",
+      "arabic": "قال الملا",
+      "start": "7:88",
+      "page": 146,
+      "span": "7. Al-A'raf Verse 88 - 206, 8. Al-Anfal Verse 1 - 40",
+      "startSurah": 7,
+      "startAyah": 88
+    },
+    {
+      "n": 10,
+      "name": "Wa Alamu",
+      "arabic": "واعلموا",
+      "start": "8:41",
+      "page": 164,
+      "span": "8. Al-Anfal Verse 41 - 75, 9. At-Tawbah Verse 1 - 93",
+      "startSurah": 8,
+      "startAyah": 41
+    },
+    {
+      "n": 11,
+      "name": "Yatazeroon",
+      "arabic": "یعتذرون",
+      "start": "9:94",
+      "page": 182,
+      "span": "9. At-Tawbah Verse 94 to 11. Hud Verse 5",
+      "startSurah": 9,
+      "startAyah": 94
+    },
+    {
+      "n": 12,
+      "name": "Wa Mamin Daabbah",
+      "arabic": "وما من دابۃ",
+      "start": "11:6",
+      "page": 200,
+      "span": "11. Hud Verse 6 - 123, 12. Yusuf Verse 1 - 52",
+      "startSurah": 11,
+      "startAyah": 6
+    },
+    {
+      "n": 13,
+      "name": "Wa Ma Ubarrio",
+      "arabic": "وما ابرئ",
+      "start": "12:53",
+      "page": 218,
+      "span": "12. Yusuf Verse 53 to 14. Ibrahim Verse 52",
+      "startSurah": 12,
+      "startAyah": 53
+    },
+    {
+      "n": 14,
+      "name": "Rubama",
+      "arabic": "ربما",
+      "start": "15:1",
+      "page": 235,
+      "span": "15. Al-Hijr Verse 1 - 99, 16. An-Nahl Verse 1 - 128",
+      "startSurah": 15,
+      "startAyah": 1
+    },
+    {
+      "n": 15,
+      "name": "Subhanallazi",
+      "arabic": "سبحٰن الذی",
+      "start": "17:1",
+      "page": 254,
+      "span": "17. Al-Isra Verse 1 - 111, 18. Al-Kahf Verse 1 - 74",
+      "startSurah": 17,
+      "startAyah": 1
+    },
+    {
+      "n": 16,
+      "name": "Qal Alam",
+      "arabic": "قال الم",
+      "start": "18:75",
+      "page": 272,
+      "span": "18. Al-Kahf Verse 75 to 20. Taha Verse 135",
+      "startSurah": 18,
+      "startAyah": 75
+    },
+    {
+      "n": 17,
+      "name": "Iqtaraba",
+      "arabic": "اقترب للناس",
+      "start": "21:1",
+      "page": 290,
+      "span": "21. Al-Anbya Verse 1 - 112, 22. Al-Hajj Verse 1 - 78",
+      "startSurah": 21,
+      "startAyah": 1
+    },
+    {
+      "n": 18,
+      "name": "Qad Aflaha",
+      "arabic": "قد افلح",
+      "start": "23:1",
+      "page": 308,
+      "span": "23. Al-Mu'minun Verse 1 to 25. Al-Furqan Verse 20",
+      "startSurah": 23,
+      "startAyah": 1
+    },
+    {
+      "n": 19,
+      "name": "Wa Qalallazina",
+      "arabic": "وقال الذین",
+      "start": "25:21",
+      "page": 326,
+      "span": "25. Al-Furqan Verse 21 to 27. An-Naml Verse 59",
+      "startSurah": 25,
+      "startAyah": 21
+    },
+    {
+      "n": 20,
+      "name": "Amman Khalaq",
+      "arabic": "امن خلق",
+      "start": "27:60",
+      "page": 344,
+      "span": "27. An-Naml Verse 60 to 29. Al-'Ankabut Verse 44",
+      "startSurah": 27,
+      "startAyah": 60
+    },
+    {
+      "n": 21,
+      "name": "Utlu Ma Oohi",
+      "arabic": "اتل ما اوحی",
+      "start": "29:45",
+      "page": 362,
+      "span": "29. Al-'Ankabut Verse 45 to 33. Al-Ahzab Verse 30",
+      "startSurah": 29,
+      "startAyah": 45
+    },
+    {
+      "n": 22,
+      "name": "Wa Man Yaqnut",
+      "arabic": "ومن یقنت",
+      "start": "33:31",
+      "page": 380,
+      "span": "33. Al-Ahzab Verse 31 to 36. Ya-Sin Verse 21",
+      "startSurah": 33,
+      "startAyah": 31
+    },
+    {
+      "n": 23,
+      "name": "Wa Mali",
+      "arabic": "وما لی",
+      "start": "36:22",
+      "page": 398,
+      "span": "36. Ya-Sin Verse 22 to 39. Az-Zumar Verse 31",
+      "startSurah": 36,
+      "startAyah": 22
+    },
+    {
+      "n": 24,
+      "name": "Faman Azlam",
+      "arabic": "فمن اظلم",
+      "start": "39:32",
+      "page": 416,
+      "span": "39. Az-Zumar Verse 32 to 41. Fussilat Verse 46",
+      "startSurah": 39,
+      "startAyah": 32
+    },
+    {
+      "n": 25,
+      "name": "Elahe Yuraddu",
+      "arabic": "الیہ یرد",
+      "start": "41:47",
+      "page": 434,
+      "span": "41. Fussilat Verse 47 to 45. Al-Jathiyah Verse 37",
+      "startSurah": 41,
+      "startAyah": 47
+    },
+    {
+      "n": 26,
+      "name": "Ha Meem",
+      "arabic": "حٰم",
+      "start": "46:1",
+      "page": 452,
+      "span": "46. Al-Ahqaf Verse 1 to 51. Adh-Dhariyat Verse 30",
+      "startSurah": 46,
+      "startAyah": 1
+    },
+    {
+      "n": 27,
+      "name": "Qala Fama Khatbukum",
+      "arabic": "قال فما خطبکم",
+      "start": "51:31",
+      "page": 470,
+      "span": "51. Adh-Dhariyat Verse 31 to 57. Al-Hadid Verse 29",
+      "startSurah": 51,
+      "startAyah": 31
+    },
+    {
+      "n": 28,
+      "name": "Qad Sami Allah",
+      "arabic": "قد سمع اللہ",
+      "start": "58:1",
+      "page": 488,
+      "span": "58. Al-Mujadila Verse 1 to 66. At-Tahrim Verse 12",
+      "startSurah": 58,
+      "startAyah": 1
+    },
+    {
+      "n": 29,
+      "name": "Tabarakallazi",
+      "arabic": "تبٰرک الذی",
+      "start": "67:1",
+      "page": 508,
+      "span": "67. Al-Mulk Verse 1 to 77. Al-Mursalat Verse 50",
+      "startSurah": 67,
+      "startAyah": 1
+    },
+    {
+      "n": 30,
+      "name": "Amma",
+      "arabic": "عم",
+      "start": "78:1",
+      "page": 528,
+      "span": "78. An-Naba Verse 1 to 114. An-Nas Verse 6",
+      "startSurah": 78,
+      "startAyah": 1
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { TextStyle, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -319,7 +319,7 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         await AsyncStorage.setItem(STORAGE_KEY_URDU_FONT_SIZE, num.toString()).catch(() => {});
     };
 
-    const getArabicStyle = (customFactor: number = 1, overrideColor?: string): TextStyle => {
+    const getArabicStyle = useCallback((customFactor: number = 1, overrideColor?: string): TextStyle => {
         const adjustedFontSize = Math.round(arabicFontSize * customFactor);
         const adjustedLineHeight = Math.round(arabicFontSize * 1.8 * customFactor);
         const resolvedColor = overrideColor || (arabicColor !== 'default' ? arabicColor : undefined);
@@ -336,9 +336,9 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         };
 
         return styleObj;
-    };
+    }, [arabicFont, arabicFontSize, arabicColor]);
 
-    const getUrduStyle = (options?: { isMultiLine?: boolean; customFactor?: number; tightPadding?: boolean; overrideColor?: string }): TextStyle => {
+    const getUrduStyle = useCallback((options?: { isMultiLine?: boolean; customFactor?: number; tightPadding?: boolean; overrideColor?: string }): TextStyle => {
         const factor = options?.customFactor ?? 1;
         const targetSize = Math.round(urduFontSize * factor);
         const computedLineHeight = Math.round(urduFontSize * 1.4 * factor);
@@ -356,36 +356,48 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         };
 
         return styleObj;
-    };
+    }, [urduFont, urduFontSize, urduColor]);
+
+    const contextValue = useMemo(() => ({
+        arabicFont,
+        setArabicFont,
+        urduFont,
+        setUrduFont,
+        arabicFontSize,
+        setArabicFontSize,
+        urduFontSize,
+        setUrduFontSize,
+        arabicColor,
+        setArabicColor,
+        urduColor,
+        setUrduColor,
+        getArabicStyle,
+        getUrduStyle,
+        arabicScript,
+        setArabicScript,
+        arabicSize,
+        setArabicSize,
+        urduSize,
+        setUrduSize,
+        fontFamily: arabicFont,
+        fontSize: arabicFontSize,
+        lineHeight: Math.round(arabicFontSize * 1.8),
+    }), [
+        arabicFont,
+        urduFont,
+        arabicFontSize,
+        urduFontSize,
+        arabicColor,
+        urduColor,
+        getArabicStyle,
+        getUrduStyle,
+        arabicScript,
+        arabicSize,
+        urduSize,
+    ]);
 
     return (
-        <ArabicContext.Provider
-            value={{
-                arabicFont,
-                setArabicFont,
-                urduFont,
-                setUrduFont,
-                arabicFontSize,
-                setArabicFontSize,
-                urduFontSize,
-                setUrduFontSize,
-                arabicColor,
-                setArabicColor,
-                urduColor,
-                setUrduColor,
-                getArabicStyle,
-                getUrduStyle,
-                arabicScript,
-                setArabicScript,
-                arabicSize,
-                setArabicSize,
-                urduSize,
-                setUrduSize,
-                fontFamily: arabicFont,
-                fontSize: arabicFontSize,
-                lineHeight: Math.round(arabicFontSize * 1.8),
-            }}
-        >
+        <ArabicContext.Provider value={contextValue}>
             {children}
         </ArabicContext.Provider>
     );

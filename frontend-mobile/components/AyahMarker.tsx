@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Text, StyleSheet, TextStyle } from 'react-native';
 
 interface AyahMarkerProps {
     verseNumber: number;
@@ -7,7 +7,7 @@ interface AyahMarkerProps {
     color?: string;
     useEasternDigits?: boolean;
     onPress?: () => void;
-    style?: any;
+    style?: TextStyle | TextStyle[];
 }
 
 // Classical Arabic-Indic Numerals: ٠, ١, ٢, ٣, ٤, ٥, ٦, ٧, ٨, ٩
@@ -22,75 +22,29 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
     size = 19,
     color = '#059669',
     useEasternDigits = true,
-    onPress,
     style,
 }) => {
     const displayText = useEasternDigits ? toEasternArabic(verseNumber) : String(verseNumber);
-    // Delicate, strictly proportional diameter (18px to 20px)
-    const markerSize = Math.min(20, Math.max(18, Math.round(size)));
-    const fontSize = displayText.length > 2 ? 8.5 : displayText.length === 2 ? 9.5 : 10;
+    const markerFontSize = Math.round(size * 0.9);
 
-    const Badge = (
-        <View
+    return (
+        <Text
             style={[
-                styles.delicateRing,
+                styles.ayahMarkerText,
                 {
-                    width: markerSize,
-                    height: markerSize,
-                    borderRadius: markerSize / 2,
-                    borderColor: color,
+                    color,
+                    fontSize: markerFontSize,
                 },
                 style,
             ]}
         >
-            <Text
-                style={[
-                    styles.verseNumberText,
-                    {
-                        color,
-                        fontSize,
-                    },
-                ]}
-                numberOfLines={1}
-            >
-                {displayText}
-            </Text>
-        </View>
+            {` \uFD3F${displayText}\uFD3E `}
+        </Text>
     );
-
-    if (onPress) {
-        return (
-            <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={onPress}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={styles.touchableWrapper}
-            >
-                {Badge}
-            </TouchableOpacity>
-        );
-    }
-
-    return Badge;
 };
 
 const styles = StyleSheet.create({
-    touchableWrapper: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginHorizontal: 3,
-        paddingHorizontal: 1,
-        alignSelf: 'center',
-    },
-    delicateRing: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 0.8,
-        backgroundColor: 'transparent',
-        marginHorizontal: 3,
-        alignSelf: 'center',
-    },
-    verseNumberText: {
+    ayahMarkerText: {
         fontFamily: 'Dubai-W23',
         fontWeight: '600',
         textAlign: 'center',
