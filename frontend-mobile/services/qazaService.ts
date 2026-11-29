@@ -439,10 +439,10 @@ export async function syncPrayerMissedStatusForDate(
     email?: string | null
 ): Promise<QazaCalculationsResult> {
     const emailKey = getEmailKey(email);
-    const creationDateStr = await getAccountCreationDate(email);
+    const todayStr = getLocalDateStr();
 
-    // Strictly ignore dates prior to user account registration
-    if (dateStr < creationDateStr) {
+    // Never mark future dates or today as missed Qaza
+    if (dateStr >= todayStr) {
         return calculateQazaStats(email);
     }
 
@@ -452,17 +452,20 @@ export async function syncPrayerMissedStatusForDate(
     const currentMissedForDate = new Set<QazaPrayerKey>(appMissedDates[dateStr] || []);
 
     if (isPrayed || isExempt) {
-        // Prayer is prayed or exempt: remove from missed
         currentMissedForDate.delete(prayerKey);
     } else {
-        // Prayer is unprayed/missed: add to missed
         currentMissedForDate.add(prayerKey);
     }
 
     const updatedMissedDates = {
         ...appMissedDates,
-        [dateStr]: Array.from(currentMissedForDate),
     };
+
+    if (currentMissedForDate.size > 0) {
+        updatedMissedDates[dateStr] = Array.from(currentMissedForDate);
+    } else {
+        delete updatedMissedDates[dateStr];
+    }
 
     await AsyncStorage.setItem(getAppMissedQazaKey(emailKey), JSON.stringify(updatedMissedDates));
 
@@ -496,8 +499,14 @@ export async function syncMonthMissedPrayersToQaza(
     for (let d = 1; d <= daysInMonthCount; d++) {
         const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
-        // Strictly ignore dates prior to creation date or future dates
-        if (dateStr < creationDateStr || dateStr >= todayStr) {
+        // Strictly ignore future dates or today
+        if (dateStr >= todayStr) {
+            continue;
+        }
+
+        // If date is before creation date, only sync if user explicitly recorded something for this day in matrix
+        const hasExplicitEntry = prayersToTrack.some((pk) => matrix[`${pk}_${d}`] !== undefined || matrix[`${pk}_exempt_${d}`] !== undefined);
+        if (dateStr < creationDateStr && !hasExplicitEntry) {
             continue;
         }
 
@@ -515,8 +524,12 @@ export async function syncMonthMissedPrayersToQaza(
             }
         });
 
-        if (existingMisses.size !== originalCount || !updatedMissedDates[dateStr]) {
-            updatedMissedDates[dateStr] = Array.from(existingMisses);
+        if (existingMisses.size !== originalCount || (!updatedMissedDates[dateStr] && existingMisses.size > 0)) {
+            if (existingMisses.size > 0) {
+                updatedMissedDates[dateStr] = Array.from(existingMisses);
+            } else {
+                delete updatedMissedDates[dateStr];
+            }
             hasChanges = true;
         }
     }

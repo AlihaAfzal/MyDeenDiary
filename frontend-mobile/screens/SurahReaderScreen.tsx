@@ -1254,7 +1254,7 @@ const styles = StyleSheet.create({
     listContent: {
         paddingHorizontal: 16,
         paddingTop: 12,
-        paddingBottom: 90,
+        paddingBottom: 40,
     },
     mushafListContent: {
         paddingHorizontal: 16,
@@ -1356,7 +1356,7 @@ const styles = StyleSheet.create({
     mushafScrollContent: {
         paddingHorizontal: 12,
         paddingTop: 12,
-        paddingBottom: 90,
+        paddingBottom: 40,
     },
     mushafContinuousCard: {
         borderRadius: 16,

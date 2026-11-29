@@ -32,8 +32,11 @@ import {
     undoQazaFulfilled,
     addHistoricalBacklog,
     updateHistoricalQazaCounts,
+    syncMonthMissedPrayersToQaza,
+    syncPrayerMissedStatusForDate,
     QazaCalculationsResult,
     ALL_QAZA_PRAYER_KEYS,
+    QazaPrayerKey,
 } from '../services/qazaService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -164,16 +167,6 @@ export default function QazaScreen({ navigation }: any) {
         }, [])
     );
 
-    // Guaranteed silent persistence whenever user navigates away or taps back
-    useEffect(() => {
-        const unsubscribe = navigation.addListener('beforeRemove', () => {
-            const key = getCountsKey(userEmail);
-            AsyncStorage.setItem(key, JSON.stringify(counts)).catch(() => {});
-            syncCountsToCloud(counts);
-        });
-        return unsubscribe;
-    }, [navigation, userEmail, counts]);
-
     const loadQazaData = async () => {
         try {
             setLoading(true);
@@ -183,48 +176,36 @@ export default function QazaScreen({ navigation }: any) {
             const savedSignup = (await AsyncStorage.getItem('userCreatedAt')) || '';
             setUserSignupDate(savedSignup);
 
-            // 1. Load counts
-            const countsKey = getCountsKey(savedEmail);
-            const rawCounts = await AsyncStorage.getItem(countsKey);
-            let state: QazaState = DEFAULT_STATE;
+            // 1. Authoritative Single Source of Truth: dual-source live Qaza calculation
+            let stats = await calculateQazaStats(savedEmail);
 
-            if (rawCounts) {
+            // 2. Synchronize with Monthly Matrix so any unprayed past days are cleanly registered
+            const today = new Date();
+            const localMatrixKey = `userMonthlyMatrix_${savedEmail || 'guest'}`;
+            const rawLocalMatrix = await AsyncStorage.getItem(localMatrixKey);
+            if (rawLocalMatrix) {
                 try {
-                    const parsed = JSON.parse(rawCounts);
-                    state = {
-                        fajr: typeof parsed.fajr === 'object' ? parsed.fajr : { remaining: Number(parsed.fajr) || 0, completed: 0 },
-                        dhuhr: typeof parsed.dhuhr === 'object' ? parsed.dhuhr : { remaining: Number(parsed.dhuhr) || 0, completed: 0 },
-                        asr: typeof parsed.asr === 'object' ? parsed.asr : { remaining: Number(parsed.asr) || 0, completed: 0 },
-                        maghrib: typeof parsed.maghrib === 'object' ? parsed.maghrib : { remaining: Number(parsed.maghrib) || 0, completed: 0 },
-                        isha: typeof parsed.isha === 'object' ? parsed.isha : { remaining: Number(parsed.isha) || 0, completed: 0 },
-                        witr: typeof parsed.witr === 'object' ? parsed.witr : { remaining: Number(parsed.witr) || 0, completed: 0 },
-                    };
-                } catch {
-                    // Fallback
-                }
-            } else if (savedEmail) {
-                // Fetch cloud counts fallback
-                try {
-                    const res = await fetch(`${API_BASE_URL}/qaza/${savedEmail}`);
-                    const cloudRes = await res.json();
-                    if (res.ok && cloudRes.data) {
-                        state = {
-                            fajr: { remaining: cloudRes.data.fajr || 0, completed: 0 },
-                            dhuhr: { remaining: cloudRes.data.dhuhr || 0, completed: 0 },
-                            asr: { remaining: cloudRes.data.asr || 0, completed: 0 },
-                            maghrib: { remaining: cloudRes.data.maghrib || 0, completed: 0 },
-                            isha: { remaining: cloudRes.data.isha || 0, completed: 0 },
-                            witr: { remaining: cloudRes.data.witr || 0, completed: 0 },
-                        };
-                        await AsyncStorage.setItem(countsKey, JSON.stringify(state));
-                    }
-                } catch {
-                    // Non-blocking
-                }
+                    const parsedMatrix = JSON.parse(rawLocalMatrix);
+                    setMatrixLogs(parsedMatrix);
+                    stats = await syncMonthMissedPrayersToQaza(parsedMatrix, today.getFullYear(), today.getMonth(), savedEmail);
+                } catch {}
             }
-            setCounts(state);
 
-            // 2. Load History
+            setQazaCalculations(stats);
+            const isOpt = await isWitrOptional(savedEmail);
+            setWitrOptional(isOpt);
+
+            const syncedCounts: QazaState = {
+                fajr: { remaining: stats.perPrayer.fajr.remaining, completed: stats.perPrayer.fajr.covered },
+                dhuhr: { remaining: stats.perPrayer.dhuhr.remaining, completed: stats.perPrayer.dhuhr.covered },
+                asr: { remaining: stats.perPrayer.asr.remaining, completed: stats.perPrayer.asr.covered },
+                maghrib: { remaining: stats.perPrayer.maghrib.remaining, completed: stats.perPrayer.maghrib.covered },
+                isha: { remaining: stats.perPrayer.isha.remaining, completed: stats.perPrayer.isha.covered },
+                witr: { remaining: stats.perPrayer.witr.remaining, completed: stats.perPrayer.witr.covered },
+            };
+            setCounts(syncedCounts);
+
+            // 3. Load History
             const histKey = getHistoryKey(savedEmail);
             const rawHist = await AsyncStorage.getItem(histKey);
             if (rawHist) {
@@ -235,7 +216,7 @@ export default function QazaScreen({ navigation }: any) {
                 }
             }
 
-            // 3. Load locally resolved missed dates
+            // 4. Load locally resolved missed dates
             const resolvedKey = getResolvedDatesKey(savedEmail);
             const rawResolved = await AsyncStorage.getItem(resolvedKey);
             if (rawResolved) {
@@ -245,23 +226,6 @@ export default function QazaScreen({ navigation }: any) {
                     setResolvedMissedDates([]);
                 }
             }
-
-            // 4. Fetch Monthly Matrix to auto-detect missed dates
-            const localMatrixKey = `userMonthlyMatrix_${savedEmail || 'guest'}`;
-            const rawLocalMatrix = await AsyncStorage.getItem(localMatrixKey);
-            if (rawLocalMatrix) {
-                try {
-                    setMatrixLogs(JSON.parse(rawLocalMatrix));
-                } catch {}
-            }
-
-            // 5. Dual-source live Qaza stats & fiqh-aware Witr check
-            try {
-                const stats = await calculateQazaStats(savedEmail);
-                setQazaCalculations(stats);
-                const isOpt = await isWitrOptional(savedEmail);
-                setWitrOptional(isOpt);
-            } catch {}
 
             if (savedEmail) {
                 try {
@@ -728,13 +692,22 @@ export default function QazaScreen({ navigation }: any) {
                 await AsyncStorage.setItem(histKey, JSON.stringify(updatedHist)).catch(() => { });
             }
 
+            // Revert in Qaza sync
+            await syncPrayerMissedStatusForDate(item.dateStr, pKey as QazaPrayerKey, false, userEmail);
+            const updatedStats = await calculateQazaStats(userEmail);
+            setQazaCalculations(updatedStats);
+
             if (undoTimer) clearTimeout(undoTimer);
             setUndoAction(null);
             showNotice(isUrdu ? `${item.formatted} کی نماز کا اندراج منسوخ کر دیا گیا۔` : `Reverted ${item.formatted}!`);
             return;
         }
 
-        // Mark date as resolved locally
+        // Mark date as resolved locally and in Qaza sync
+        await syncPrayerMissedStatusForDate(item.dateStr, pKey as QazaPrayerKey, true, userEmail);
+        const updatedStats = await calculateQazaStats(userEmail);
+        setQazaCalculations(updatedStats);
+
         const nextResolved = [...resolvedMissedDates, resolveKey];
         setResolvedMissedDates(nextResolved);
         await AsyncStorage.setItem(getResolvedDatesKey(userEmail), JSON.stringify(nextResolved)).catch(() => { });
@@ -798,14 +771,9 @@ export default function QazaScreen({ navigation }: any) {
         showNotice(isUrdu ? `${item.formatted} کی نماز ادا ہو گئی۔` : `Marked ${item.formatted} as prayed!`);
     };
 
-    // Unified quick action: resolves Section A pending dates first, then falls back to Section B historic backlog
+    // Unified quick action: marks 1 Qaza fulfilled for this prayer
     const handleQuickUnifiedMadeUp = async (prayerKey: keyof QazaState) => {
-        const secAUnprayed = getSectionAMissedDates(prayerKey).filter((d) => !d.isPrayed);
-        if (secAUnprayed.length > 0) {
-            await handlePraySpecificDate(secAUnprayed[0], prayerKey);
-        } else {
-            await handleQuickMadeUp(prayerKey);
-        }
+        await handleQuickMadeUp(prayerKey);
     };
 
     // Cloud Sync
@@ -1253,8 +1221,7 @@ export default function QazaScreen({ navigation }: any) {
                     <View style={styles.gridContainer}>
                         {PRAYERS.map((prayer) => {
                             const breakdown = qazaCalculations?.perPrayer[prayer.key];
-                            const secAUnprayedList = getSectionAMissedDates(prayer.key).filter((d) => !d.isPrayed);
-                            const effectiveRemaining = breakdown ? breakdown.remaining : ((counts[prayer.key]?.remaining || 0) + secAUnprayedList.length);
+                            const effectiveRemaining = breakdown ? breakdown.remaining : (counts[prayer.key]?.remaining || 0);
                             const effectiveCompleted = breakdown ? breakdown.covered : (counts[prayer.key]?.completed || 0);
                             const isZero = effectiveRemaining <= 0;
 
@@ -1958,7 +1925,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
-        paddingBottom: 120,
+        paddingBottom: 32,
     },
     motivationalQuote: {
         fontSize: 13,

@@ -224,9 +224,6 @@ export default function UnmarkedPrayersResolutionModal({
                     matrix[`${p.key}_${yesterdayDay}`] = false;
                     apiUpdates[p.key] = false;
                     hasNewMissed = true;
-                    if (qazaCounts[p.key]) {
-                        qazaCounts[p.key].remaining = (qazaCounts[p.key].remaining || 0) + 1;
-                    }
                     newHistoryRecords.push({
                         id: `qaza_missed_${Date.now()}_${p.key}`,
                         prayerKey: p.key,
@@ -259,9 +256,8 @@ export default function UnmarkedPrayersResolutionModal({
                 await AsyncStorage.setItem(`userMonthlyMatrix_guest_${yesterdayMonthKey}`, JSON.stringify(matrix)).catch(() => {});
             }
 
-            // Save Qaza if any prayers were missed
+            // Save Qaza history and resolved trackers
             if (hasNewMissed) {
-                await AsyncStorage.setItem(qazaCountsKey, JSON.stringify(qazaCounts));
                 await AsyncStorage.setItem(qazaHistKey, JSON.stringify([...newHistoryRecords, ...qazaHistory]));
                 await AsyncStorage.setItem(qazaResolvedKey, JSON.stringify(qazaResolved));
             }

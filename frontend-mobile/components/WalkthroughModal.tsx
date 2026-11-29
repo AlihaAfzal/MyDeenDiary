@@ -38,6 +38,7 @@ export interface WalkthroughModalProps {
     onClose: () => void;
     screenKey?: SpotlightScreenKey;
     targets?: Record<string, WalkthroughTargetLayout>;
+    targetRefs?: Record<string, React.RefObject<any>>;
     onStepChange?: (stepIndex: number) => void;
 }
 
@@ -51,16 +52,16 @@ interface SpotlightStep {
     targetKey: string;
 }
 
-// 2-3 focused steps per main tab
+// 2-3 focused steps per main tab with accurate descriptions
 const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
     home: [
         {
             id: 'home_hero',
             stepNumber: '1/3',
-            titleEn: 'Live Prayer Timings',
-            titleUr: 'اوقاتِ نماز اور کاؤنٹ ڈاؤن',
-            descEn: 'Shows the active prayer window and live countdown to the next prayer for your city.',
-            descUr: 'آپ کے شہر کے مطابق موجودہ نماز کا وقت اور اگلی نماز تک کی الٹی گنتی۔',
+            titleEn: 'Daily Inspiration & Reflections',
+            titleUr: 'روزانہ کی قرآنی آیت اور ڈائری',
+            descEn: 'A fresh inspirational Quran verse every day with translations, prayer streaks, and quick reminders.',
+            descUr: 'روزانہ ایک منتخب قرآنی آیت، وظائف اور آپ کے استقلال کا ریکارڈ۔',
             targetKey: 'hero',
         },
         {
@@ -68,7 +69,7 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             stepNumber: '2/3',
             titleEn: 'Daily Prayers & Adhan Alerts',
             titleUr: 'پانچ نمازیں اور اذان الرٹ',
-            descEn: 'Tap any prayer to mark it as prayed. Tap the bell icon in the header to set custom Adhan, tone, or silent alerts.',
+            descEn: 'Tap any prayer tile to mark it as prayed. Tap the bell icon in the header to set custom Adhan, tone, or silent alerts.',
             descUr: 'نماز ادا کرنے پر نشان لگائیں۔ الگ اذان یا خاموش الرٹ سیٹ کرنے کے لیے اوپر گھنٹی پر ٹیپ کریں۔',
             targetKey: 'prayers',
         },
@@ -77,8 +78,8 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             stepNumber: '3/3',
             titleEn: 'Essential Deen Features',
             titleUr: 'اہم دینی فیچرز',
-            descEn: 'Quick access to your Qaza debt tracker, digital Tasbih, Qibla compass, and daily Quran reflections.',
-            descUr: 'قضا ٹریکر، ڈیجیٹل تسبیح، قبلہ رخ اور روزانہ کی قرآنی آیت تک فوری رسائی۔',
+            descEn: 'Fast access to your Qaza debt tracker, digital Tasbih counter with haptics, and Kaaba Qibla compass.',
+            descUr: 'قضا ٹریکر، ڈیجیٹل تسبیح، اور قبلہ رخ نما تک فوری رسائی۔',
             targetKey: 'tools',
         },
     ],
@@ -95,10 +96,10 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
         {
             id: 'quran_resume',
             stepNumber: '2/3',
-            titleEn: 'Resume Reading',
-            titleUr: 'تلاوت جاری رکھیں',
-            descEn: 'Your last reading position is saved automatically. Tap anytime to jump right back in.',
-            descUr: 'آپ کی آخری تلاوت کا مقام محفوظ رہتا ہے۔ ایک ٹیپ سے فوراً دوبارہ شروع کریں۔',
+            titleEn: 'Surah & Juz Reading Flow',
+            titleUr: 'سورتوں اور پاروں کی ترتیب',
+            descEn: 'Switch between complete 114 Surahs or 30 Juz, and jump straight to your saved bookmarks.',
+            descUr: 'سورتوں اور پاروں کے درمیان آسانی سے سوئچ کریں اور بُک مارکس دیکھیں۔',
             targetKey: 'resume',
         },
         {
@@ -126,17 +127,17 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             stepNumber: '2/3',
             titleEn: 'Log Made-Up Prayers',
             titleUr: 'ادا شدہ قضا درج کریں',
-            descEn: 'Whenever you offer a Qaza prayer, tap the plus button to reduce your remaining backlog.',
+            descEn: 'Whenever you offer a Qaza prayer, tap the +1 button to mark it fulfilled and reduce your backlog.',
             descUr: 'جب بھی کوئی قضا نماز ادا کریں، پلس کے بٹن سے اپنا ریکارڈ کم کریں۔',
             targetKey: 'counter',
         },
         {
             id: 'qaza_sync',
             stepNumber: '3/3',
-            titleEn: 'Automatic Missed Tracking',
-            titleUr: 'خودکار قضا اندراج',
-            descEn: 'Prayers marked missed in the morning check or monthly log automatically add here.',
-            descUr: 'صبح کی چیک لسٹ یا ماہانہ لاگ میں چھوٹی ہوئی نمازیں خود بخود یہاں شامل ہو جاتی ہیں۔',
+            titleEn: 'Full Progress & Analytics',
+            titleUr: 'مکمل تجزیہ اور ہسٹری',
+            descEn: 'Tap here to view your complete recovery roadmap, calculate past years, and view fulfillment logs.',
+            descUr: 'تفصیلی تجزیہ، گزشتہ سالوں کا حساب اور مکمل ہسٹری لاگ دیکھیں۔',
             targetKey: 'sync',
         },
     ],
@@ -147,7 +148,7 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             titleEn: 'Monthly Prayer Matrix',
             titleUr: 'ماہانہ نمازوں کا نقشہ',
             descEn: 'View your prayer log for every day of the month. Tap any cell to cycle Prayed, Missed, or Exempt.',
-            descUr: 'پورے مہینے کی نمازوں کا ریکارڈ۔ کسی بھی خانے پر ٹیپ کر کے حالت تبدیل کریں۔',
+            descUr: 'پورے مہینے کی نمازوں کا ریکارڈ۔ خانے پر ٹیپ کر کے حالت تبدیل کریں۔',
             targetKey: 'grid',
         },
         {
@@ -162,10 +163,10 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
         {
             id: 'monthly_habits',
             stepNumber: '3/3',
-            titleEn: 'Consistency & Habits',
-            titleUr: 'استقامت اور عادات',
-            descEn: 'Monitor your monthly completion percentage and maintain regular Islamic habits.',
-            descUr: 'اپنے استقلال کا گراف دیکھیں اور روزمرہ عبادت میں بہتری لائیں۔',
+            titleEn: 'Export & Share Records',
+            titleUr: 'ریکارڈ ایکسپورٹ کریں',
+            descEn: 'Generate verified PDF or image summaries of your prayer matrix to share or print.',
+            descUr: 'اپنے ماہانہ چارٹ کا پی ڈی ایف یا تصویری خلاصہ محفوظ کریں یا شیئر کریں۔',
             targetKey: 'habits',
         },
     ],
@@ -176,21 +177,26 @@ export default function WalkthroughModal({
     onClose,
     screenKey = 'home',
     targets,
+    targetRefs,
     onStepChange,
 }: WalkthroughModalProps) {
     const insets = useSafeAreaInsets();
     const { colors, isDark } = useTheme();
     const { isUrdu, fonts } = useLanguage();
     const [currentStep, setCurrentStep] = useState(0);
+    const [liveLayout, setLiveLayout] = useState<WalkthroughTargetLayout | null>(null);
 
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const translateYAnim = useRef(new Animated.Value(6)).current;
 
     const steps = SCREEN_STEPS[screenKey] || SCREEN_STEPS.home;
+    const step = steps[currentStep] || steps[0];
 
+    // Reset when modal opens
     useEffect(() => {
         if (visible) {
             setCurrentStep(0);
+            measureTarget(0);
             fadeAnim.setValue(0);
             translateYAnim.setValue(6);
             Animated.parallel([
@@ -209,11 +215,15 @@ export default function WalkthroughModal({
             if (onStepChange) {
                 onStepChange(0);
             }
+        } else {
+            setLiveLayout(null);
         }
     }, [visible, screenKey]);
 
+    // Measure live layout on step change
     useEffect(() => {
         if (visible) {
+            measureTarget(currentStep);
             fadeAnim.setValue(0);
             translateYAnim.setValue(6);
             Animated.parallel([
@@ -234,6 +244,26 @@ export default function WalkthroughModal({
             }
         }
     }, [currentStep]);
+
+    const measureTarget = (stepIndex: number) => {
+        const targetStep = steps[stepIndex] || steps[0];
+        const ref = targetRefs?.[targetStep.targetKey];
+        if (ref?.current && typeof ref.current.measureInWindow === 'function') {
+            try {
+                ref.current.measureInWindow((x: number, y: number, width: number, height: number) => {
+                    if (width > 0 && height > 0) {
+                        setLiveLayout({ left: x, top: y, width, height, borderRadius: 16 });
+                    } else {
+                        setLiveLayout(null);
+                    }
+                });
+            } catch {
+                setLiveLayout(null);
+            }
+        } else {
+            setLiveLayout(null);
+        }
+    };
 
     const handleFinish = async () => {
         soundHapticService.triggerFeedback();
@@ -275,13 +305,17 @@ export default function WalkthroughModal({
 
     if (!visible) return null;
 
-    const step = steps[currentStep] || steps[0];
-
     // Compute pixel-accurate target rectangle
     const getTargetCoordinates = () => {
         const topSafe = Math.max(insets.top, 24);
-        const passedTarget = targets?.[step.targetKey];
 
+        // 1. Live measured layout
+        if (liveLayout && liveLayout.width && liveLayout.height) {
+            return liveLayout;
+        }
+
+        // 2. Explicit targets map passed in
+        const passedTarget = targets?.[step.targetKey];
         if (passedTarget && passedTarget.width && passedTarget.height) {
             return {
                 left: passedTarget.x ?? passedTarget.left ?? 16,
@@ -292,47 +326,47 @@ export default function WalkthroughModal({
             };
         }
 
-        // Calibrated screen section fallbacks
+        // 3. Calibrated screen section fallbacks matching actual visual layout
         switch (screenKey) {
             case 'home':
                 switch (step.targetKey) {
                     case 'hero':
-                        return { left: 16, top: topSafe + 50, width: SCREEN_WIDTH - 32, height: 122, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 60, width: SCREEN_WIDTH - 32, height: 165, borderRadius: 18 };
                     case 'prayers':
-                        return { left: 16, top: topSafe + 185, width: SCREEN_WIDTH - 32, height: 110, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 250, width: SCREEN_WIDTH - 32, height: 155, borderRadius: 18 };
                     case 'tools':
                     default:
-                        return { left: 16, top: topSafe + 310, width: SCREEN_WIDTH - 32, height: 195, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 430, width: SCREEN_WIDTH - 32, height: 165, borderRadius: 18 };
                 }
             case 'quran':
                 switch (step.targetKey) {
                     case 'search':
-                        return { left: 16, top: topSafe + 52, width: SCREEN_WIDTH - 32, height: 50, borderRadius: 14 };
+                        return { left: 16, top: topSafe + 50, width: SCREEN_WIDTH - 32, height: 48, borderRadius: 12 };
                     case 'resume':
-                        return { left: 16, top: topSafe + 114, width: SCREEN_WIDTH - 32, height: 62, borderRadius: 14 };
+                        return { left: 16, top: topSafe + 104, width: SCREEN_WIDTH - 32, height: 46, borderRadius: 12 };
                     case 'reader':
                     default:
-                        return { left: 16, top: topSafe + 190, width: SCREEN_WIDTH - 32, height: 160, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 160, width: SCREEN_WIDTH - 32, height: 76, borderRadius: 14 };
                 }
             case 'qaza':
                 switch (step.targetKey) {
                     case 'ring':
-                        return { left: 16, top: topSafe + 56, width: SCREEN_WIDTH - 32, height: 145, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 50, width: SCREEN_WIDTH - 32, height: 155, borderRadius: 16 };
                     case 'counter':
-                        return { left: 16, top: topSafe + 215, width: SCREEN_WIDTH - 32, height: 155, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 256, width: SCREEN_WIDTH - 32, height: 130, borderRadius: 16 };
                     case 'sync':
                     default:
-                        return { left: 16, top: topSafe + 382, width: SCREEN_WIDTH - 32, height: 110, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 214, width: SCREEN_WIDTH - 32, height: 40, borderRadius: 12 };
                 }
             case 'monthly':
                 switch (step.targetKey) {
                     case 'grid':
-                        return { left: 16, top: topSafe + 70, width: SCREEN_WIDTH - 32, height: 215, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 74, width: SCREEN_WIDTH - 32, height: 235, borderRadius: 16 };
                     case 'qazasync':
-                        return { left: 16, top: topSafe + 298, width: SCREEN_WIDTH - 32, height: 95, borderRadius: 16 };
+                        return { left: 16, top: topSafe + 325, width: SCREEN_WIDTH - 32, height: 110, borderRadius: 16 };
                     case 'habits':
                     default:
-                        return { left: 16, top: topSafe + 405, width: SCREEN_WIDTH - 32, height: 120, borderRadius: 16 };
+                        return { left: SCREEN_WIDTH - 58, top: topSafe + 8, width: 42, height: 42, borderRadius: 21 };
                 }
             default:
                 return { left: 16, top: topSafe + 80, width: SCREEN_WIDTH - 32, height: 120, borderRadius: 16 };
@@ -341,10 +375,13 @@ export default function WalkthroughModal({
 
     const target = getTargetCoordinates();
     const r = target.borderRadius || 16;
-    const x = Math.max(8, Math.min(SCREEN_WIDTH - target.width - 8, target.left));
-    const y = Math.max(0, target.top);
-    const w = Math.min(SCREEN_WIDTH - 16, target.width);
-    const h = target.height;
+    const padding = 6;
+    const targetWidth = target.width ?? (SCREEN_WIDTH - 32);
+    const targetHeight = target.height ?? 120;
+    const x = Math.max(6, Math.min(SCREEN_WIDTH - targetWidth - 6, (target.left ?? 16) - padding));
+    const y = Math.max(0, (target.top ?? 0) - padding);
+    const w = Math.min(SCREEN_WIDTH - 12, targetWidth + padding * 2);
+    const h = targetHeight + padding * 2;
 
     // SVG evenodd cutout path that carves out the target element
     const cutoutPath = `

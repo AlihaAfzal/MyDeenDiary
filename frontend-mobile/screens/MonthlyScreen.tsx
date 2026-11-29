@@ -118,7 +118,7 @@ export default function MonthlyScreen({ navigation }: any) {
         if (name) setUserName(name);
 
         const savedSignup = (await AsyncStorage.getItem(`userCreatedAt_${getEmailKey(email)}`)) || (await AsyncStorage.getItem('userCreatedAt'));
-        if (savedSignup) setSignupDateStr(savedSignup);
+        if (savedSignup) setSignupDateStr(savedSignup.split('T')[0]);
 
         try {
             const rawExempt = await AsyncStorage.getItem(getExemptDatesKey(email));
@@ -1686,7 +1686,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingTop: 10,
     },
-    mainScrollContent: { paddingBottom: 120 },
+    mainScrollContent: { paddingBottom: 28 },
     headerBlock: { marginBottom: 8 },
     headerTopRow: {
         flexDirection: 'row',
