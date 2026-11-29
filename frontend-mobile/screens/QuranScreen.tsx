@@ -58,6 +58,10 @@ export default function QuranScreen() {
     });
     const [bookmarks, setBookmarks] = useState<QuranBookmarkItem[]>([]);
     const [bookmarksModalVisible, setBookmarksModalVisible] = useState(false);
+
+    const searchTargetRef = useRef<any>(null);
+    const tabsTargetRef = useRef<any>(null);
+    const readerTargetRef = useRef<any>(null);
     const [bookmarkSearch, setBookmarkSearch] = useState('');
 
     const { width: screenWidth } = useWindowDimensions();
@@ -230,10 +234,12 @@ export default function QuranScreen() {
         }
     };
 
-    const renderSurahItem = ({ item }: { item: SurahSummary }) => {
+    const renderSurahItem = ({ item, index }: { item: SurahSummary; index?: number }) => {
         const isMedinan = item.place === 'madinah';
+        const isFirst = item.id === 1 || index === 0;
         return (
             <TouchableOpacity
+                ref={isFirst ? (readerTargetRef as any) : undefined}
                 style={[
                     styles.card,
                     {
@@ -531,7 +537,7 @@ export default function QuranScreen() {
             </SafeAreaView>
 
             {/* Search Input Bar */}
-            <View style={styles.searchSection}>
+            <View ref={searchTargetRef} style={styles.searchSection}>
                 <View
                     style={[
                         styles.searchContainer,
@@ -543,11 +549,11 @@ export default function QuranScreen() {
                 >
                     <Ionicons name="search-outline" size={18} color={colors.secondaryText} style={styles.searchIcon} />
                     <TextInput
-                        style={[styles.searchInput, { color: colors.text }]}
+                        style={[styles.searchInput, { color: colors.text, fontFamily: fonts.regular }]}
                         placeholder={
                             activeTab === 'surah'
-                                ? 'Search Surah by name or number (e.g. Al-Mulk, 67)'
-                                : 'Search Para by name or number (e.g. Para 1, Amma, 30)'
+                                ? (isUrdu ? 'سورۃ کا نام یا نمبر تلاش کریں' : 'Search Surah by Number or Name')
+                                : (isUrdu ? 'پارہ کا نام یا نمبر تلاش کریں' : 'Search Parah by Number or Name')
                         }
                         placeholderTextColor={colors.secondaryText}
                         value={searchQuery}
@@ -565,7 +571,7 @@ export default function QuranScreen() {
             </View>
 
             {/* Segmented Tabs: [ Surah ] and [ Juz ] */}
-            <View style={styles.tabContainer}>
+            <View ref={tabsTargetRef} style={styles.tabContainer}>
                 <View
                     style={[
                         styles.tabBar,
@@ -881,6 +887,11 @@ export default function QuranScreen() {
                 visible={spotlightVisible}
                 screenKey="quran"
                 onClose={() => setSpotlightVisible(false)}
+                targetRefs={{
+                    search: searchTargetRef,
+                    resume: tabsTargetRef,
+                    reader: readerTargetRef,
+                }}
             />
         </View>
     );
@@ -1008,7 +1019,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     listContentWithBottomBar: {
-        paddingBottom: 68,
+        paddingBottom: 58,
     },
     modalContainer: {
         flex: 1,
@@ -1112,7 +1123,7 @@ const styles = StyleSheet.create({
     },
     listContent: {
         paddingHorizontal: 16,
-        paddingBottom: 28,
+        paddingBottom: 16,
     },
     card: {
         flexDirection: 'row',

@@ -4,6 +4,7 @@ import { Text, StyleSheet, TextStyle } from 'react-native';
 export interface AyahMarkerProps {
     verseNumber: number;
     size?: number;
+    arabicFontSize?: number;
     color?: string;
     fontFamily?: string;
     useEasternDigits?: boolean;
@@ -47,6 +48,7 @@ export const toEasternArabic = (num: number, isIndoPak = false): string => {
 export const AyahMarker: React.FC<AyahMarkerProps> = ({
     verseNumber,
     size,
+    arabicFontSize,
     color = '#16a34a',
     fontFamily = 'PDMS_Saleem_Quran',
     useEasternDigits = true,
@@ -57,6 +59,26 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
         ? (isIndoPak ? toIndoPakArabic(verseNumber) : toMadinaArabic(verseNumber))
         : String(verseNumber);
 
+    const baseSize = arabicFontSize || size || 24;
+    const numDigits = String(verseNumber).length;
+
+    // Indo-Pak glyphs (PDMS Saleem) for extended digits are drawn around 300 font units within a 2048 EM square.
+    // Scaling the digit fontSize proportionally to ~1.32x-1.62x of the base Arabic font size ensures
+    // the verse number inside the Ayah symbol scales dynamically with Arabic text settings while remaining
+    // crisp, centered, and balanced.
+    const bracketSize = Math.round(baseSize * 0.95);
+    const digitSize = isIndoPak
+        ? (numDigits >= 3
+            ? Math.round(baseSize * 1.32)
+            : numDigits === 2
+            ? Math.round(baseSize * 1.48)
+            : Math.round(baseSize * 1.62))
+        : (numDigits >= 3
+            ? Math.round(baseSize * 0.72)
+            : numDigits === 2
+            ? Math.round(baseSize * 0.76)
+            : Math.round(baseSize * 0.82));
+
     return (
         <Text
             style={[
@@ -64,18 +86,35 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
                 {
                     color,
                     fontFamily,
-                    ...(size ? { fontSize: size } : {}),
+                    fontSize: bracketSize,
                 },
                 style,
             ]}
         >
-            {`\u00A0\uFD3F${displayText}\uFD3E`}
+            {'\u00A0\uFD3F'}
+            <Text
+                style={[
+                    styles.digitText,
+                    {
+                        color,
+                        fontFamily,
+                        fontSize: digitSize,
+                    },
+                ]}
+            >
+                {displayText}
+            </Text>
+            {'\uFD3E'}
         </Text>
     );
 };
 
 const styles = StyleSheet.create({
     ayahMarkerText: {
+        includeFontPadding: false,
+        writingDirection: 'rtl',
+    },
+    digitText: {
         includeFontPadding: false,
         writingDirection: 'rtl',
     },

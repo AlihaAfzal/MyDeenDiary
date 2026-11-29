@@ -66,6 +66,24 @@ export default function MonthlyScreen({ navigation }: any) {
     const [spotlightVisible, setSpotlightVisible] = useState(false);
 
     const exportCardPreviewRef = useRef<any>(null);
+    const monthlyScrollRef = useRef<any>(null);
+    const gridTargetRef = useRef<any>(null);
+    const qazaSyncTargetRef = useRef<any>(null);
+    const habitsTargetRef = useRef<any>(null);
+
+    const handleWalkthroughStepChange = (stepIndex: number) => {
+        switch (stepIndex) {
+            case 0:
+                monthlyScrollRef.current?.scrollTo({ y: 0, animated: true });
+                break;
+            case 1:
+                monthlyScrollRef.current?.scrollTo({ y: 350, animated: true });
+                break;
+            case 2:
+                monthlyScrollRef.current?.scrollToEnd({ animated: true });
+                break;
+        }
+    };
 
     const MONTHS_EN = [
         'January', 'February', 'March', 'April', 'May', 'June',
@@ -840,7 +858,7 @@ export default function MonthlyScreen({ navigation }: any) {
             </SafeAreaView>
 
             <View style={[styles.bodyContainer, { backgroundColor: colors.background }]}>
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.mainScrollContent}>
+                <ScrollView ref={monthlyScrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.mainScrollContent}>
                     <View style={styles.headerBlock}>
                         <View style={styles.headerTopRow}>
                             <Text style={[styles.subText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
@@ -908,7 +926,7 @@ export default function MonthlyScreen({ navigation }: any) {
                             <ActivityIndicator size="large" color={colors.primary} />
                         </View>
                     ) : (
-                        <View style={[styles.spreadsheetContainer, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
+                        <View ref={gridTargetRef} style={[styles.spreadsheetContainer, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                             <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={styles.horizontalScroll}>
                                 <View>
                                     <View style={[styles.tableHeaderRow, { backgroundColor: colors.primary }]}>
@@ -1028,7 +1046,7 @@ export default function MonthlyScreen({ navigation }: any) {
                     <Text style={[styles.summaryTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
                         {months[selectedMonth]} {selectedYear} {isUrdu ? 'مجموعی نماز کارکردگی' : 'Overall Salah Analytics'}
                     </Text>
-                    <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
+                    <View ref={qazaSyncTargetRef} style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                         {!hasRecordsInMonth && (
                             <View style={[styles.emptyInlineBanner, { backgroundColor: isDark ? '#2D2415' : '#FEF3C7', borderColor: '#F59E0B' }]}>
                                 <Ionicons name="information-circle-outline" size={16} color="#D97706" />
@@ -1082,6 +1100,7 @@ export default function MonthlyScreen({ navigation }: any) {
 
                     {/* Prominent Monthly Summary & Export Action Card */}
                     <TouchableOpacity
+                        ref={habitsTargetRef}
                         style={[
                             styles.exportPdfBannerCard,
                             {
@@ -1648,6 +1667,12 @@ export default function MonthlyScreen({ navigation }: any) {
                 visible={spotlightVisible}
                 screenKey="monthly"
                 onClose={() => setSpotlightVisible(false)}
+                targetRefs={{
+                    grid: gridTargetRef,
+                    qazasync: qazaSyncTargetRef,
+                    habits: habitsTargetRef,
+                }}
+                onStepChange={handleWalkthroughStepChange}
             />
         </View>
     );
@@ -1686,7 +1711,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingTop: 10,
     },
-    mainScrollContent: { paddingBottom: 28 },
+    mainScrollContent: { paddingBottom: 16 },
     headerBlock: { marginBottom: 8 },
     headerTopRow: {
         flexDirection: 'row',

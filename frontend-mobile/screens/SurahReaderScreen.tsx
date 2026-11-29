@@ -382,6 +382,7 @@ export default function SurahReaderScreen() {
                             {normalizeQuranArabicText(item.ar)}
                             <AyahMarker
                                 verseNumber={item.n}
+                                arabicFontSize={settings.fontSize}
                                 size={Math.round(settings.fontSize * 0.95)}
                                 fontFamily={arabicFontFamily}
                                 color={colors.primary}
@@ -525,6 +526,7 @@ export default function SurahReaderScreen() {
                     {normalizeQuranArabicText(item.ar)}
                     <AyahMarker
                         verseNumber={item.n}
+                        arabicFontSize={settings.fontSize}
                         size={Math.round(settings.fontSize * 0.95)}
                         fontFamily={arabicFontFamily}
                         color={colors.primary}
@@ -770,6 +772,7 @@ export default function SurahReaderScreen() {
                                         </Text>
                                         <AyahMarker
                                             verseNumber={item.n}
+                                            arabicFontSize={settings.fontSize}
                                             size={Math.round(settings.fontSize * 0.95)}
                                             fontFamily={arabicFontFamily}
                                             color={isBookmarked ? colors.primary : colors.primary}
@@ -1254,7 +1257,7 @@ const styles = StyleSheet.create({
     listContent: {
         paddingHorizontal: 16,
         paddingTop: 12,
-        paddingBottom: 40,
+        paddingBottom: 20,
     },
     mushafListContent: {
         paddingHorizontal: 16,
@@ -1356,7 +1359,7 @@ const styles = StyleSheet.create({
     mushafScrollContent: {
         paddingHorizontal: 12,
         paddingTop: 12,
-        paddingBottom: 40,
+        paddingBottom: 20,
     },
     mushafContinuousCard: {
         borderRadius: 16,

@@ -139,6 +139,9 @@ export default function DashboardScreen({ navigation, route }: any) {
     const [drawerVisible, setDrawerVisible] = useState(false);
     const [walkthroughVisible, setWalkthroughVisible] = useState(false);
     const dashboardScrollRef = useRef<any>(null);
+    const heroTargetRef = useRef<any>(null);
+    const prayersTargetRef = useRef<any>(null);
+    const toolsTargetRef = useRef<any>(null);
 
     const handleWalkthroughStepChange = (stepIndex: number) => {
         switch (stepIndex) {
@@ -146,19 +149,10 @@ export default function DashboardScreen({ navigation, route }: any) {
                 dashboardScrollRef.current?.scrollTo({ y: 0, animated: true });
                 break;
             case 1:
-                dashboardScrollRef.current?.scrollTo({ y: 130, animated: true });
+                dashboardScrollRef.current?.scrollTo({ y: 150, animated: true });
                 break;
             case 2:
-                dashboardScrollRef.current?.scrollTo({ y: 260, animated: true });
-                break;
-            case 3:
-                dashboardScrollRef.current?.scrollTo({ y: 390, animated: true });
-                break;
-            case 4:
-                dashboardScrollRef.current?.scrollTo({ y: 0, animated: true });
-                break;
-            case 5:
-                // Bottom tab bar is fixed at viewport bottom
+                dashboardScrollRef.current?.scrollTo({ y: 400, animated: true });
                 break;
         }
     };
@@ -728,7 +722,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                         </View>
 
                         {/* Ayah of the Day Card */}
-                        <View style={styles.ayahCard}>
+                        <View ref={heroTargetRef} style={styles.ayahCard}>
                             <View style={styles.ayahHeaderRow}>
                                 <View style={styles.ayahTagPill}>
                                     <Text style={[styles.ayahTagText, { color: colors.goldLight, fontFamily: fonts.bold }]}>
@@ -772,7 +766,8 @@ export default function DashboardScreen({ navigation, route }: any) {
                         )}
 
                         {/* Farz Prayers */}
-                        <View style={styles.sectionHeaderRow}>
+                        <View ref={prayersTargetRef}>
+                            <View style={styles.sectionHeaderRow}>
                             <View style={{ flex: 1, marginRight: 8 }}>
                                 <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
                                     {t('farzPrayers')}
@@ -925,6 +920,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                                 );
                             })}
                         </Animated.View>
+                        </View>
 
                         {/* Daily Azkar */}
                         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
@@ -1069,9 +1065,10 @@ export default function DashboardScreen({ navigation, route }: any) {
                         </View>
 
                         {/* 3-Column x 2-Row Square Feature Grid (6 Cards) */}
-                        <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                            {isUrdu ? 'اہم خصوصیات' : 'Quick Access'}
-                        </Text>
+                        <View ref={toolsTargetRef}>
+                            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                                {isUrdu ? 'اہم خصوصیات' : 'Quick Access'}
+                            </Text>
                         <View style={styles.featureGridRow}>
                             {/* Card 1: Letters to Allah */}
                             <TouchableOpacity
@@ -1259,6 +1256,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                                 </Text>
                             </TouchableOpacity>
                         </View>
+                        </View>
 
                         {/* Custom Routine & Good Deeds */}
                         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
@@ -1359,6 +1357,12 @@ export default function DashboardScreen({ navigation, route }: any) {
                 visible={walkthroughVisible}
                 screenKey="home"
                 onClose={() => setWalkthroughVisible(false)}
+                targetRefs={{
+                    hero: heroTargetRef,
+                    prayers: prayersTargetRef,
+                    tools: toolsTargetRef,
+                }}
+                onStepChange={handleWalkthroughStepChange}
             />
 
             {/* Next-Day Unmarked Prayer Resolution Bottom Sheet */}
@@ -1640,7 +1644,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
-        paddingBottom: 28,
+        paddingBottom: 16,
     },
     heroBanner: {
         paddingHorizontal: 20,
@@ -1795,7 +1799,7 @@ const styles = StyleSheet.create({
     bodyContent: {
         paddingHorizontal: 20,
         paddingTop: 16,
-        paddingBottom: 30,
+        paddingBottom: 4,
     },
     messageBanner: {
         flexDirection: 'row',

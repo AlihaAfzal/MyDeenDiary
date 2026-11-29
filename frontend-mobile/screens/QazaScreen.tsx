@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -138,6 +138,10 @@ export default function QazaScreen({ navigation }: any) {
 
     // Specific Date In-Session State (for immediate active/outline feedback)
     const [justPrayedDates, setJustPrayedDates] = useState<Record<string, boolean>>({});
+
+    const ringTargetRef = useRef<any>(null);
+    const syncTargetRef = useRef<any>(null);
+    const counterTargetRef = useRef<any>(null);
     const [userSignupDate, setUserSignupDate] = useState<string>('');
 
     // Temporary Undo Action State
@@ -1048,7 +1052,7 @@ export default function QazaScreen({ navigation }: any) {
                     </Text>
 
                     {/* Hero Progress Card (Curved card with ring and metrics) */}
-                    <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
+                    <View ref={ringTargetRef} style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
                         <View style={styles.heroTopRow}>
                             {/* Left Side: Circular Progress Indicator */}
                             <View style={styles.ringWrapper}>
@@ -1198,6 +1202,7 @@ export default function QazaScreen({ navigation }: any) {
 
                     {/* View Full Progress Button */}
                     <TouchableOpacity
+                        ref={syncTargetRef}
                         style={[styles.fullProgressBtn, { backgroundColor: isDark ? '#16231E' : '#F0FDF4', borderColor: colors.primary }]}
                         onPress={() => {
                             soundHapticService.triggerFeedback();
@@ -1218,7 +1223,7 @@ export default function QazaScreen({ navigation }: any) {
                     </Text>
 
                     {/* Responsive 2-Column Grid */}
-                    <View style={styles.gridContainer}>
+                    <View ref={counterTargetRef} style={styles.gridContainer}>
                         {PRAYERS.map((prayer) => {
                             const breakdown = qazaCalculations?.perPrayer[prayer.key];
                             const effectiveRemaining = breakdown ? breakdown.remaining : (counts[prayer.key]?.remaining || 0);
@@ -1879,6 +1884,11 @@ export default function QazaScreen({ navigation }: any) {
                 visible={spotlightVisible}
                 screenKey="qaza"
                 onClose={() => setSpotlightVisible(false)}
+                targetRefs={{
+                    ring: ringTargetRef,
+                    sync: syncTargetRef,
+                    counter: counterTargetRef,
+                }}
             />
         </View>
     );
@@ -1925,7 +1935,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
-        paddingBottom: 32,
+        paddingBottom: 16,
     },
     motivationalQuote: {
         fontSize: 13,

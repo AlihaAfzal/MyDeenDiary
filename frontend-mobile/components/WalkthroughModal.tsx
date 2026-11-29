@@ -249,17 +249,28 @@ export default function WalkthroughModal({
         const targetStep = steps[stepIndex] || steps[0];
         const ref = targetRefs?.[targetStep.targetKey];
         if (ref?.current && typeof ref.current.measureInWindow === 'function') {
-            try {
-                ref.current.measureInWindow((x: number, y: number, width: number, height: number) => {
-                    if (width > 0 && height > 0) {
-                        setLiveLayout({ left: x, top: y, width, height, borderRadius: 16 });
-                    } else {
-                        setLiveLayout(null);
+            const executeMeasure = () => {
+                if (ref?.current && typeof ref.current.measureInWindow === 'function') {
+                    try {
+                        ref.current.measureInWindow((x: number, y: number, width: number, height: number) => {
+                            if (width > 0 && height > 0) {
+                                setLiveLayout({
+                                    left: Math.round(x),
+                                    top: Math.round(y),
+                                    width: Math.round(width),
+                                    height: Math.round(height),
+                                    borderRadius: 16,
+                                });
+                            }
+                        });
+                    } catch {
+                        // Non-blocking fallback
                     }
-                });
-            } catch {
-                setLiveLayout(null);
-            }
+                }
+            };
+            executeMeasure();
+            setTimeout(executeMeasure, 50);
+            setTimeout(executeMeasure, 180);
         } else {
             setLiveLayout(null);
         }
@@ -423,7 +434,13 @@ export default function WalkthroughModal({
     const cardBorderColor = isDark ? 'rgba(52, 211, 153, 0.25)' : 'rgba(13, 92, 58, 0.12)';
 
     return (
-        <Modal visible={visible} transparent animationType="fade" onRequestClose={handleFinish}>
+        <Modal
+            visible={visible}
+            transparent
+            animationType="fade"
+            onRequestClose={handleFinish}
+            statusBarTranslucent={true}
+        >
             <View style={styles.modalFullContainer}>
                 {/* SVG Dimmed Overlay with Pixel-Accurate Transparent Cutout */}
                 <Svg width={SCREEN_WIDTH} height={SCREEN_HEIGHT} style={StyleSheet.absoluteFill} pointerEvents="none">

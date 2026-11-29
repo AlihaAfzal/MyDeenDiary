@@ -222,12 +222,12 @@ export default function PrayerAlertsSheet({
                     />
                     <View style={styles.previewTextCol}>
                         <Text style={[styles.previewTitle, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13.5 }]}>
-                            {isUrdu ? 'مستند اذان آڈیو' : 'Bundled Adhan Clip'}
+                            {isUrdu ? 'اذان کی آواز سنیں' : 'Preview Adhan Sound'}
                         </Text>
                         <Text style={[styles.previewSubtext, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 11.5 }]}>
                             {isPlayingAdhan
-                                ? (isUrdu ? 'آواز چل رہی ہے...' : 'Audio playing now...')
-                                : (isUrdu ? 'نوٹیفکیشن سے پہلے آواز چیک کریں' : 'Audible preview for Adhan alerts (18s)')}
+                                ? (isUrdu ? 'اذان کی آواز چل رہی ہے...' : 'Audio playing now...')
+                                : (isUrdu ? 'اذان الرٹ سننے کے لیے دبائیں' : 'Tap to listen to the Adhan alert')}
                         </Text>
                     </View>
                 </View>

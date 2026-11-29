@@ -1877,19 +1877,19 @@ export default function ProfileScreen({ navigation }: any) {
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.standaloneButton, { backgroundColor: isDark ? '#2A1818' : '#FEF2F2', borderColor: isDark ? '#7F1D1D' : '#FCA5A5' }]}
+                            style={[styles.standaloneButton, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}
                             onPress={handleDeleteAccount}
                             activeOpacity={0.7}
                         >
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <View style={[styles.iconContainer, { backgroundColor: isDark ? '#3E1F1F' : '#FEE2E2', marginRight: 12 }]}>
-                                    <Ionicons name="trash-outline" size={19} color={isDark ? '#F87171' : '#DC2626'} />
+                                <View style={[styles.iconContainer, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.1)' : 'rgba(239, 68, 68, 0.08)', marginRight: 12 }]}>
+                                    <Ionicons name="trash-outline" size={19} color={isDark ? '#EF4444' : '#DC2626'} />
                                 </View>
-                                <Text style={[styles.standaloneButtonText, { color: isDark ? '#F87171' : '#DC2626', fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
+                                <Text style={[styles.standaloneButtonText, { color: isDark ? '#EF4444' : '#DC2626', fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
                                     {isUrdu ? 'اکاؤنٹ مستقل حذف کریں' : 'Delete Account Permanently'}
                                 </Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={17} color={isDark ? '#F87171' : '#DC2626'} />
+                            <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -2537,7 +2537,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     infoBannerText: { textAlign: 'center', fontSize: 13 },
-    scroll: { paddingBottom: 32 },
+    scroll: { paddingBottom: 16 },
 
     sectionHeading: {
         fontSize: 12,
@@ -2588,8 +2588,8 @@ const styles = StyleSheet.create({
         paddingBottom: 14,
     },
     standaloneSection: {
-        marginTop: 24,
-        marginBottom: 16,
+        marginTop: 20,
+        marginBottom: 6,
         gap: 10,
     },
     standaloneButton: {
