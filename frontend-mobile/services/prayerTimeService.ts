@@ -11,6 +11,66 @@ export const PRAYER_CHANNEL_SILENT = 'deen_diary_prayer_silent_channel';
 
 export type PrayerNotificationAlertMode = 'adhan' | 'tone' | 'silent' | 'off';
 
+export const DEFAULT_PRAYER_ALERT_MODES: Record<PrayerKey, PrayerNotificationAlertMode> = {
+    fajr: 'adhan',
+    dhuhr: 'adhan',
+    asr: 'adhan',
+    maghrib: 'adhan',
+    isha: 'adhan',
+};
+
+export async function loadPerPrayerAlertModes(userEmail?: string): Promise<Record<PrayerKey, PrayerNotificationAlertMode>> {
+    try {
+        const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+        let raw: string | null = null;
+        if (email) {
+            raw = await AsyncStorage.getItem(`prayerAlertModes_${email}`);
+        }
+        if (!raw) {
+            raw = await AsyncStorage.getItem('prayerAlertModes');
+        }
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+                fajr: (parsed.fajr as PrayerNotificationAlertMode) || 'adhan',
+                dhuhr: (parsed.dhuhr as PrayerNotificationAlertMode) || 'adhan',
+                asr: (parsed.asr as PrayerNotificationAlertMode) || 'adhan',
+                maghrib: (parsed.maghrib as PrayerNotificationAlertMode) || 'adhan',
+                isha: (parsed.isha as PrayerNotificationAlertMode) || 'adhan',
+            };
+        }
+        const singleAlertMode = await AsyncStorage.getItem('prayerAlertMode');
+        if (singleAlertMode) {
+            const mode = singleAlertMode.toLowerCase() as PrayerNotificationAlertMode;
+            return { fajr: mode, dhuhr: mode, asr: mode, maghrib: mode, isha: mode };
+        }
+        return { ...DEFAULT_PRAYER_ALERT_MODES };
+    } catch {
+        return { ...DEFAULT_PRAYER_ALERT_MODES };
+    }
+}
+
+export async function savePerPrayerAlertModes(
+    modes: Record<PrayerKey, PrayerNotificationAlertMode>,
+    userEmail?: string
+): Promise<void> {
+    try {
+        const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+        const serialized = JSON.stringify(modes);
+        await AsyncStorage.setItem('prayerAlertModes', serialized);
+        if (email) {
+            await AsyncStorage.setItem(`prayerAlertModes_${email}`, serialized);
+        }
+        const uniqueModes = Array.from(new Set(Object.values(modes)));
+        if (uniqueModes.length === 1) {
+            await AsyncStorage.setItem('prayerAlertMode', uniqueModes[0]);
+        }
+        await scheduleDailyPrayerAlerts(email);
+    } catch {
+        // Non-blocking save
+    }
+}
+
 export interface CityCoordinate {
     latitude: number;
     longitude: number;
@@ -299,7 +359,7 @@ export async function calculateLivePrayerTimes(isUrdu = false, date = new Date()
 /**
  * Automatically schedule daily local prayer alerts according to user modes (Tone, Vibrate, Silent)
  */
-export async function scheduleDailyPrayerAlerts(): Promise<void> {
+export async function scheduleDailyPrayerAlerts(userEmail?: string): Promise<void> {
     try {
         const { status } = await Notifications.getPermissionsAsync();
         if (status !== 'granted') {
@@ -319,18 +379,8 @@ export async function scheduleDailyPrayerAlerts(): Promise<void> {
             } catch {}
         }
 
-        // 2. Load prayer alert preferences
-        const rawModes = await AsyncStorage.getItem('prayerAlertModes');
-        const singleAlertMode = await AsyncStorage.getItem('prayerAlertMode');
-        let alertModes: Record<string, string> = { fajr: 'adhan', dhuhr: 'adhan', asr: 'adhan', maghrib: 'adhan', isha: 'adhan' };
-        if (rawModes) {
-            try {
-                alertModes = JSON.parse(rawModes);
-            } catch {}
-        } else if (singleAlertMode) {
-            const mapped = singleAlertMode.toLowerCase();
-            alertModes = { fajr: mapped, dhuhr: mapped, asr: mapped, maghrib: mapped, isha: mapped };
-        }
+        // 2. Load per-prayer alert preferences (scoped per user)
+        const alertModes = await loadPerPrayerAlertModes(userEmail);
 
         const { coords, locationName } = await resolveLocation();
         const calcMethodPref = (await AsyncStorage.getItem('calcMethod')) || (await AsyncStorage.getItem('prayerCalcMethod')) || 'karachi';

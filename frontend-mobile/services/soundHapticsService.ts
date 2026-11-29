@@ -9,6 +9,9 @@ export const STORAGE_KEY_SOUND_PRESET = 'userPref_soundPreset';
 export type SoundPreset = 'wood' | 'soft' | 'haptic';
 
 let audioPlayerInstance: any = null;
+let adhanAudioPlayerInstance: any = null;
+let isAdhanPlaying = false;
+let adhanStopTimer: any = null;
 
 function getClickAudioPlayer() {
     if (!audioPlayerInstance) {
@@ -20,6 +23,18 @@ function getClickAudioPlayer() {
         }
     }
     return audioPlayerInstance;
+}
+
+function getAdhanAudioPlayer() {
+    if (!adhanAudioPlayerInstance) {
+        try {
+            const { createAudioPlayer } = require('expo-audio');
+            adhanAudioPlayerInstance = createAudioPlayer(require('../assets/sounds/adhan.wav'));
+        } catch {
+            adhanAudioPlayerInstance = null;
+        }
+    }
+    return adhanAudioPlayerInstance;
 }
 
 export const soundHapticService = {
@@ -186,5 +201,58 @@ export const soundHapticService = {
                 // Non-blocking fallback
             }
         }
+    },
+
+    async playAdhanPreview(onFinished?: () => void): Promise<boolean> {
+        try {
+            const { setAudioModeAsync } = require('expo-audio');
+            if (setAudioModeAsync) {
+                await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => {});
+            }
+            const player = getAdhanAudioPlayer();
+            if (player) {
+                if (typeof player.seekTo === 'function') {
+                    player.seekTo(0);
+                }
+                player.play();
+                isAdhanPlaying = true;
+                if (adhanStopTimer) {
+                    clearTimeout(adhanStopTimer);
+                }
+                adhanStopTimer = setTimeout(() => {
+                    isAdhanPlaying = false;
+                    if (onFinished) {
+                        try {
+                            onFinished();
+                        } catch {}
+                    }
+                }, 18500);
+                return true;
+            }
+        } catch {
+            isAdhanPlaying = false;
+        }
+        return false;
+    },
+
+    stopAdhanPreview(): void {
+        try {
+            if (adhanStopTimer) {
+                clearTimeout(adhanStopTimer);
+                adhanStopTimer = null;
+            }
+            const player = getAdhanAudioPlayer();
+            if (player) {
+                player.pause();
+                if (typeof player.seekTo === 'function') {
+                    player.seekTo(0);
+                }
+            }
+        } catch {}
+        isAdhanPlaying = false;
+    },
+
+    isAdhanPreviewPlaying(): boolean {
+        return isAdhanPlaying;
     },
 };

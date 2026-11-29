@@ -38,6 +38,7 @@ import { getDailyAyah } from '../data/dailyAyahs';
 import { getUnreadNotificationCount, registerNotificationReceivedListener } from '../services/notificationService';
 import SideDrawer from '../components/SideDrawer';
 import WalkthroughModal from '../components/WalkthroughModal';
+import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
 import TasbihIcon from '../components/TasbihIcon';
 import QazaIcon from '../components/QazaIcon';
 import UnmarkedPrayersResolutionModal, {
@@ -189,6 +190,7 @@ export default function DashboardScreen({ navigation, route }: any) {
     const [uiMessage, setUiMessage] = useState('');
     const [loading, setLoading] = useState(false);
     const [reflectionSaving, setReflectionSaving] = useState(false);
+    const [prayerAlertsSheetVisible, setPrayerAlertsSheetVisible] = useState(false);
 
     // Subtle tactile card pulse on checkbox save
     const prayerCardPulse = useRef(new Animated.Value(1)).current;
@@ -772,7 +774,7 @@ export default function DashboardScreen({ navigation, route }: any) {
 
                         {/* Farz Prayers */}
                         <View style={styles.sectionHeaderRow}>
-                            <View style={{ flex: 1, marginRight: 10 }}>
+                            <View style={{ flex: 1, marginRight: 8 }}>
                                 <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
                                     {t('farzPrayers')}
                                 </Text>
@@ -788,18 +790,46 @@ export default function DashboardScreen({ navigation, route }: any) {
                                     </View>
                                 )}
                             </View>
-                            <TouchableOpacity
-                                style={styles.headerTextAction}
-                                onPress={() => {
-                                    soundHapticService.triggerFeedback();
-                                    navigation.navigate('Monthly');
-                                }}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={[styles.headerTextActionLabel, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
-                                    {isUrdu ? 'ماہانہ لاگ ›' : 'Monthly Log ›'}
-                                </Text>
-                            </TouchableOpacity>
+
+                            <View style={styles.prayerHeaderRightActions}>
+                                {/* Bell Icon Button for Prayer Alerts Bottom Sheet */}
+                                <TouchableOpacity
+                                    style={[
+                                        styles.prayerAlertBellButton,
+                                        {
+                                            backgroundColor: isDark ? 'rgba(52, 211, 153, 0.12)' : 'rgba(13, 92, 58, 0.08)',
+                                            borderColor: isDark ? 'rgba(52, 211, 153, 0.25)' : 'rgba(13, 92, 58, 0.18)',
+                                        },
+                                    ]}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        setPrayerAlertsSheetVisible(true);
+                                    }}
+                                    activeOpacity={0.7}
+                                    accessibilityLabel="Prayer Alert Settings"
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
+                                    <Ionicons
+                                        name="notifications-outline"
+                                        size={17}
+                                        color={colors.primary}
+                                    />
+                                    <View style={[styles.prayerAlertDot, { backgroundColor: colors.primary }]} />
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={styles.headerTextAction}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        navigation.navigate('Monthly');
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={[styles.headerTextActionLabel, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                        {isUrdu ? 'ماہانہ لاگ ›' : 'Monthly Log ›'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
                         </View>
                         {/* Single Horizontal Single-Row Layout for Farz Prayers (5 Equal-Width Compact Tiles) */}
                         <Animated.View
@@ -1341,6 +1371,13 @@ export default function DashboardScreen({ navigation, route }: any) {
                 onSaveSuccess={() => {
                     loadUserData();
                 }}
+            />
+
+            {/* Per-Prayer Notification Alerts Bottom Sheet */}
+            <PrayerAlertsSheet
+                visible={prayerAlertsSheetVisible}
+                onClose={() => setPrayerAlertsSheetVisible(false)}
+                userEmail={userEmail}
             />
 
             {/* =========================================================================
@@ -1995,6 +2032,28 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 10,
+    },
+    prayerHeaderRightActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    prayerAlertBellButton: {
+        width: 32,
+        height: 32,
+        borderRadius: 10,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+    },
+    prayerAlertDot: {
+        position: 'absolute',
+        top: 5,
+        right: 5,
+        width: 5,
+        height: 5,
+        borderRadius: 2.5,
     },
     headerTextAction: {
         paddingVertical: 4,

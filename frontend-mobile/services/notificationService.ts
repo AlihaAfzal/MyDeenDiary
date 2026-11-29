@@ -5,21 +5,29 @@ import { soundHapticService } from './soundHapticsService';
 import {
     setupPrayerNotificationChannels,
     scheduleDailyPrayerAlerts,
+    loadPerPrayerAlertModes,
+    savePerPrayerAlertModes,
+    DEFAULT_PRAYER_ALERT_MODES,
     PRAYER_CHANNEL_ADHAN,
     PRAYER_CHANNEL_TONE,
     PRAYER_CHANNEL_SILENT,
     PRAYER_CHANNEL_VIBRATE,
     PrayerNotificationAlertMode,
+    PrayerKey,
 } from './prayerTimeService';
 
 export {
     setupPrayerNotificationChannels,
     scheduleDailyPrayerAlerts,
+    loadPerPrayerAlertModes,
+    savePerPrayerAlertModes,
+    DEFAULT_PRAYER_ALERT_MODES,
     PRAYER_CHANNEL_ADHAN,
     PRAYER_CHANNEL_TONE,
     PRAYER_CHANNEL_SILENT,
     PRAYER_CHANNEL_VIBRATE,
     PrayerNotificationAlertMode,
+    PrayerKey,
 };
 
 export const REMINDER_CHANNEL_ID = 'deen_diary_reminders_channel';
