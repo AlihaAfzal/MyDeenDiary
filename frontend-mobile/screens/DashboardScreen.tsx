@@ -168,6 +168,14 @@ export default function DashboardScreen({ navigation, route }: any) {
         return d;
     });
     const hasCheckedUnmarkedRef = useRef(false);
+    const latestPrayersRef = useRef<Record<string, boolean>>({
+        fajr: false,
+        dhuhr: false,
+        asr: false,
+        maghrib: false,
+        isha: false,
+    });
+    const prayerSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
     const [prayers, setPrayers] = useState<Record<string, boolean>>({
         fajr: false,
@@ -357,6 +365,7 @@ export default function DashboardScreen({ navigation, route }: any) {
 
         // Load today's prayers and azkar from local storage immediately (strictly isolated per account)
         const todayPrayers = await loadTodayPrayers(email);
+        latestPrayersRef.current = todayPrayers;
         setPrayers(todayPrayers);
 
         const todayAzkar = await loadTodayAzkar(email);
@@ -434,6 +443,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                                 maghrib: prev.maghrib || !!d.maghrib,
                                 isha: prev.isha || !!d.isha,
                             };
+                            latestPrayersRef.current = merged;
                             AsyncStorage.setItem(`todayPrayers_${getEmailKey(email)}_${todayStr}`, JSON.stringify(merged)).catch(() => { });
                             return merged;
                         });
@@ -484,41 +494,50 @@ export default function DashboardScreen({ navigation, route }: any) {
         return () => clearInterval(timer);
     }, [isUrdu]);
 
-    const togglePrayer = async (name: string) => {
-        soundHapticService.triggerFeedback(25);
-        triggerCardPulse(prayerCardPulse);
-        const nextVal = !prayers[name];
+    const togglePrayer = (name: string) => {
+        // Immediate tactile feedback (ultra-light haptic)
+        soundHapticService.triggerFeedback(15);
+
+        // Optimistic UI state update on the very first frame (0ms delay)
+        const currentLatest = latestPrayersRef.current;
+        const nextVal = !currentLatest[name];
         const updated = {
-            ...prayers,
+            ...currentLatest,
             [name]: nextVal,
         };
+        latestPrayersRef.current = updated;
         setPrayers(updated);
 
-        const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+        // Sequential non-blocking background persistence so rapid consecutive taps never race
+        prayerSaveQueueRef.current = prayerSaveQueueRef.current.then(async () => {
+            try {
+                const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
+                await savePrayerCheck(name as any, nextVal, updated as any, email, {
+                    azkar: azkar as any,
+                    customHabits,
+                    counter,
+                    reflection,
+                });
 
-        // Instant local persistence, monthly matrix cache & cloud sync
-        await savePrayerCheck(name as any, nextVal, prayers as any, email, {
-            azkar: azkar as any,
-            customHabits,
-            counter,
-            reflection,
-        });
-
-        // Streak check
-        const allPrayersDone = updated.fajr && updated.dhuhr && updated.asr && updated.maghrib && updated.isha;
-        if (allPrayersDone && email) {
-            const todayStr = getLocalDateStr();
-            const lastStreakDate = await AsyncStorage.getItem(`lastStreakDate_${email}`);
-            if (lastStreakDate !== todayStr) {
-                const newStreak = streak + 1;
-                const newBest = Math.max(bestStreak, newStreak);
-                setStreak(newStreak);
-                setBestStreak(newBest);
-                await AsyncStorage.setItem(`userStreak_${email}`, newStreak.toString());
-                await AsyncStorage.setItem(`userBestStreak_${email}`, newBest.toString());
-                await AsyncStorage.setItem(`lastStreakDate_${email}`, todayStr);
+                // Streak check
+                const allPrayersDone = updated.fajr && updated.dhuhr && updated.asr && updated.maghrib && updated.isha;
+                if (allPrayersDone && email) {
+                    const todayStr = getLocalDateStr();
+                    const lastStreakDate = await AsyncStorage.getItem(`lastStreakDate_${email}`);
+                    if (lastStreakDate !== todayStr) {
+                        const newStreak = streak + 1;
+                        const newBest = Math.max(bestStreak, newStreak);
+                        setStreak(newStreak);
+                        setBestStreak(newBest);
+                        await AsyncStorage.setItem(`userStreak_${email}`, newStreak.toString());
+                        await AsyncStorage.setItem(`userBestStreak_${email}`, newBest.toString());
+                        await AsyncStorage.setItem(`lastStreakDate_${email}`, todayStr);
+                    }
+                }
+            } catch {
+                // Non-blocking fallback
             }
-        }
+        });
     };
 
     const toggleAzkar = async (name: string) => {

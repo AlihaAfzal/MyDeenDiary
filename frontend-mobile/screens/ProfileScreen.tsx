@@ -1882,10 +1882,10 @@ export default function ProfileScreen({ navigation }: any) {
                             activeOpacity={0.7}
                         >
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <View style={[styles.iconContainer, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.1)' : 'rgba(239, 68, 68, 0.08)', marginRight: 12 }]}>
-                                    <Ionicons name="trash-outline" size={19} color={isDark ? '#EF4444' : '#DC2626'} />
+                                <View style={[styles.iconContainer, { backgroundColor: isDark ? '#1F2937' : '#F3F4F6', marginRight: 12 }]}>
+                                    <Ionicons name="trash-outline" size={19} color={colors.text} />
                                 </View>
-                                <Text style={[styles.standaloneButtonText, { color: isDark ? '#EF4444' : '#DC2626', fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
+                                <Text style={[styles.standaloneButtonText, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
                                     {isUrdu ? 'اکاؤنٹ مستقل حذف کریں' : 'Delete Account Permanently'}
                                 </Text>
                             </View>

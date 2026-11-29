@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
+import { View, PanResponder } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
@@ -67,16 +68,62 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
+const MAIN_TAB_ORDER = ['Tracker', 'Qaza', 'Quran', 'Azkar', 'Profile'];
+
+function createSwipeableTabScreen(Component: React.ComponentType<any>, routeName: string) {
+    return function SwipeableScreen(props: any) {
+        const { navigation } = props;
+        const currentIndex = MAIN_TAB_ORDER.indexOf(routeName);
+
+        const panResponder = useRef(
+            PanResponder.create({
+                onMoveShouldSetPanResponder: (_, gestureState) => {
+                    // Only capture horizontal movements that are clearly intentional swipes
+                    const isHorizontal = Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 2;
+                    const hasMovedEnough = Math.abs(gestureState.dx) > 35;
+                    return isHorizontal && hasMovedEnough;
+                },
+                onPanResponderRelease: (_, gestureState) => {
+                    if (gestureState.dx < -50 || gestureState.vx < -0.4) {
+                        // Swipe left -> advance to next tab
+                        if (currentIndex >= 0 && currentIndex < MAIN_TAB_ORDER.length - 1) {
+                            navigation.navigate(MAIN_TAB_ORDER[currentIndex + 1]);
+                        }
+                    } else if (gestureState.dx > 50 || gestureState.vx > 0.4) {
+                        // Swipe right -> return to previous tab
+                        if (currentIndex > 0) {
+                            navigation.navigate(MAIN_TAB_ORDER[currentIndex - 1]);
+                        }
+                    }
+                },
+            })
+        ).current;
+
+        return (
+            <View style={{ flex: 1 }} {...panResponder.panHandlers}>
+                <Component {...props} />
+            </View>
+        );
+    };
+}
+
 function TabNavigator() {
     const insets = useSafeAreaInsets();
     const { colors } = useTheme();
     const { t, fonts, isUrdu } = useLanguage();
+
+    const SwipeableTracker = useMemo(() => createSwipeableTabScreen(DashboardScreen, 'Tracker'), []);
+    const SwipeableQaza = useMemo(() => createSwipeableTabScreen(QazaScreen, 'Qaza'), []);
+    const SwipeableQuran = useMemo(() => createSwipeableTabScreen(QuranScreen, 'Quran'), []);
+    const SwipeableAzkar = useMemo(() => createSwipeableTabScreen(AzkarLibraryScreen, 'Azkar'), []);
+    const SwipeableProfile = useMemo(() => createSwipeableTabScreen(ProfileScreen, 'Profile'), []);
 
     return (
         <Tab.Navigator
             id="HomeTabs"
             screenOptions={({ route }) => ({
                 headerShown: false,
+                animation: 'shift',
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.secondaryText,
                 tabBarStyle: {
@@ -114,27 +161,27 @@ function TabNavigator() {
         >
             <Tab.Screen
                 name="Tracker"
-                component={DashboardScreen}
+                component={SwipeableTracker}
                 options={{ tabBarLabel: isUrdu ? 'ہوم' : 'Home' }}
             />
             <Tab.Screen
                 name="Qaza"
-                component={QazaScreen}
+                component={SwipeableQaza}
                 options={{ tabBarLabel: isUrdu ? 'قضا' : 'Qaza' }}
             />
             <Tab.Screen
                 name="Quran"
-                component={QuranScreen}
+                component={SwipeableQuran}
                 options={{ tabBarLabel: isUrdu ? 'قرآن' : 'Quran' }}
             />
             <Tab.Screen
                 name="Azkar"
-                component={AzkarLibraryScreen}
+                component={SwipeableAzkar}
                 options={{ tabBarLabel: isUrdu ? 'اذکار' : 'Azkar' }}
             />
             <Tab.Screen
                 name="Profile"
-                component={ProfileScreen}
+                component={SwipeableProfile}
                 options={{ tabBarLabel: isUrdu ? 'سیٹنگز' : 'Settings' }}
             />
         </Tab.Navigator>

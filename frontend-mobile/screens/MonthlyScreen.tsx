@@ -385,10 +385,9 @@ export default function MonthlyScreen({ navigation }: any) {
     };
 
     const isFutureDay = (day: number) => {
-        if (selectedYear > currentYear) return true;
-        if (selectedYear === currentYear && selectedMonth > currentMonth) return true;
-        if (selectedYear === currentYear && selectedMonth === currentMonth && day > currentDay) return true;
-        return false;
+        const cellDateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const todayStr = getLocalDateStr();
+        return cellDateStr > todayStr;
     };
 
     const getRowStats = (habitId: string) => {
@@ -417,16 +416,15 @@ export default function MonthlyScreen({ navigation }: any) {
     };
 
     const prayerIds = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-    let totalApplicableDays = 0;
-    daysInMonth.forEach((d) => {
-        if (!isBeforeSignup(d) && !isFutureDay(d)) totalApplicableDays++;
-    });
-    const totalExpectedPrayers = totalApplicableDays * 5;
+    let totalExpectedPrayers = 0;
     let totalPrayedCount = 0;
+    let totalMissedCount = 0;
     prayerIds.forEach((id) => {
-        totalPrayedCount += getRowStats(id).prayed;
+        const stats = getRowStats(id);
+        totalExpectedPrayers += stats.total;
+        totalPrayedCount += stats.prayed;
+        totalMissedCount += stats.missed;
     });
-    const totalMissedCount = Math.max(0, totalExpectedPrayers - totalPrayedCount);
     const prayerCompletionPercentage = totalExpectedPrayers > 0 ? (totalPrayedCount / totalExpectedPrayers) * 100 : 0;
     const hasRecordsInMonth = totalPrayedCount > 0;
 

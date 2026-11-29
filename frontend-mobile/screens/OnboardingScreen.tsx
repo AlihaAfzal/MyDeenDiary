@@ -19,13 +19,8 @@ import * as Location from 'expo-location';
 import Svg, {
     Defs,
     RadialGradient,
-    LinearGradient,
     Stop,
     Rect,
-    Circle,
-    Polygon,
-    Path,
-    Ellipse,
 } from 'react-native-svg';
 
 import { useTheme } from '../context/ThemeContext';
@@ -39,260 +34,61 @@ import {
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // =============================================================================
-// CUSTOM ISLAMIC VECTOR ILLUSTRATIONS (Pure SVG, Zero Text Emojis, No Star/Sparkles)
+// MINIMAL SERENE ONBOARDING VISUAL BADGES (Clean Vector Glyphs in Soft Emblem)
 // =============================================================================
 
-/**
- * Screen 1: Serene Deen Diary Journal with Soft Mosque Dome
- */
-function IllustrationWelcomeDiary({ size = 180 }: { size?: number }) {
-    const cx = size / 2;
-    const cy = size / 2;
-    return (
-        <Svg width={size} height={size} viewBox="0 0 220 220">
-            <Defs>
-                <RadialGradient id="diaryHalo" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#0D5C3A" stopOpacity={0.14} />
-                    <Stop offset="70%" stopColor="#DFB15B" stopOpacity={0.06} />
-                    <Stop offset="100%" stopColor="#0D5C3A" stopOpacity={0} />
-                </RadialGradient>
-                <LinearGradient id="coverGrad" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#146A43" />
-                    <Stop offset="100%" stopColor="#083B24" />
-                </LinearGradient>
-                <LinearGradient id="goldEmboss" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#F5D78E" />
-                    <Stop offset="100%" stopColor="#C49339" />
-                </LinearGradient>
-            </Defs>
-
-            <Circle cx={cx} cy={cy} r={100} fill="url(#diaryHalo)" />
-            <Circle cx={cx} cy={cy} r={88} stroke="#DFB15B" strokeWidth={1} strokeOpacity={0.25} strokeDasharray="3 4" fill="none" />
-
-            {/* Mosque Dome Outline */}
-            <Path
-                d="M 85 80 C 85 58, 110 42, 110 42 C 110 42, 135 58, 135 80"
-                stroke="#0D5C3A"
-                strokeWidth={1.2}
-                strokeOpacity={0.3}
-                fill="none"
-            />
-            <Circle cx={110} cy={38} r={2.5} fill="#DFB15B" opacity={0.7} />
-
-            {/* Diary Journal Shadow */}
-            <Rect x={76} y={76} width={76} height={102} rx={8} fill="#000000" opacity={0.12} />
-
-            {/* Diary Pages Rim */}
-            <Rect x={75} y={73} width={75} height={100} rx={8} fill="#FFF9EB" stroke="#DFB15B" strokeWidth={0.8} />
-
-            {/* Leather Journal Cover */}
-            <Rect x={72} y={70} width={74} height={100} rx={8} fill="url(#coverGrad)" />
-
-            {/* Book Spine Stitching */}
-            <Path d="M 79 70 L 79 170" stroke="#DFB15B" strokeWidth={1.2} opacity={0.5} strokeDasharray="3 3" />
-
-            {/* Embossed Islamic Medallion on Cover */}
-            <Circle cx={112} cy={114} r={17} stroke="url(#goldEmboss)" strokeWidth={1.2} fill="none" />
-            <Circle cx={112} cy={114} r={12} stroke="url(#goldEmboss)" strokeWidth={0.8} strokeDasharray="2 2" fill="none" />
-            <Polygon points="112,105 114,111 120,109 116,114 120,119 114,117 112,123 110,117 104,119 108,114 104,109 110,111" fill="url(#goldEmboss)" />
-
-            {/* Silk Ribbon Bookmark */}
-            <Path d="M 112 170 L 112 188 L 116 184 L 120 188 L 120 170 Z" fill="#DFB15B" />
-
-            {/* Quill Pen */}
-            <Path d="M 154 90 Q 146 118 136 146 L 134 150 L 138 148 Q 148 120 156 92 Z" fill="url(#goldEmboss)" />
-            <Circle cx={134} cy={151} r={1.5} fill="#0D5C3A" />
-        </Svg>
-    );
+interface OnboardingVisualBadgeProps {
+    icon: keyof typeof Ionicons.glyphMap;
+    size?: number;
+    isDark?: boolean;
 }
 
-/**
- * Screen 2: Noble Quran on Rehal with Golden Pages
- */
-function IllustrationQuranTools({ size = 180 }: { size?: number }) {
-    const cx = size / 2;
-    const cy = size / 2;
+function OnboardingVisualBadge({
+    icon,
+    size = 130,
+    isDark = false,
+}: OnboardingVisualBadgeProps) {
+    const outerSize = size;
+    const innerSize = Math.round(size * 0.74);
+    const iconSize = Math.round(size * 0.38);
+
     return (
-        <Svg width={size} height={size} viewBox="0 0 220 220">
-            <Defs>
-                <RadialGradient id="quranHalo" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#0D5C3A" stopOpacity={0.14} />
-                    <Stop offset="65%" stopColor="#DFB15B" stopOpacity={0.06} />
-                    <Stop offset="100%" stopColor="#0D5C3A" stopOpacity={0} />
-                </RadialGradient>
-                <LinearGradient id="woodGrad" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#8C5329" />
-                    <Stop offset="100%" stopColor="#5D3414" />
-                </LinearGradient>
-                <LinearGradient id="pageGradLeft" x1="1" y1="0" x2="0" y2="0">
-                    <Stop offset="0%" stopColor="#FFF9EB" />
-                    <Stop offset="100%" stopColor="#FFFFFF" />
-                </LinearGradient>
-                <LinearGradient id="pageGradRight" x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0%" stopColor="#FFF9EB" />
-                    <Stop offset="100%" stopColor="#FFFFFF" />
-                </LinearGradient>
-                <LinearGradient id="goldTrim" x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0%" stopColor="#DFB15B" />
-                    <Stop offset="50%" stopColor="#F5D78E" />
-                    <Stop offset="100%" stopColor="#C49339" />
-                </LinearGradient>
-            </Defs>
-
-            <Circle cx={cx} cy={cy} r={100} fill="url(#quranHalo)" />
-            <Circle cx={cx} cy={cy} r={88} stroke="#DFB15B" strokeWidth={1} strokeOpacity={0.2} strokeDasharray="3 4" fill="none" />
-
-            {/* Wooden Rehal Base */}
-            <Path d="M 50 178 L 110 134 L 170 178 L 158 184 L 110 148 L 62 184 Z" fill="url(#woodGrad)" />
-            <Path d="M 68 182 L 110 152 L 152 182 L 110 155 Z" fill="#42250E" opacity={0.6} />
-
-            {/* Rehal Upper Legs */}
-            <Path d="M 65 130 L 110 148 L 155 130 L 148 124 L 110 140 L 72 124 Z" fill="url(#woodGrad)" />
-
-            {/* Book Shadow */}
-            <Path d="M 36 126 C 60 136, 100 134, 110 142 C 120 134, 160 136, 184 126 L 180 132 C 158 142, 118 140, 110 146 C 102 140, 62 142, 40 132 Z" fill="#000000" opacity={0.12} />
-
-            {/* Leather Book Cover */}
-            <Path d="M 34 124 C 60 132, 100 130, 110 138 C 120 130, 160 132, 186 124 L 184 76 C 158 84, 118 82, 110 90 C 102 82, 62 84, 36 76 Z" fill="#0D5C3A" />
-
-            {/* Gilded Page Edges */}
-            <Path d="M 36 121 C 62 129, 100 127, 110 135 C 120 127, 158 129, 184 121 L 182 78 C 158 86, 118 84, 110 92 C 102 84, 62 86, 38 78 Z" fill="url(#goldTrim)" />
-
-            {/* Open Pages */}
-            <Path d="M 38 118 C 62 124, 98 123, 110 131 L 110 88 C 98 80, 62 81, 38 75 Z" fill="url(#pageGradLeft)" />
-            <Path d="M 182 118 C 158 124, 122 123, 110 131 L 110 88 C 122 80, 158 81, 182 75 Z" fill="url(#pageGradRight)" />
-
-            {/* Center Crease */}
-            <Path d="M 110 88 L 110 131" stroke="#DFB15B" strokeWidth={1.5} opacity={0.6} />
-
-            {/* Page Calligraphy Lines */}
-            <Path d="M 48 87 Q 75 92 100 90" stroke="#DFB15B" strokeWidth={1.5} strokeLinecap="round" opacity={0.7} />
-            <Path d="M 46 95 Q 75 100 100 98" stroke="#104E32" strokeWidth={1.2} strokeLinecap="round" opacity={0.4} />
-            <Path d="M 48 103 Q 75 108 100 106" stroke="#104E32" strokeWidth={1.2} strokeLinecap="round" opacity={0.4} />
-            <Path d="M 120 90 Q 145 92 172 87" stroke="#DFB15B" strokeWidth={1.5} strokeLinecap="round" opacity={0.7} />
-            <Path d="M 120 98 Q 145 100 174 95" stroke="#104E32" strokeWidth={1.2} strokeLinecap="round" opacity={0.4} />
-            <Path d="M 120 106 Q 145 108 172 103" stroke="#104E32" strokeWidth={1.2} strokeLinecap="round" opacity={0.4} />
-
-            {/* Center Silk Ribbon */}
-            <Path d="M 110 87 C 111 105, 108 128, 114 146 C 117 154, 115 160, 112 166 L 118 166 C 122 158, 118 152, 116 145 C 112 128, 114 105, 110 87 Z" fill="#DFB15B" />
-        </Svg>
-    );
-}
-
-/**
- * Screen 3: City Pin and Mosque Arch for Location
- */
-function IllustrationLocationCity({ size = 160 }: { size?: number }) {
-    const cx = size / 2;
-    const cy = size / 2;
-    return (
-        <Svg width={size} height={size} viewBox="0 0 200 200">
-            <Defs>
-                <RadialGradient id="locHalo" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#0D5C3A" stopOpacity={0.14} />
-                    <Stop offset="70%" stopColor="#DFB15B" stopOpacity={0.05} />
-                    <Stop offset="100%" stopColor="#0D5C3A" stopOpacity={0} />
-                </RadialGradient>
-                <LinearGradient id="pinGrad" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0%" stopColor="#146A43" />
-                    <Stop offset="100%" stopColor="#0D5C3A" />
-                </LinearGradient>
-            </Defs>
-
-            <Circle cx={cx} cy={cy} r={80} fill="url(#locHalo)" />
-            <Circle cx={cx} cy={cy} r={70} stroke="#0D5C3A" strokeWidth={1} strokeOpacity={0.2} strokeDasharray="3 4" fill="none" />
-
-            <Path
-                d="M 60 150 L 60 95 C 60 72, 80 54, 100 42 C 120 54, 140 72, 140 95 L 140 150"
-                stroke="#0D5C3A"
-                strokeWidth={1.5}
-                strokeOpacity={0.3}
-                fill="none"
-            />
-            <Circle cx={100} cy={38} r={2.5} fill="#DFB15B" opacity={0.7} />
-
-            <Path
-                d="M 100 68 C 88 68, 78 78, 78 90 C 78 107, 100 132, 100 132 C 100 132, 122 107, 122 90 C 122 78, 112 68, 100 68 Z"
-                fill="url(#pinGrad)"
-            />
-            <Circle cx={100} cy={90} r={7} fill="#FFFFFF" />
-            <Circle cx={100} cy={90} r={3.5} fill="#DFB15B" />
-            <Ellipse cx={100} cy={140} rx={22} ry={5} fill="#000000" opacity={0.12} />
-        </Svg>
-    );
-}
-
-/**
- * Screen 4: Target & Checkmark for Focus Selection
- */
-function IllustrationFocus({ size = 160 }: { size?: number }) {
-    const cx = size / 2;
-    const cy = size / 2;
-    return (
-        <Svg width={size} height={size} viewBox="0 0 200 200">
-            <Defs>
-                <RadialGradient id="focusHalo" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#DFB15B" stopOpacity={0.15} />
-                    <Stop offset="70%" stopColor="#0D5C3A" stopOpacity={0.06} />
-                    <Stop offset="100%" stopColor="#0D5C3A" stopOpacity={0} />
-                </RadialGradient>
-            </Defs>
-
-            <Circle cx={cx} cy={cy} r={80} fill="url(#focusHalo)" />
-            <Circle cx={cx} cy={cy} r={70} stroke="#DFB15B" strokeWidth={1} strokeOpacity={0.25} strokeDasharray="3 4" fill="none" />
-
-            {/* Target Rings */}
-            <Circle cx={100} cy={100} r={48} stroke="#0D5C3A" strokeWidth={1.5} strokeOpacity={0.3} fill="none" />
-            <Circle cx={100} cy={100} r={34} stroke="#DFB15B" strokeWidth={1.5} strokeOpacity={0.5} fill="none" />
-            <Circle cx={100} cy={100} r={20} fill="#0D5C3A" />
-
-            {/* Center Checkmark */}
-            <Path d="M 94 100 L 98 104 L 107 95" stroke="#FFFFFF" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        </Svg>
-    );
-}
-
-/**
- * Screen 5: Bell & Soundwaves for Adhan & Prayer Alerts
- */
-function IllustrationAdhanAlerts({ size = 160 }: { size?: number }) {
-    const cx = size / 2;
-    const cy = size / 2;
-    return (
-        <Svg width={size} height={size} viewBox="0 0 200 200">
-            <Defs>
-                <RadialGradient id="alertHalo" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#DFB15B" stopOpacity={0.15} />
-                    <Stop offset="70%" stopColor="#0D5C3A" stopOpacity={0.06} />
-                    <Stop offset="100%" stopColor="#0D5C3A" stopOpacity={0} />
-                </RadialGradient>
-                <LinearGradient id="bellGrad" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#DFB15B" />
-                    <Stop offset="100%" stopColor="#A8751E" />
-                </LinearGradient>
-            </Defs>
-
-            <Circle cx={cx} cy={cy} r={80} fill="url(#alertHalo)" />
-            <Circle cx={cx} cy={cy} r={70} stroke="#DFB15B" strokeWidth={1} strokeOpacity={0.25} strokeDasharray="3 4" fill="none" />
-
-            {/* Bell Body */}
-            <Path
-                d="M 100 56 C 84 56, 80 70, 80 86 C 80 100, 72 108, 68 114 L 132 114 C 128 108, 120 100, 120 86 C 120 70, 116 56, 100 56 Z"
-                fill="url(#bellGrad)"
-            />
-            <Circle cx={100} cy={52} r={4.5} stroke="#DFB15B" strokeWidth={2} fill="none" />
-            <Circle cx={100} cy={120} r={5} fill="#A8751E" />
-
-            {/* Sound Wave Rings */}
-            <Path d="M 58 83 C 53 90, 53 100, 58 106" stroke="#DFB15B" strokeWidth={2} strokeLinecap="round" fill="none" opacity={0.7} />
-            <Path d="M 48 76 C 41 87, 41 103, 48 113" stroke="#DFB15B" strokeWidth={1.5} strokeLinecap="round" fill="none" opacity={0.4} />
-
-            <Path d="M 142 83 C 147 90, 147 100, 142 106" stroke="#DFB15B" strokeWidth={2} strokeLinecap="round" fill="none" opacity={0.7} />
-            <Path d="M 152 76 C 159 87, 159 103, 152 113" stroke="#DFB15B" strokeWidth={1.5} strokeLinecap="round" fill="none" opacity={0.4} />
-
-            {/* Small Crescent Atop */}
-            <Path d="M 97 32 A 5 5 0 1 0 103 38 A 4 4 0 1 1 97 32 Z" fill="#DFB15B" opacity={0.8} />
-        </Svg>
+        <View
+            style={{
+                width: outerSize,
+                height: outerSize,
+                borderRadius: outerSize / 2,
+                backgroundColor: isDark ? 'rgba(13, 92, 58, 0.22)' : 'rgba(13, 92, 58, 0.06)',
+                borderWidth: 1.5,
+                borderColor: isDark ? 'rgba(52, 211, 153, 0.25)' : 'rgba(13, 92, 58, 0.14)',
+                alignItems: 'center',
+                justifyContent: 'center',
+            }}
+        >
+            <View
+                style={{
+                    width: innerSize,
+                    height: innerSize,
+                    borderRadius: innerSize / 2,
+                    backgroundColor: isDark ? '#14231B' : '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: isDark ? '#23392D' : 'rgba(13, 92, 58, 0.12)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    shadowColor: '#0D5C3A',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: isDark ? 0.2 : 0.06,
+                    shadowRadius: 6,
+                    elevation: 2,
+                }}
+            >
+                <Ionicons
+                    name={icon}
+                    size={iconSize}
+                    color={isDark ? '#34D399' : '#0D5C3A'}
+                />
+            </View>
+        </View>
     );
 }
 
@@ -605,7 +401,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     {/* SCREEN 1: Warm Welcome & Mission */}
                     <View style={styles.slidePage}>
                         <View style={styles.illustrationWrapper}>
-                            <IllustrationWelcomeDiary size={195} />
+                            <OnboardingVisualBadge icon="book-outline" size={130} isDark={isDark} />
                         </View>
                         <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
                             {isUrdu ? 'مائی دین ڈائری میں خوش آمدید' : 'Welcome to My Deen Diary'}
@@ -620,7 +416,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     {/* SCREEN 2: Core Daily Tools Overview */}
                     <View style={styles.slidePage}>
                         <View style={styles.illustrationWrapper}>
-                            <IllustrationQuranTools size={195} />
+                            <OnboardingVisualBadge icon="grid-outline" size={130} isDark={isDark} />
                         </View>
                         <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
                             {isUrdu ? 'تمام دینی معمولات ایک جگہ' : 'Everything in One Place'}
@@ -635,7 +431,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     {/* SCREEN 3: Interactive Location Setup */}
                     <View style={styles.slidePage}>
                         <View style={styles.questionIllustrationWrapper}>
-                            <IllustrationLocationCity size={135} />
+                            <OnboardingVisualBadge icon="location-outline" size={100} isDark={isDark} />
                         </View>
                         <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
                             {isUrdu ? 'آپ کا شہر کون سا ہے؟' : 'Where are you located?'}
@@ -728,7 +524,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     {/* SCREEN 4: Interactive Main Focus */}
                     <View style={styles.slidePage}>
                         <View style={styles.questionIllustrationWrapper}>
-                            <IllustrationFocus size={135} />
+                            <OnboardingVisualBadge icon="compass-outline" size={100} isDark={isDark} />
                         </View>
                         <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
                             {isUrdu ? 'آپ کا بنیادی ہدف کیا ہے؟' : 'What matters most right now?'}
@@ -783,7 +579,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     {/* SCREEN 5: Dedicated Notification & Adhan Alerts */}
                     <View style={styles.slidePage}>
                         <View style={styles.questionIllustrationWrapper}>
-                            <IllustrationAdhanAlerts size={135} />
+                            <OnboardingVisualBadge icon="notifications-outline" size={100} isDark={isDark} />
                         </View>
                         <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
                             {isUrdu ? 'اذان اور نماز کے الرٹس' : 'Never Miss a Prayer'}
