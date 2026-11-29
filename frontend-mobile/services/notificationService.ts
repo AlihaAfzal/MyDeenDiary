@@ -2,6 +2,25 @@ import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { soundHapticService } from './soundHapticsService';
+import {
+    setupPrayerNotificationChannels,
+    scheduleDailyPrayerAlerts,
+    PRAYER_CHANNEL_ADHAN,
+    PRAYER_CHANNEL_TONE,
+    PRAYER_CHANNEL_SILENT,
+    PRAYER_CHANNEL_VIBRATE,
+    PrayerNotificationAlertMode,
+} from './prayerTimeService';
+
+export {
+    setupPrayerNotificationChannels,
+    scheduleDailyPrayerAlerts,
+    PRAYER_CHANNEL_ADHAN,
+    PRAYER_CHANNEL_TONE,
+    PRAYER_CHANNEL_SILENT,
+    PRAYER_CHANNEL_VIBRATE,
+    PrayerNotificationAlertMode,
+};
 
 export const REMINDER_CHANNEL_ID = 'deen_diary_reminders_channel';
 
@@ -71,10 +90,11 @@ export async function setupNotificationChannel(): Promise<void> {
             importance: Notifications.AndroidImportance.MAX,
             vibrationPattern: [0, 250, 250, 250],
             lightColor: '#0D5C3A',
-            sound: undefined,
+            sound: 'default',
             enableVibrate: true,
             showBadge: true,
         });
+        await setupPrayerNotificationChannels();
     }
 }
 
@@ -87,6 +107,7 @@ export async function requestNotificationPermissions(): Promise<boolean> {
             finalStatus = status;
         }
         await setupNotificationChannel();
+        await setupPrayerNotificationChannels();
         return finalStatus === 'granted';
     } catch {
         return false;

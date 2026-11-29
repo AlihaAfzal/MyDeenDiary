@@ -69,16 +69,18 @@ const PRAYER_NAMES: Record<PrayerKey, { en: string; ur: string }> = {
 
 export async function setupPrayerNotificationChannels(): Promise<void> {
     if (Platform.OS === 'android') {
+        // 1. Adhan Sound Channel (uses custom bundled adhan sound asset)
         await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_ADHAN, {
             name: 'Prayer Alerts (Adhan Sound)',
             importance: Notifications.AndroidImportance.MAX,
-            sound: 'default',
+            sound: 'adhan.wav',
             vibrationPattern: [0, 500, 200, 500, 200, 500],
             lightColor: '#0D5C3A',
             enableVibrate: true,
             showBadge: true,
         });
 
+        // 2. Standard Tone Channel (uses device default chime/alert)
         await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_TONE, {
             name: 'Prayer Alerts (Standard Notification Tone)',
             importance: Notifications.AndroidImportance.HIGH,
@@ -89,20 +91,22 @@ export async function setupPrayerNotificationChannels(): Promise<void> {
             showBadge: true,
         });
 
+        // 3. Vibrate Channel
         await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_VIBRATE, {
             name: 'Prayer Alerts (Vibrate Only)',
             importance: Notifications.AndroidImportance.HIGH,
-            sound: undefined,
+            sound: null,
             vibrationPattern: [0, 300, 200, 300],
             lightColor: '#0D5C3A',
             enableVibrate: true,
             showBadge: true,
         });
 
+        // 4. Silent Banner Channel (visual banner without sound or vibration)
         await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_SILENT, {
             name: 'Prayer Alerts (Silent Banner)',
             importance: Notifications.AndroidImportance.DEFAULT,
-            sound: undefined,
+            sound: null,
             enableVibrate: false,
             showBadge: true,
         });
@@ -370,7 +374,7 @@ export async function scheduleDailyPrayerAlerts(): Promise<void> {
                 content: {
                     title: isAdhan ? `Adhan: ${item.name} Prayer Time` : `${item.name} Prayer Time`,
                     body: `It is now time for ${item.name} Salah in ${locationName} (${timeStr}).`,
-                    sound: !isSilent,
+                    sound: isSilent ? false : (isAdhan ? 'adhan.wav' : 'default'),
                     priority: isSilent
                         ? Notifications.AndroidNotificationPriority.DEFAULT
                         : Notifications.AndroidNotificationPriority.MAX,
