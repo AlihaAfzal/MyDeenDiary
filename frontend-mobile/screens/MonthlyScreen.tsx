@@ -34,6 +34,7 @@ import {
     getTodayAzkarStorageKey,
     getCustomHabitsStorageKey,
 } from '../services/trackingService';
+import { getExemptDatesKey } from '../services/qazaService';
 
 export default function MonthlyScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
@@ -86,6 +87,7 @@ export default function MonthlyScreen({ navigation }: any) {
 
     const [habits, setHabits] = useState(defaultHabits);
     const [matrixData, setMatrixData] = useState<Record<string, boolean>>({});
+    const [exemptDatesMap, setExemptDatesMap] = useState<Record<string, string[]>>({});
     const [signupDateStr, setSignupDateStr] = useState<string>('');
 
     const hijriMonthYear = React.useMemo(() => {
@@ -110,6 +112,17 @@ export default function MonthlyScreen({ navigation }: any) {
 
         const savedSignup = (await AsyncStorage.getItem(`userCreatedAt_${getEmailKey(email)}`)) || (await AsyncStorage.getItem('userCreatedAt'));
         if (savedSignup) setSignupDateStr(savedSignup);
+
+        try {
+            const rawExempt = await AsyncStorage.getItem(getExemptDatesKey(email));
+            if (rawExempt) {
+                setExemptDatesMap(JSON.parse(rawExempt));
+            } else {
+                setExemptDatesMap({});
+            }
+        } catch {
+            setExemptDatesMap({});
+        }
 
         const habitsKey = getCustomHabitsStorageKey(email);
         let savedCustom = await AsyncStorage.getItem(habitsKey);
@@ -323,9 +336,16 @@ export default function MonthlyScreen({ navigation }: any) {
         let applicableDays = 0;
         daysInMonth.forEach((d) => {
             if (!isBeforeSignup(d) && !isFutureDay(d)) {
-                applicableDays++;
-                if (matrixData[`${habitId}_${d}`]) {
+                const dateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const isExempt = !!matrixData[`${habitId}_exempt_${d}`] || (exemptDatesMap[dateStr]?.includes(habitId) ?? false);
+                if (!isExempt) {
+                    applicableDays++;
+                    if (matrixData[`${habitId}_${d}`]) {
+                        count++;
+                    }
+                } else if (matrixData[`${habitId}_${d}`]) {
                     count++;
+                    applicableDays++;
                 }
             }
         });
@@ -383,8 +403,12 @@ export default function MonthlyScreen({ navigation }: any) {
                 }
             }
 
-            const renderCell = (isDone: boolean) => {
+            const cellDateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const isExempt = (pKey: string) => !!matrixData[`${pKey}_exempt_${d}`] || (exemptDatesMap[cellDateStr]?.includes(pKey) ?? false);
+
+            const renderCell = (isDone: boolean, pKey: string) => {
                 if (isDis) return '<span style="color: #9CA3AF;">-</span>';
+                if (isExempt(pKey)) return '<span style="color: #8B5CF6; font-size: 11px; font-weight: 700;">&#9675;</span>';
                 return isDone
                     ? '<span style="color: #059669; font-weight: bold; font-size: 13px;">&#10003;</span>'
                     : '<span style="color: #EF4444; font-size: 11px;">&#10007;</span>';
@@ -400,11 +424,11 @@ export default function MonthlyScreen({ navigation }: any) {
                     <td style="border: 1px solid #E5E7EB; padding: 4px 6px; text-align: center; color: ${isJumuah ? '#059669' : '#4B5563'}; font-weight: ${isJumuah ? '700' : '500'};">
                         ${dayName}
                     </td>
-                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(fajrDone)}</td>
-                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(dhuhrDone)}</td>
-                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(asrDone)}</td>
-                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(maghribDone)}</td>
-                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(ishaDone)}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(fajrDone, 'fajr')}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(dhuhrDone, 'dhuhr')}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(asrDone, 'asr')}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(maghribDone, 'maghrib')}</td>
+                    <td style="border: 1px solid #E5E7EB; padding: 4px; text-align: center;">${renderCell(ishaDone, 'isha')}</td>
                     <td style="border: 1px solid #E5E7EB; padding: 4px 8px; text-align: center; font-size: 10px;">${statusHtml}</td>
                 </tr>
             `;
@@ -880,6 +904,8 @@ export default function MonthlyScreen({ navigation }: any) {
                                                 {daysInMonth.map((day) => {
                                                     const key = `${habit.id}_${day}`;
                                                     const isChecked = !!matrixData[key];
+                                                    const cellDateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                                                    const isExempt = !!matrixData[`${habit.id}_exempt_${day}`] || (exemptDatesMap[cellDateStr]?.includes(habit.id) ?? false);
                                                     const beforeReg = isBeforeSignup(day);
                                                     const future = isFutureDay(day);
                                                     return (
@@ -889,12 +915,15 @@ export default function MonthlyScreen({ navigation }: any) {
                                                                 styles.matrixDataCell,
                                                                 { borderRightColor: colors.border, backgroundColor: colors.surface },
                                                                 (beforeReg || future) && { opacity: 0.4 },
+                                                                isExempt && { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.12)' : '#F5F3FF' },
                                                             ]}
                                                             onPress={() => !beforeReg && !future && toggleMatrixCell(habit.id, day)}
                                                             disabled={beforeReg || future}
                                                             activeOpacity={0.7}
                                                         >
-                                                            {isChecked ? (
+                                                            {isExempt ? (
+                                                                <View style={[styles.exemptMarkerDot, { borderColor: '#8B5CF6' }]} />
+                                                            ) : isChecked ? (
                                                                 <Ionicons name="checkmark" size={14} color={colors.primary} />
                                                             ) : beforeReg || future ? (
                                                                 <Text style={{ color: colors.secondaryText, fontSize: 13, fontFamily: fonts.medium }}>-</Text>
@@ -1272,6 +1301,8 @@ export default function MonthlyScreen({ navigation }: any) {
                                         const dateObj = new Date(selectedYear, selectedMonth, d);
                                         const dayAbbr = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][dateObj.getDay()];
                                         const isJumuah = dateObj.getDay() === 5;
+                                        const cellDateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                                        const isExempt = (pKey: string) => !!matrixData[`${pKey}_exempt_${d}`] || (exemptDatesMap[cellDateStr]?.includes(pKey) ?? false);
 
                                         const fajrDone = matrixData[`fajr_${d}`];
                                         const dhuhrDone = matrixData[`dhuhr_${d}`];
@@ -1312,6 +1343,8 @@ export default function MonthlyScreen({ navigation }: any) {
                                                 <View style={[styles.previewTdBox, styles.previewColPrayer]}>
                                                     {isDis ? (
                                                         <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : isExempt('fajr') ? (
+                                                        <Ionicons name="ellipse-outline" size={10} color="#8B5CF6" />
                                                     ) : fajrDone ? (
                                                         <Ionicons name="checkmark" size={12} color="#059669" />
                                                     ) : (
@@ -1323,6 +1356,8 @@ export default function MonthlyScreen({ navigation }: any) {
                                                 <View style={[styles.previewTdBox, styles.previewColPrayer]}>
                                                     {isDis ? (
                                                         <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : isExempt('dhuhr') ? (
+                                                        <Ionicons name="ellipse-outline" size={10} color="#8B5CF6" />
                                                     ) : dhuhrDone ? (
                                                         <Ionicons name="checkmark" size={12} color="#059669" />
                                                     ) : (
@@ -1334,6 +1369,8 @@ export default function MonthlyScreen({ navigation }: any) {
                                                 <View style={[styles.previewTdBox, styles.previewColPrayer]}>
                                                     {isDis ? (
                                                         <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : isExempt('asr') ? (
+                                                        <Ionicons name="ellipse-outline" size={10} color="#8B5CF6" />
                                                     ) : asrDone ? (
                                                         <Ionicons name="checkmark" size={12} color="#059669" />
                                                     ) : (
@@ -1345,6 +1382,8 @@ export default function MonthlyScreen({ navigation }: any) {
                                                 <View style={[styles.previewTdBox, styles.previewColPrayer]}>
                                                     {isDis ? (
                                                         <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : isExempt('maghrib') ? (
+                                                        <Ionicons name="ellipse-outline" size={10} color="#8B5CF6" />
                                                     ) : maghribDone ? (
                                                         <Ionicons name="checkmark" size={12} color="#059669" />
                                                     ) : (
@@ -1356,6 +1395,8 @@ export default function MonthlyScreen({ navigation }: any) {
                                                 <View style={[styles.previewTdBox, styles.previewColPrayer]}>
                                                     {isDis ? (
                                                         <Text style={[styles.previewDash, { color: colors.secondaryText }]}>-</Text>
+                                                    ) : isExempt('isha') ? (
+                                                        <Ionicons name="ellipse-outline" size={10} color="#8B5CF6" />
                                                     ) : ishaDone ? (
                                                         <Ionicons name="checkmark" size={12} color="#059669" />
                                                     ) : (
@@ -2056,5 +2097,11 @@ const styles = StyleSheet.create({
     },
     habitSaveBtnText: {
         fontSize: 13,
+    },
+    exemptMarkerDot: {
+        width: 9,
+        height: 9,
+        borderRadius: 4.5,
+        borderWidth: 1.8,
     },
 });

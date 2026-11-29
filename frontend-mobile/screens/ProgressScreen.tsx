@@ -19,6 +19,10 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
 import { QazaState, QazaHistoryRecord } from './QazaScreen';
+import {
+    calculateQazaStats,
+    QazaCalculationsResult,
+} from '../services/qazaService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -61,6 +65,7 @@ export default function ProgressScreen({ navigation }: any) {
 
     const [loading, setLoading] = useState<boolean>(true);
     const [counts, setCounts] = useState<QazaState>(DEFAULT_QAZA);
+    const [qazaStats, setQazaStats] = useState<QazaCalculationsResult | null>(null);
     const [history, setHistory] = useState<QazaHistoryRecord[]>([]);
     const [streak, setStreak] = useState<number>(7);
     const [bestStreak, setBestStreak] = useState<number>(14);
@@ -78,22 +83,34 @@ export default function ProgressScreen({ navigation }: any) {
             setLoading(true);
             const email = (await AsyncStorage.getItem('userEmail')) || '';
 
-            // 1. Load Qaza Counts
-            const countsKey = `userQazaCounts_${email || 'guest'}`;
-            const rawCounts = await AsyncStorage.getItem(countsKey);
-            if (rawCounts) {
-                try {
-                    const parsed = JSON.parse(rawCounts);
-                    setCounts({
-                        fajr: typeof parsed.fajr === 'object' ? parsed.fajr : { remaining: Number(parsed.fajr) || 0, completed: 0 },
-                        dhuhr: typeof parsed.dhuhr === 'object' ? parsed.dhuhr : { remaining: Number(parsed.dhuhr) || 0, completed: 0 },
-                        asr: typeof parsed.asr === 'object' ? parsed.asr : { remaining: Number(parsed.asr) || 0, completed: 0 },
-                        maghrib: typeof parsed.maghrib === 'object' ? parsed.maghrib : { remaining: Number(parsed.maghrib) || 0, completed: 0 },
-                        isha: typeof parsed.isha === 'object' ? parsed.isha : { remaining: Number(parsed.isha) || 0, completed: 0 },
-                        witr: typeof parsed.witr === 'object' ? parsed.witr : { remaining: Number(parsed.witr) || 0, completed: 0 },
-                    });
-                } catch {
-                    // Fallback
+            // 1. Dual-source Qaza calculations
+            try {
+                const stats = await calculateQazaStats(email);
+                setQazaStats(stats);
+                setCounts({
+                    fajr: { remaining: stats.perPrayer.fajr.remaining, completed: stats.perPrayer.fajr.covered },
+                    dhuhr: { remaining: stats.perPrayer.dhuhr.remaining, completed: stats.perPrayer.dhuhr.covered },
+                    asr: { remaining: stats.perPrayer.asr.remaining, completed: stats.perPrayer.asr.covered },
+                    maghrib: { remaining: stats.perPrayer.maghrib.remaining, completed: stats.perPrayer.maghrib.covered },
+                    isha: { remaining: stats.perPrayer.isha.remaining, completed: stats.perPrayer.isha.covered },
+                    witr: { remaining: stats.perPrayer.witr.remaining, completed: stats.perPrayer.witr.covered },
+                });
+            } catch {
+                // Fallback to legacy counts
+                const countsKey = `userQazaCounts_${email || 'guest'}`;
+                const rawCounts = await AsyncStorage.getItem(countsKey);
+                if (rawCounts) {
+                    try {
+                        const parsed = JSON.parse(rawCounts);
+                        setCounts({
+                            fajr: typeof parsed.fajr === 'object' ? parsed.fajr : { remaining: Number(parsed.fajr) || 0, completed: 0 },
+                            dhuhr: typeof parsed.dhuhr === 'object' ? parsed.dhuhr : { remaining: Number(parsed.dhuhr) || 0, completed: 0 },
+                            asr: typeof parsed.asr === 'object' ? parsed.asr : { remaining: Number(parsed.asr) || 0, completed: 0 },
+                            maghrib: typeof parsed.maghrib === 'object' ? parsed.maghrib : { remaining: Number(parsed.maghrib) || 0, completed: 0 },
+                            isha: typeof parsed.isha === 'object' ? parsed.isha : { remaining: Number(parsed.isha) || 0, completed: 0 },
+                            witr: typeof parsed.witr === 'object' ? parsed.witr : { remaining: Number(parsed.witr) || 0, completed: 0 },
+                        });
+                    } catch {}
                 }
             }
 
@@ -140,11 +157,11 @@ export default function ProgressScreen({ navigation }: any) {
     };
 
     // Lifetime Qaza Metrics
-    const totalRemaining = Object.values(counts).reduce((acc, p) => acc + p.remaining, 0);
+    const totalRemaining = qazaStats ? qazaStats.overall.remaining : Object.values(counts).reduce((acc, p) => acc + p.remaining, 0);
     const historyCount = history.reduce((acc, r) => acc + (r.count || 1), 0);
-    const totalCompleted = Math.max(Object.values(counts).reduce((acc, p) => acc + p.completed, 0), historyCount);
-    const totalLifetime = totalRemaining + totalCompleted;
-    const lifetimePercent = totalCompleted === 0 ? 0 : (totalLifetime > 0 ? Math.min(100, Math.max(0, Math.round((totalCompleted / totalLifetime) * 100))) : 0);
+    const totalCompleted = qazaStats ? qazaStats.overall.covered : Math.max(Object.values(counts).reduce((acc, p) => acc + p.completed, 0), historyCount);
+    const totalLifetime = qazaStats ? qazaStats.overall.total : (totalRemaining + totalCompleted);
+    const lifetimePercent = qazaStats ? qazaStats.overall.percentage : (totalCompleted === 0 ? 0 : (totalLifetime > 0 ? Math.min(100, Math.max(0, Math.round((totalCompleted / totalLifetime) * 100))) : 0));
 
     // Stroke Dashoffset for SVG Circle
     const strokeDashoffset = DIAL_CIRCUMFERENCE - (lifetimePercent / 100) * DIAL_CIRCUMFERENCE;
@@ -401,6 +418,37 @@ export default function ProgressScreen({ navigation }: any) {
                                 </View>
                             </View>
                         </View>
+
+                        {/* Estimated Completion Timeline Forecast Card */}
+                        <View style={[styles.timelineForecastCard, { backgroundColor: isDark ? '#172720' : '#F0FDF4', borderColor: isDark ? '#2D4438' : '#BBF7D0' }]}>
+                            <View style={styles.timelineForecastHeader}>
+                                <Ionicons name="time-outline" size={17} color={colors.primary} style={{ marginRight: 6 }} />
+                                <Text style={[styles.timelineForecastTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
+                                    {isUrdu ? 'تکمیل کی متوقع مدت' : 'Estimated Completion Timeline'}
+                                </Text>
+                            </View>
+                            {qazaStats && qazaStats.overall.weeklyPace > 0 && qazaStats.overall.estimatedWeeksRemaining ? (
+                                <View style={styles.timelineForecastBody}>
+                                    <Text style={[styles.timelineForecastHighlight, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }]}>
+                                        ~{qazaStats.overall.estimatedWeeksRemaining}{' '}
+                                        <Text style={[styles.timelineForecastUnit, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                            {isUrdu ? 'ہفتے' : 'weeks'}
+                                        </Text>
+                                    </Text>
+                                    <Text style={[styles.timelineForecastSub, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                        {isUrdu
+                                            ? `اس ہفتے کی رفتار: ${qazaStats.overall.weeklyPace} نمازیں فی ہفتہ`
+                                            : `Based on your current pace of ${qazaStats.overall.weeklyPace} prayers fulfilled this week`}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <Text style={[styles.timelineForecastEmpty, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13.5, lineHeight: 19 }]}>
+                                    {isUrdu
+                                        ? 'تکمیل کی متوقع مدت دیکھنے کے لیے اس ہفتے چند قضا نمازیں لاگ کریں۔'
+                                        : 'Log a few Qaza prayers this week to see your estimated completion timeline.'}
+                                </Text>
+                            )}
+                        </View>
                     </View>
 
                     {/* =========================================================================
@@ -599,10 +647,10 @@ export default function ProgressScreen({ navigation }: any) {
                         {/* List of 6 Prayers */}
                         <View style={styles.prayerListContainer}>
                             {PRAYERS_LIST.map((prayer) => {
-                                const pData = counts[prayer.key];
-                                const comp = pData.completed;
-                                const rem = pData.remaining;
-                                const total = comp + rem;
+                                const breakdown = qazaStats?.perPrayer[prayer.key];
+                                const comp = breakdown ? breakdown.covered : counts[prayer.key].completed;
+                                const rem = breakdown ? breakdown.remaining : counts[prayer.key].remaining;
+                                const total = breakdown ? breakdown.total : (comp + rem);
                                 const pct = total > 0 ? Math.round((comp / total) * 100) : 0;
 
                                 return (
@@ -979,6 +1027,37 @@ const styles = StyleSheet.create({
     },
     prayerRemainingText: {
         fontSize: 11,
+    },
+    timelineForecastCard: {
+        marginTop: 14,
+        borderRadius: 12,
+        padding: 12,
+        borderWidth: 1,
+    },
+    timelineForecastHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 4,
+    },
+    timelineForecastTitle: {
+        fontSize: 14,
+    },
+    timelineForecastBody: {
+        marginTop: 2,
+    },
+    timelineForecastHighlight: {
+        fontSize: 18,
+    },
+    timelineForecastUnit: {
+        fontSize: 14,
+    },
+    timelineForecastSub: {
+        fontSize: 12,
+        marginTop: 2,
+    },
+    timelineForecastEmpty: {
+        fontSize: 12.5,
+        marginTop: 2,
     },
 });
 

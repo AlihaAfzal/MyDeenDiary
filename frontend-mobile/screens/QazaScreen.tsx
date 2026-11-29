@@ -24,6 +24,16 @@ import { API_BASE_URL } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
+import {
+    calculateQazaStats,
+    isWitrOptional,
+    recordQazaFulfilled,
+    undoQazaFulfilled,
+    addHistoricalBacklog,
+    updateHistoricalQazaCounts,
+    QazaCalculationsResult,
+    ALL_QAZA_PRAYER_KEYS,
+} from '../services/qazaService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -101,6 +111,8 @@ export default function QazaScreen({ navigation }: any) {
     const [syncing, setSyncing] = useState<boolean>(false);
     const [statusMessage, setStatusMessage] = useState<string>('');
     const [isSuccessMessage, setIsSuccessMessage] = useState<boolean>(true);
+    const [witrOptional, setWitrOptional] = useState<boolean>(false);
+    const [qazaCalculations, setQazaCalculations] = useState<QazaCalculationsResult | null>(null);
 
     // Monthly matrix cache to detect missed dates
     const [matrixLogs, setMatrixLogs] = useState<Record<string, boolean>>({});
@@ -241,6 +253,14 @@ export default function QazaScreen({ navigation }: any) {
                 } catch {}
             }
 
+            // 5. Dual-source live Qaza stats & fiqh-aware Witr check
+            try {
+                const stats = await calculateQazaStats(savedEmail);
+                setQazaCalculations(stats);
+                const isOpt = await isWitrOptional(savedEmail);
+                setWitrOptional(isOpt);
+            } catch {}
+
             if (savedEmail) {
                 try {
                     const mRes = await fetch(`${API_BASE_URL}/monthly-matrix/${savedEmail}`);
@@ -319,28 +339,36 @@ export default function QazaScreen({ navigation }: any) {
 
     // Quick Action Button: "+1 Made Up" / "-1"
     const handleQuickMadeUp = async (prayerKey: keyof QazaState) => {
-        const cur = counts[prayerKey];
-        if (cur.remaining <= 0) {
+        const curBreakdown = qazaCalculations?.perPrayer[prayerKey];
+        const remainingVal = curBreakdown ? curBreakdown.remaining : counts[prayerKey]?.remaining;
+        if (remainingVal <= 0) {
             showNotice(isUrdu ? 'اس نماز کی قضا تعداد پہلے ہی صفر ہے۔' : 'No remaining backlog for this prayer.', false);
             return;
         }
 
         soundHapticService.triggerFeedback();
 
+        const prayerDef = PRAYERS.find((p) => p.key === prayerKey);
+        const prayerName = prayerDef ? (isUrdu ? prayerDef.nameUr : prayerDef.nameEn) : prayerKey;
+
+        const { newRecord, updatedStats } = await recordQazaFulfilled(prayerKey, prayerName, userEmail, 1);
+        setQazaCalculations(updatedStats);
+
         const updated: QazaState = {
             ...counts,
             [prayerKey]: {
-                remaining: Math.max(0, cur.remaining - 1),
-                completed: cur.completed + 1,
+                remaining: updatedStats.perPrayer[prayerKey].remaining,
+                completed: updatedStats.perPrayer[prayerKey].covered,
             },
         };
+        setCounts(updated);
+        setHistory((prev) => [newRecord, ...prev]);
 
-        await persistCounts(updated);
-        const newRecord = await appendHistoryRecord(prayerKey);
-
-        const prayerDef = PRAYERS.find((p) => p.key === prayerKey);
-        const prayerName = prayerDef ? (isUrdu ? prayerDef.nameUr : prayerDef.nameEn) : prayerKey;
-        showNotice(isUrdu ? `${prayerName} ادا کی گئی۔ باقی: ${updated[prayerKey].remaining}` : `${prayerName} fulfilled! Remaining: ${updated[prayerKey].remaining}`);
+        showNotice(
+            isUrdu
+                ? `${prayerName} ادا کی گئی۔ باقی: ${updatedStats.perPrayer[prayerKey].remaining}`
+                : `${prayerName} fulfilled! Remaining: ${updatedStats.perPrayer[prayerKey].remaining}`
+        );
 
         // Set temporary Undo snackbar
         if (undoTimer) clearTimeout(undoTimer);
@@ -363,23 +391,22 @@ export default function QazaScreen({ navigation }: any) {
         if (undoTimer) clearTimeout(undoTimer);
 
         const { prayerKey, prayerName, historyId, resolveKey } = undoAction;
-        const cur = counts[prayerKey];
-        const isFromSectionA = Boolean(resolveKey);
+
+        const updatedStats = await undoQazaFulfilled(prayerKey, historyId, userEmail, 1);
+        setQazaCalculations(updatedStats);
+
         const updated: QazaState = {
             ...counts,
             [prayerKey]: {
-                remaining: isFromSectionA ? cur.remaining : cur.remaining + 1,
-                completed: Math.max(0, cur.completed - 1),
+                remaining: updatedStats.perPrayer[prayerKey].remaining,
+                completed: updatedStats.perPrayer[prayerKey].covered,
             },
         };
-
-        await persistCounts(updated);
+        setCounts(updated);
 
         // Remove from history
-        const histKey = getHistoryKey(userEmail);
         const updatedHist = history.filter((h) => h.id !== historyId);
         setHistory(updatedHist);
-        await AsyncStorage.setItem(histKey, JSON.stringify(updatedHist)).catch(() => { });
 
         // If it was a specific date, revert its resolved status as well
         if (resolveKey) {
@@ -576,12 +603,15 @@ export default function QazaScreen({ navigation }: any) {
         }
 
         soundHapticService.triggerFeedback();
+        const updatedStats = await addHistoricalBacklog(activePrayer.key, amount, userEmail);
+        setQazaCalculations(updatedStats);
+
         const cur = counts[activePrayer.key];
         const updated: QazaState = {
             ...counts,
             [activePrayer.key]: {
                 ...cur,
-                remaining: cur.remaining + amount,
+                remaining: updatedStats.perPrayer[activePrayer.key].remaining,
             },
         };
 
@@ -823,6 +853,19 @@ export default function QazaScreen({ navigation }: any) {
 
     // Hero Progress Metrics Calculations (Real-Time Synchronized: Section A Unprayed + Section B Backlog)
     const effectiveStats = useMemo(() => {
+        if (qazaCalculations) {
+            const histSum = ALL_QAZA_PRAYER_KEYS.reduce((sum, k) => sum + (qazaCalculations.perPrayer[k]?.historical || 0), 0);
+            const appSum = ALL_QAZA_PRAYER_KEYS.reduce((sum, k) => sum + (qazaCalculations.perPrayer[k]?.appMissed || 0), 0);
+            return {
+                sectionAUnprayedCount: appSum,
+                sectionBHistoricCount: histSum,
+                totalMissed: qazaCalculations.overall.remaining,
+                totalCompleted: qazaCalculations.overall.covered,
+                totalSum: qazaCalculations.overall.total,
+                progressPercentage: qazaCalculations.overall.percentage,
+            };
+        }
+
         const sectionAUnprayedCount = PRAYERS.reduce((acc, p) => {
             const unprayed = getSectionAMissedDates(p.key).filter((d) => !d.isPrayed).length;
             return acc + unprayed;
@@ -852,7 +895,7 @@ export default function QazaScreen({ navigation }: any) {
             totalSum,
             progressPercentage,
         };
-    }, [counts, getSectionAMissedDates, history]);
+    }, [qazaCalculations, counts, getSectionAMissedDates, history]);
 
     const {
         sectionAUnprayedCount,
@@ -871,7 +914,7 @@ export default function QazaScreen({ navigation }: any) {
 
     // Weekly Made Up (Records logged in last 7 days)
     const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const weeklyMadeUp = history
+    const weeklyMadeUp = qazaCalculations?.overall.weeklyCompleted ?? history
         .filter((r) => r.timestamp >= oneWeekAgo)
         .reduce((acc, r) => acc + (r.count || 1), 0);
 
@@ -1193,9 +1236,10 @@ export default function QazaScreen({ navigation }: any) {
                     {/* Responsive 2-Column Grid */}
                     <View style={styles.gridContainer}>
                         {PRAYERS.map((prayer) => {
+                            const breakdown = qazaCalculations?.perPrayer[prayer.key];
                             const secAUnprayedList = getSectionAMissedDates(prayer.key).filter((d) => !d.isPrayed);
-                            const effectiveRemaining = (counts[prayer.key]?.remaining || 0) + secAUnprayedList.length;
-                            const effectiveCompleted = counts[prayer.key]?.completed || 0;
+                            const effectiveRemaining = breakdown ? breakdown.remaining : ((counts[prayer.key]?.remaining || 0) + secAUnprayedList.length);
+                            const effectiveCompleted = breakdown ? breakdown.covered : (counts[prayer.key]?.completed || 0);
                             const isZero = effectiveRemaining <= 0;
 
                             return (
@@ -1213,16 +1257,25 @@ export default function QazaScreen({ navigation }: any) {
                                             <Ionicons name={prayer.icon} size={18} color={colors.primary} />
                                         </View>
                                         <View style={styles.gridTitleArea}>
-                                            <Text
-                                                style={[
-                                                    styles.gridPrayerName,
-                                                    { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
-                                                    isUrdu && { fontSize: 17, lineHeight: 24 },
-                                                ]}
-                                                numberOfLines={1}
-                                            >
-                                                {isUrdu ? prayer.nameUr : prayer.nameEn}
-                                            </Text>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                                <Text
+                                                    style={[
+                                                        styles.gridPrayerName,
+                                                        { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
+                                                        isUrdu && { fontSize: 17, lineHeight: 24 },
+                                                    ]}
+                                                    numberOfLines={1}
+                                                >
+                                                    {isUrdu ? prayer.nameUr : prayer.nameEn}
+                                                </Text>
+                                                {prayer.key === 'witr' && witrOptional && (
+                                                    <View style={[styles.witrOptionalBadge, { backgroundColor: isDark ? 'rgba(13, 92, 58, 0.25)' : '#EAF6EF' }]}>
+                                                        <Text style={[styles.witrOptionalBadgeText, { color: colors.primary, fontFamily: fonts.medium }]}>
+                                                            {isUrdu ? 'اختیاری' : 'Optional'}
+                                                        </Text>
+                                                    </View>
+                                                )}
+                                            </View>
                                             <Text
                                                 style={[
                                                     styles.gridRakatsText,
@@ -1434,8 +1487,8 @@ export default function QazaScreen({ navigation }: any) {
 
                                         <View style={[styles.historicBacklogRow, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}>
                                             <View>
-                                                <Text style={[styles.historicBacklogNumber, { color: counts[activePrayer.key].remaining > 0 ? colors.danger : colors.primary, fontFamily: fonts.bold }]}>
-                                                    {counts[activePrayer.key].remaining}
+                                                <Text style={[styles.historicBacklogNumber, { color: (qazaCalculations?.perPrayer[activePrayer.key]?.remaining ?? counts[activePrayer.key].remaining) > 0 ? colors.danger : colors.primary, fontFamily: fonts.bold }]}>
+                                                    {qazaCalculations?.perPrayer[activePrayer.key]?.remaining ?? counts[activePrayer.key].remaining}
                                                 </Text>
                                                 <Text style={[styles.historicBacklogSub, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
                                                     {isUrdu ? 'کل قضا باقی' : 'Bulk Remaining'}
@@ -1446,11 +1499,11 @@ export default function QazaScreen({ navigation }: any) {
                                                 style={[
                                                     styles.prayedOneBtn,
                                                     {
-                                                        backgroundColor: counts[activePrayer.key].remaining <= 0 ? (isDark ? '#2A3833' : '#E8ECEF') : colors.primary,
+                                                        backgroundColor: (qazaCalculations?.perPrayer[activePrayer.key]?.remaining ?? counts[activePrayer.key].remaining) <= 0 ? (isDark ? '#2A3833' : '#E8ECEF') : colors.primary,
                                                     },
                                                 ]}
                                                 onPress={handleModalPrayedOne}
-                                                disabled={counts[activePrayer.key].remaining <= 0}
+                                                disabled={(qazaCalculations?.perPrayer[activePrayer.key]?.remaining ?? counts[activePrayer.key].remaining) <= 0}
                                                 activeOpacity={0.8}
                                             >
                                                 <Ionicons
@@ -2548,5 +2601,13 @@ const styles = StyleSheet.create({
     editModalSaveText: {
         fontSize: 13.5,
         color: '#FFFFFF',
+    },
+    witrOptionalBadge: {
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    witrOptionalBadgeText: {
+        fontSize: 10.5,
     },
 });

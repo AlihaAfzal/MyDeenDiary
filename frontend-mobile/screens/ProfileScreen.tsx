@@ -35,6 +35,7 @@ import {
 } from '../services/notificationService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
 import { clearSessionOnSignOut, getCustomHabitsStorageKey } from '../services/trackingService';
+import { getExemptDaysEnabled, setExemptDaysEnabled } from '../services/qazaService';
 import WalkthroughModal from '../components/WalkthroughModal';
 import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
 import TasbeehIcon from '../components/TasbeehIcon';
@@ -94,6 +95,7 @@ export default function ProfileScreen({ navigation }: any) {
     const [autoLocation, setAutoLocation] = useState<boolean>(false);
     const [locationCity, setLocationCity] = useState<string>('Rawalpindi');
     const [asrMethod, setAsrMethod] = useState<'hanafi' | 'shafii'>('hanafi');
+    const [enableExemptDays, setEnableExemptDays] = useState<boolean>(false);
 
     // Alerts & Reminders Settings
     const [prayerAlertMode, setPrayerAlertMode] = useState<'adhan' | 'tone' | 'silent' | 'off'>('adhan');
@@ -238,6 +240,9 @@ export default function ProfileScreen({ navigation }: any) {
             const savedAsr = await AsyncStorage.getItem('asrJuristicMethod');
             if (savedAsr) setAsrMethod(savedAsr as any);
 
+            const savedExempt = await getExemptDaysEnabled(savedEmail);
+            setEnableExemptDays(savedExempt);
+
             // Alerts mode
             const savedAlertMode = await AsyncStorage.getItem('prayerAlertMode');
             if (savedAlertMode) setPrayerAlertMode(savedAlertMode as any);
@@ -313,6 +318,12 @@ export default function ProfileScreen({ navigation }: any) {
         setDailyCheckInEnabled(val);
         await AsyncStorage.setItem('dailyCheckInEnabled', String(val));
         await scheduleDailyCheckInReminder();
+    };
+
+    const handleToggleExemptDays = async (val: boolean) => {
+        soundHapticService.triggerFeedback();
+        setEnableExemptDays(val);
+        await setExemptDaysEnabled(val, email);
     };
 
     const handleCycleCheckInTime = async () => {
@@ -1172,6 +1183,29 @@ export default function ProfileScreen({ navigation }: any) {
                                         </Text>
                                     </TouchableOpacity>
                                 </View>
+                            </View>
+
+                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
+
+                            {/* Discreet Exempt Days Toggle (Opt-in Privacy Design) */}
+                            <View style={styles.prefRow}>
+                                <View style={styles.prefTextCol}>
+                                    <View style={styles.prefLabelRow}>
+                                        <Ionicons name="calendar-outline" size={17} color={colors.primary} />
+                                        <Text style={[styles.prefLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {isUrdu ? 'رخصت کے ایام (Exempt Days)' : 'Enable Exempt Days'}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.prefSubtext, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                        {isUrdu ? 'حیض و نفاس کے ایام کے لیے اختیاری سہولت' : 'For menstruation or postnatal days'}
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={enableExemptDays}
+                                    onValueChange={handleToggleExemptDays}
+                                    trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                    thumbColor={enableExemptDays ? colors.primary : '#FFFFFF'}
+                                />
                             </View>
 
                             <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 14 }]} />

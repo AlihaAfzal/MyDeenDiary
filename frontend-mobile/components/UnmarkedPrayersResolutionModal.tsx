@@ -18,6 +18,12 @@ import {
     getEmailKey,
     getMonthlyMatrixStorageKey,
 } from '../services/trackingService';
+import {
+    recordAppMissedPrayersForDate,
+    recordExemptPrayersForDate,
+    getExemptDaysEnabled,
+    QazaPrayerKey,
+} from '../services/qazaService';
 import { API_BASE_URL } from '../screens/config';
 
 export interface UnmarkedPrayerItem {
@@ -53,21 +59,28 @@ export default function UnmarkedPrayersResolutionModal({
     const { colors, isDark } = useTheme();
     const { isUrdu, fonts } = useLanguage();
 
-    // Map prayer key -> 'prayed' | 'missed' (default to 'prayed' for ease)
-    const [resolutions, setResolutions] = useState<Record<string, 'prayed' | 'missed'>>(() => {
-        const init: Record<string, 'prayed' | 'missed'> = {};
+    // Map prayer key -> 'prayed' | 'missed' | 'exempt' (default to 'prayed' for ease)
+    const [resolutions, setResolutions] = useState<Record<string, 'prayed' | 'missed' | 'exempt'>>(() => {
+        const init: Record<string, 'prayed' | 'missed' | 'exempt'> = {};
         unmarkedPrayers.forEach((p) => {
             init[p.key] = 'prayed';
         });
         return init;
     });
+    const [exemptDaysEnabled, setExemptDaysEnabled] = useState(false);
 
     useEffect(() => {
-        const init: Record<string, 'prayed' | 'missed'> = {};
+        const init: Record<string, 'prayed' | 'missed' | 'exempt'> = {};
         unmarkedPrayers.forEach((p) => {
             init[p.key] = 'prayed';
         });
         setResolutions(init);
+
+        AsyncStorage.getItem('userEmail').then((email) => {
+            getExemptDaysEnabled(email).then((enabled) => {
+                setExemptDaysEnabled(enabled);
+            });
+        });
     }, [unmarkedPrayers]);
 
     const [saving, setSaving] = useState(false);
@@ -84,14 +97,23 @@ export default function UnmarkedPrayersResolutionModal({
 
     const handleSetAllPrayed = () => {
         soundHapticService.triggerFeedback();
-        const next: Record<string, 'prayed' | 'missed'> = {};
+        const next: Record<string, 'prayed' | 'missed' | 'exempt'> = {};
         unmarkedPrayers.forEach((p) => {
             next[p.key] = 'prayed';
         });
         setResolutions(next);
     };
 
-    const handleToggleSelection = (key: string, choice: 'prayed' | 'missed') => {
+    const handleSetAllExempt = () => {
+        soundHapticService.triggerFeedback();
+        const next: Record<string, 'prayed' | 'missed' | 'exempt'> = {};
+        unmarkedPrayers.forEach((p) => {
+            next[p.key] = 'exempt';
+        });
+        setResolutions(next);
+    };
+
+    const handleToggleSelection = (key: string, choice: 'prayed' | 'missed' | 'exempt') => {
         soundHapticService.triggerFeedback();
         setResolutions((prev) => ({
             ...prev,
@@ -178,18 +200,29 @@ export default function UnmarkedPrayersResolutionModal({
             let hasNewMissed = false;
             const newHistoryRecords: any[] = [];
             const apiUpdates: Record<string, boolean> = {};
+            const missedKeys: QazaPrayerKey[] = [];
+            const exemptKeys: QazaPrayerKey[] = [];
 
             unmarkedPrayers.forEach((p) => {
                 const choice = resolutions[p.key] || 'prayed';
                 const isCompleted = choice === 'prayed';
+                const isExempt = choice === 'exempt';
 
                 // Daily & Matrix flags
                 dailyPrayers[p.key] = isCompleted;
-                matrix[`${p.key}_${yesterdayDay}`] = isCompleted;
-                apiUpdates[p.key] = isCompleted;
 
-                if (!isCompleted) {
-                    // Added to Qaza backlog
+                if (isCompleted) {
+                    matrix[`${p.key}_${yesterdayDay}`] = true;
+                    apiUpdates[p.key] = true;
+                } else if (isExempt) {
+                    exemptKeys.push(p.key as QazaPrayerKey);
+                    // Distinct marker in matrix for monthly log and streak preservation
+                    matrix[`${p.key}_${yesterdayDay}`] = true;
+                    matrix[`${p.key}_exempt_${yesterdayDay}`] = true;
+                } else {
+                    missedKeys.push(p.key as QazaPrayerKey);
+                    matrix[`${p.key}_${yesterdayDay}`] = false;
+                    apiUpdates[p.key] = false;
                     hasNewMissed = true;
                     if (qazaCounts[p.key]) {
                         qazaCounts[p.key].remaining = (qazaCounts[p.key].remaining || 0) + 1;
@@ -205,6 +238,15 @@ export default function UnmarkedPrayersResolutionModal({
                     qazaResolved.push(`${yesterdayDateStr}_${p.key}`);
                 }
             });
+
+            // Save app-tracked missed prayers (keyed by date YYYY-MM-DD, ignoring pre-install dates)
+            if (missedKeys.length > 0) {
+                await recordAppMissedPrayersForDate(yesterdayDateStr, missedKeys, userEmail);
+            }
+            // Save exempt prayers
+            if (exemptKeys.length > 0) {
+                await recordExemptPrayersForDate(yesterdayDateStr, exemptKeys, userEmail);
+            }
 
             // Save Daily & Matrix
             await AsyncStorage.setItem(prayersStorageKey, JSON.stringify(dailyPrayers));
@@ -296,7 +338,7 @@ export default function UnmarkedPrayersResolutionModal({
                         </TouchableOpacity>
                     </View>
 
-                    {/* Quick Action: Mark All as Prayed */}
+                    {/* Quick Action: Mark All as Prayed (and optional Exempt All) */}
                     <View style={styles.quickActionRow}>
                         <TouchableOpacity
                             style={[
@@ -314,6 +356,26 @@ export default function UnmarkedPrayersResolutionModal({
                                 {isUrdu ? 'سبھی ادا شدہ درج کریں' : 'Mark All as Prayed'}
                             </Text>
                         </TouchableOpacity>
+
+                        {exemptDaysEnabled && (
+                            <TouchableOpacity
+                                style={[
+                                    styles.quickActionBtn,
+                                    {
+                                        backgroundColor: isDark ? '#261D36' : '#F5F3FF',
+                                        borderColor: '#8B5CF6',
+                                        marginLeft: 8,
+                                    },
+                                ]}
+                                onPress={handleSetAllExempt}
+                                activeOpacity={0.7}
+                            >
+                                <Ionicons name="shield-checkmark-outline" size={15} color="#8B5CF6" />
+                                <Text style={[styles.quickActionText, { color: '#8B5CF6', fontFamily: fonts.semiBold }]}>
+                                    {isUrdu ? 'سبھی رخصت' : 'Exempt All'}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
 
                     {/* Unmarked Prayers List */}
@@ -322,6 +384,7 @@ export default function UnmarkedPrayersResolutionModal({
                             const choice = resolutions[prayer.key] || 'prayed';
                             const isPrayed = choice === 'prayed';
                             const isMissed = choice === 'missed';
+                            const isExempt = choice === 'exempt';
 
                             return (
                                 <View
@@ -405,6 +468,36 @@ export default function UnmarkedPrayersResolutionModal({
                                                 {isUrdu ? 'قضا' : 'Missed'}
                                             </Text>
                                         </TouchableOpacity>
+
+                                        {exemptDaysEnabled && (
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.pillBtn,
+                                                    isExempt
+                                                        ? [{ backgroundColor: '#8B5CF6', borderColor: '#8B5CF6' }]
+                                                        : [styles.pillInactive, { borderColor: colors.border }],
+                                                ]}
+                                                onPress={() => handleToggleSelection(prayer.key, 'exempt')}
+                                                activeOpacity={0.8}
+                                            >
+                                                <Ionicons
+                                                    name="shield-checkmark-outline"
+                                                    size={13}
+                                                    color={isExempt ? '#FFFFFF' : colors.secondaryText}
+                                                />
+                                                <Text
+                                                    style={[
+                                                        styles.pillText,
+                                                        {
+                                                            color: isExempt ? '#FFFFFF' : colors.text,
+                                                            fontFamily: isExempt ? fonts.bold : fonts.medium,
+                                                        },
+                                                    ]}
+                                                >
+                                                    {isUrdu ? 'رخصت' : 'Exempt'}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        )}
                                     </View>
                                 </View>
                             );
