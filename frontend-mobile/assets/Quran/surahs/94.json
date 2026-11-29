@@ -1,1 +1,60 @@
-{"id":94,"name":"Ash-Sharh","arabic":"الشرح","translit":"Ash-Sharĥ","place":"makkah","verses":8,"order":12,"page":541,"ayahs":[{"n":1,"ar":"اَلَمْ نَشْرَحْ لَكَ صَدْرَكَ","ur":"(اے محمدﷺ) کیا ہم نے تمہارا سینہ کھول نہیں دیا؟ (بےشک کھول دیا)","en":"Did We not expand for you, [O Muhammad], your breast?"},{"n":2,"ar":"وَوَضَعْنَا عَنْكَ وِزْرَكَ","ur":"اور تم پر سے بوجھ بھی اتار دیا","en":"And We removed from you your burden"},{"n":3,"ar":"الَّذِیْۤ اَنْقَضَ ظَهْرَكَ","ur":"جس نے تمہاری پیٹھ توڑ رکھی تھی","en":"Which had weighed upon your back"},{"n":4,"ar":"وَرَفَعْنَا لَكَ ذِكْرَكَ","ur":"اور تمہارا ذکر بلند کیا","en":"And raised high for you your repute."},{"n":5,"ar":"فَاِنَّ مَعَ الْعُسْرِ یُسْرًا","ur":"ہاں ہاں مشکل کے ساتھ آسانی بھی ہے","en":"For indeed, with hardship [will be] ease."},{"n":6,"ar":"اِنَّ مَعَ الْعُسْرِ یُسْرًا","ur":"(اور) بے شک مشکل کے ساتھ آسانی ہے","en":"Indeed, with hardship [will be] ease."},{"n":7,"ar":"فَاِذَا فَرَغْتَ فَانْصَبْ","ur":"تو جب فارغ ہوا کرو تو (عبادت میں) محنت کیا کرو","en":"So when you have finished [your duties], then stand up [for worship]."},{"n":8,"ar":"وَاِلٰی رَبِّكَ فَارْغَبْ ۟۠","ur":"اور اپنے پروردگار کی طرف متوجہ ہو جایا کرو","en":"And to your Lord direct [your] longing."}]}
+{
+  "id": 94,
+  "name": "Ash-Sharh",
+  "arabic": "الشرح",
+  "translit": "Ash-Sharĥ",
+  "place": "makkah",
+  "verses": 8,
+  "order": 12,
+  "page": 541,
+  "ayahs": [
+    {
+      "n": 1,
+      "ar": "اَلَمْ نَشْرَحْ لَكَ صَدْرَكَ",
+      "ur": "(اے محمدﷺ) کیا ہم نے تمہارا سینہ کھول نہیں دیا؟ (بےشک کھول دیا)",
+      "en": "Did We not expand for you, [O Muhammad], your breast?"
+    },
+    {
+      "n": 2,
+      "ar": "وَوَضَعْنَا عَنْكَ وِزْرَكَ",
+      "ur": "اور تم پر سے بوجھ بھی اتار دیا",
+      "en": "And We removed from you your burden"
+    },
+    {
+      "n": 3,
+      "ar": "الَّذِیْۤ اَنْقَضَ ظَهْرَكَ",
+      "ur": "جس نے تمہاری پیٹھ توڑ رکھی تھی",
+      "en": "Which had weighed upon your back"
+    },
+    {
+      "n": 4,
+      "ar": "وَرَفَعْنَا لَكَ ذِكْرَكَ",
+      "ur": "اور تمہارا ذکر بلند کیا",
+      "en": "And raised high for you your repute."
+    },
+    {
+      "n": 5,
+      "ar": "فَاِنَّ مَعَ الْعُسْرِ يُسْرًا",
+      "ur": "ہاں ہاں مشکل کے ساتھ آسانی بھی ہے",
+      "en": "For indeed, with hardship [will be] ease."
+    },
+    {
+      "n": 6,
+      "ar": "اِنَّ مَعَ الْعُسْرِ يُسْرًا",
+      "ur": "(اور) بے شک مشکل کے ساتھ آسانی ہے",
+      "en": "Indeed, with hardship [will be] ease."
+    },
+    {
+      "n": 7,
+      "ar": "فَاِذَا فَرَغْتَ فَانْصَبْ",
+      "ur": "تو جب فارغ ہوا کرو تو (عبادت میں) محنت کیا کرو",
+      "en": "So when you have finished [your duties], then stand up [for worship]."
+    },
+    {
+      "n": 8,
+      "ar": "وَاِلٰی رَبِّكَ فَارْغَبْ ۟۠",
+      "ur": "اور اپنے پروردگار کی طرف متوجہ ہو جایا کرو",
+      "en": "And to your Lord direct [your] longing."
+    }
+  ]
+}

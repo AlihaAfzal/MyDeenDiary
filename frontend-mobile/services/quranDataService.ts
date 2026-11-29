@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import quranMetaRaw from '../assets/Quran/surah_metadata.json';
-import { getSurahDetailFromLoader, clearSurahCache } from './surahLoaderService';
+import { getSurahDetailFromLoader, clearSurahCache, normalizeQuranArabicText } from './surahLoaderService';
+export { normalizeQuranArabicText };
 
 export interface SurahSummary {
     id: number;

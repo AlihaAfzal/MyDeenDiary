@@ -1,1 +1,138 @@
-{"id":92,"name":"Al-Layl","arabic":"الليل","translit":"Al-Layl","place":"makkah","verses":21,"order":9,"page":540,"ayahs":[{"n":1,"ar":"وَالَّیْلِ اِذَا یَغْشٰی","ur":"رات کی قسم جب (دن کو) چھپالے","en":"By the night when it covers"},{"n":2,"ar":"وَالنَّهَارِ اِذَا تَجَلّٰی","ur":"اور دن کی قسم جب چمک اٹھے","en":"And [by] the day when it appears"},{"n":3,"ar":"وَمَا خَلَقَ الذَّكَرَ وَالْاُ","ur":"اور اس (ذات) کی قسم جس نے نر اور مادہ پیدا کیے","en":"And [by] He who created the male and female,"},{"n":4,"ar":"اِنَّ سَعْیَكُمْ لَشَتّٰی","ur":"کہ تم لوگوں کی کوششں طرح طرح کی ہے","en":"Indeed, your efforts are diverse."},{"n":5,"ar":"فَاَمَّا مَنْ اَعْطٰی وَاتَّقٰی","ur":"تو جس نے (خدا کے رستے میں مال) دیا اور پرہیز گاری کی","en":"As for he who gives and fears Allah"},{"n":6,"ar":"وَصَدَّقَ بِالْحُسْنٰی","ur":"اور نیک بات کو سچ جانا","en":"And believes in the best [reward],"},{"n":7,"ar":"فَسَنُیَسِّرُهٗ لِلْیُسْرٰی","ur":"اس کو ہم آسان طریقے کی توفیق دیں گے","en":"We will ease him toward ease."},{"n":8,"ar":"وَاَمَّا مَنْ بَخِلَ وَاسْتَغْنٰی","ur":"اور جس نے بخل کیا اور بےپروا بنا رہا","en":"But as for he who withholds and considers himself free of need"},{"n":9,"ar":"وَكَذَّبَ بِالْحُسْنٰی","ur":"اور نیک بات کو جھوٹ سمجھا","en":"And denies the best [reward],"},{"n":10,"ar":"فَسَنُیَسِّرُهٗ لِلْعُسْرٰی","ur":"اسے سختی میں پہنچائیں گے","en":"We will ease him toward difficulty."},{"n":11,"ar":"وَمَا یُغْنِیْ عَنْهُ مَالُهٗۤ اِذَا تَرَدّٰی","ur":"اور جب وہ (دوزخ کے گڑھے میں) گرے گا تو اس کا مال اس کے کچھ کام نہ آئے گا","en":"And what will his wealth avail him when he falls?"},{"n":12,"ar":"اِنَّ عَلَیْنَا لَلْهُدٰی ۟ؗۖ","ur":"ہمیں تو راہ دکھا دینا ہے","en":"Indeed, [incumbent] upon Us is guidance."},{"n":13,"ar":"وَاِنَّ لَنَا لَلْاٰخِرَةَ وَالْاُوْلٰی","ur":"اور آخرت او ردنیا ہماری ہی چیزیں ہیں","en":"And indeed, to Us belongs the Hereafter and the first [life]."},{"n":14,"ar":"فَاَنْذَرْتُكُمْ نَارًا تَلَظّٰی ۟ۚ","ur":"سو میں نے تم کو بھڑکتی آگ سے متنبہ کر دیا","en":"So I have warned you of a Fire which is blazing."},{"n":15,"ar":"لَا یَصْلٰىهَاۤ اِلَّا الْاَشْقَی","ur":"اس میں وہی داخل ہو گا جو بڑا بدبخت ہے","en":"None will [enter to] burn therein except the most wretched one."},{"n":16,"ar":"الَّذِیْ كَذَّبَ وَتَوَلّٰی","ur":"جس نے جھٹلایا اور منہ پھیرا","en":"Who had denied and turned away."},{"n":17,"ar":"وَسَیُجَنَّبُهَا الْاَتْقَی","ur":"اور جو بڑا پرہیزگار ہے وہ (اس سے) بچا لیا جائے گا","en":"But the righteous one will avoid it -"},{"n":18,"ar":"الَّذِیْ یُؤْتِیْ مَالَهٗ یَتَزَكّٰی ۟ۚ","ur":"جو مال دیتا ہے تاکہ پاک ہو","en":"[He] who gives [from] his wealth to purify himself"},{"n":19,"ar":"وَمَا لِاَحَدٍ عِنْدَهٗ مِنْ نِّعْمَةٍ تُجْزٰۤی","ur":"اور (اس لیے) نہیں (دیتا کہ) اس پر کسی کا احسان (ہے) جس کا وہ بدلہ اتارتا ہے","en":"And not [giving] for anyone who has [done him] a favor to be rewarded"},{"n":20,"ar":"اِلَّا ابْتِغَآءَ وَجْهِ رَبِّهِ الْاَعْلٰی ۟ۚ","ur":"بلکہ اپنے خداوند اعلیٰ کی رضامندی حاصل کرنے کے لیے دیتا ہے","en":"But only seeking the countenance of his Lord, Most High."},{"n":21,"ar":"وَلَسَوْفَ یَرْضٰی ۟۠","ur":"اور وہ عنقریب خوش ہو جائے گا","en":"And he is going to be satisfied."}]}
+{
+  "id": 92,
+  "name": "Al-Layl",
+  "arabic": "الليل",
+  "translit": "Al-Layl",
+  "place": "makkah",
+  "verses": 21,
+  "order": 9,
+  "page": 540,
+  "ayahs": [
+    {
+      "n": 1,
+      "ar": "وَالَّيْلِ اِذَا يَغْشٰی",
+      "ur": "رات کی قسم جب (دن کو) چھپالے",
+      "en": "By the night when it covers"
+    },
+    {
+      "n": 2,
+      "ar": "وَالنَّهَارِ اِذَا تَجَلّٰی",
+      "ur": "اور دن کی قسم جب چمک اٹھے",
+      "en": "And [by] the day when it appears"
+    },
+    {
+      "n": 3,
+      "ar": "وَمَا خَلَقَ الذَّكَرَ وَالْاُ",
+      "ur": "اور اس (ذات) کی قسم جس نے نر اور مادہ پیدا کیے",
+      "en": "And [by] He who created the male and female,"
+    },
+    {
+      "n": 4,
+      "ar": "اِنَّ سَعْيَكُمْ لَشَتّٰی",
+      "ur": "کہ تم لوگوں کی کوششں طرح طرح کی ہے",
+      "en": "Indeed, your efforts are diverse."
+    },
+    {
+      "n": 5,
+      "ar": "فَاَمَّا مَنْ اَعْطٰی وَاتَّقٰی",
+      "ur": "تو جس نے (خدا کے رستے میں مال) دیا اور پرہیز گاری کی",
+      "en": "As for he who gives and fears Allah"
+    },
+    {
+      "n": 6,
+      "ar": "وَصَدَّقَ بِالْحُسْنٰی",
+      "ur": "اور نیک بات کو سچ جانا",
+      "en": "And believes in the best [reward],"
+    },
+    {
+      "n": 7,
+      "ar": "فَسَنُيَسِّرُهٗ لِلْيُسْرٰی",
+      "ur": "اس کو ہم آسان طریقے کی توفیق دیں گے",
+      "en": "We will ease him toward ease."
+    },
+    {
+      "n": 8,
+      "ar": "وَاَمَّا مَنْ بَخِلَ وَاسْتَغْنٰی",
+      "ur": "اور جس نے بخل کیا اور بےپروا بنا رہا",
+      "en": "But as for he who withholds and considers himself free of need"
+    },
+    {
+      "n": 9,
+      "ar": "وَكَذَّبَ بِالْحُسْنٰی",
+      "ur": "اور نیک بات کو جھوٹ سمجھا",
+      "en": "And denies the best [reward],"
+    },
+    {
+      "n": 10,
+      "ar": "فَسَنُيَسِّرُهٗ لِلْعُسْرٰی",
+      "ur": "اسے سختی میں پہنچائیں گے",
+      "en": "We will ease him toward difficulty."
+    },
+    {
+      "n": 11,
+      "ar": "وَمَا يُغْنِیْ عَنْهُ مَالُهٗۤ اِذَا تَرَدّٰی",
+      "ur": "اور جب وہ (دوزخ کے گڑھے میں) گرے گا تو اس کا مال اس کے کچھ کام نہ آئے گا",
+      "en": "And what will his wealth avail him when he falls?"
+    },
+    {
+      "n": 12,
+      "ar": "اِنَّ عَلَيْنَا لَلْهُدٰی ۟ؗۖ",
+      "ur": "ہمیں تو راہ دکھا دینا ہے",
+      "en": "Indeed, [incumbent] upon Us is guidance."
+    },
+    {
+      "n": 13,
+      "ar": "وَاِنَّ لَنَا لَلْاٰخِرَةَ وَالْاُوْلٰی",
+      "ur": "اور آخرت او ردنیا ہماری ہی چیزیں ہیں",
+      "en": "And indeed, to Us belongs the Hereafter and the first [life]."
+    },
+    {
+      "n": 14,
+      "ar": "فَاَنْذَرْتُكُمْ نَارًا تَلَظّٰی ۟ۚ",
+      "ur": "سو میں نے تم کو بھڑکتی آگ سے متنبہ کر دیا",
+      "en": "So I have warned you of a Fire which is blazing."
+    },
+    {
+      "n": 15,
+      "ar": "لَا يَصْلٰيهَاۤ اِلَّا الْاَشْقَی",
+      "ur": "اس میں وہی داخل ہو گا جو بڑا بدبخت ہے",
+      "en": "None will [enter to] burn therein except the most wretched one."
+    },
+    {
+      "n": 16,
+      "ar": "الَّذِیْ كَذَّبَ وَتَوَلّٰی",
+      "ur": "جس نے جھٹلایا اور منہ پھیرا",
+      "en": "Who had denied and turned away."
+    },
+    {
+      "n": 17,
+      "ar": "وَسَيُجَنَّبُهَا الْاَتْقَی",
+      "ur": "اور جو بڑا پرہیزگار ہے وہ (اس سے) بچا لیا جائے گا",
+      "en": "But the righteous one will avoid it -"
+    },
+    {
+      "n": 18,
+      "ar": "الَّذِیْ يُؤْتِیْ مَالَهٗ يَتَزَكّٰی ۟ۚ",
+      "ur": "جو مال دیتا ہے تاکہ پاک ہو",
+      "en": "[He] who gives [from] his wealth to purify himself"
+    },
+    {
+      "n": 19,
+      "ar": "وَمَا لِاَحَدٍ عِنْدَهٗ مِنْ نِّعْمَةٍ تُجْزٰۤی",
+      "ur": "اور (اس لیے) نہیں (دیتا کہ) اس پر کسی کا احسان (ہے) جس کا وہ بدلہ اتارتا ہے",
+      "en": "And not [giving] for anyone who has [done him] a favor to be rewarded"
+    },
+    {
+      "n": 20,
+      "ar": "اِلَّا ابْتِغَآءَ وَجْهِ رَبِّهِ الْاَعْلٰی ۟ۚ",
+      "ur": "بلکہ اپنے خداوند اعلیٰ کی رضامندی حاصل کرنے کے لیے دیتا ہے",
+      "en": "But only seeking the countenance of his Lord, Most High."
+    },
+    {
+      "n": 21,
+      "ar": "وَلَسَوْفَ يَرْضٰی ۟۠",
+      "ur": "اور وہ عنقریب خوش ہو جائے گا",
+      "en": "And he is going to be satisfied."
+    }
+  ]
+}

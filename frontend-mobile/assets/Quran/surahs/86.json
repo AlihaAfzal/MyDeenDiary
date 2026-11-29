@@ -1,1 +1,114 @@
-{"id":86,"name":"At-Tariq","arabic":"الطارق","translit":"Aţ-Ţāriq","place":"makkah","verses":17,"order":36,"page":536,"ayahs":[{"n":1,"ar":"وَالسَّمَآءِ وَالطَّارِقِ","ur":"آسمان اور رات کے وقت آنے والے کی قسم","en":"By the sky and the night comer -"},{"n":2,"ar":"وَمَاۤ اَدْرٰىكَ مَا الطَّارِقُ","ur":"اور تم کو کیا معلوم کہ رات کے وقت آنے والا کیا ہے","en":"And what can make you know what is the night comer?"},{"n":3,"ar":"النَّجْمُ الثَّاقِبُ","ur":"وہ تارا ہے چمکنے والا","en":"It is the piercing star -"},{"n":4,"ar":"اِنْ كُلُّ نَفْسٍ لَّمَّا عَلَیْهَا حَافِظٌ","ur":"کہ کوئی متنفس نہیں جس پر نگہبان مقرر نہیں","en":"There is no soul but that it has over it a protector."},{"n":5,"ar":"فَلْیَنْظُرِ الْاِنْسَانُ مِمَّ خُلِقَ","ur":"تو انسان کو دیکھنا چاہئے کہ وہ کاہے سے پیدا ہوا ہے","en":"So let man observe from what he was created."},{"n":6,"ar":"خُلِقَ مِنْ مَّآءٍ دَافِقٍ","ur":"وہ اچھلتے ہوئے پانی سے پیدا ہوا ہے","en":"He was created from a fluid, ejected,"},{"n":7,"ar":"یَّخْرُجُ مِنْ بَیْنِ الصُّلْبِ وَالتَّرَآىِٕبِ","ur":"جو پیٹھ اور سینے کے بیچ میں سے نکلتا ہے","en":"Emerging from between the backbone and the ribs."},{"n":8,"ar":"اِنَّهٗ عَلٰی رَجْعِهٖ لَقَادِرٌ","ur":"بےشک خدا اس کے اعادے (یعنی پھر پیدا کرنے) پر قادر ہے","en":"Indeed, Allah, to return him [to life], is Able."},{"n":9,"ar":"یَوْمَ تُبْلَی السَّرَآىِٕرُ","ur":"جس دن دلوں کے بھید جانچے جائیں گے","en":"The Day when secrets will be put on trial,"},{"n":10,"ar":"فَمَا لَهٗ مِنْ قُوَّةٍ وَّلَا نَاصِرٍ","ur":"تو انسان کی کچھ پیش نہ چل سکے گی اور نہ کوئی اس کا مددگار ہو گا","en":"Then man will have no power or any helper."},{"n":11,"ar":"وَالسَّمَآءِ ذَاتِ الرَّجْعِ","ur":"آسمان کی قسم جو مینہ برساتا ہے","en":"By the sky which returns [rain]"},{"n":12,"ar":"وَالْاَرْضِ ذَاتِ الصَّدْعِ","ur":"اور زمین کی قسم جو پھٹ جاتی ہے","en":"And [by] the earth which cracks open,"},{"n":13,"ar":"اِنَّهٗ لَقَوْلٌ فَصْلٌ","ur":"کہ یہ کلام (حق کو باطل سے) جدا کرنے والا ہے","en":"Indeed, the Qur'an is a decisive statement,"},{"n":14,"ar":"وَّمَا هُوَ بِالْهَزْلِ","ur":"اور بیہودہ بات نہیں ہے","en":"And it is not amusement."},{"n":15,"ar":"اِنَّهُمْ یَكِیْدُوْنَ كَیْدًا","ur":"یہ لوگ تو اپنی تدبیروں میں لگ رہے ہیں","en":"Indeed, they are planning a plan,"},{"n":16,"ar":"وَّاَكِیْدُ كَیْدًا ۟ۚۖ","ur":"اور ہم اپنی تدبیر کر رہے ہیں","en":"But I am planning a plan."},{"n":17,"ar":"فَمَهِّلِ الْكٰفِرِیْنَ اَمْهِلْهُمْ رُوَیْدًا ۟۠","ur":"تو تم کافروں کو مہلت دو بس چند روز ہی مہلت دو","en":"So allow time for the disbelievers. Leave them awhile."}]}
+{
+  "id": 86,
+  "name": "At-Tariq",
+  "arabic": "الطارق",
+  "translit": "Aţ-Ţāriq",
+  "place": "makkah",
+  "verses": 17,
+  "order": 36,
+  "page": 536,
+  "ayahs": [
+    {
+      "n": 1,
+      "ar": "وَالسَّمَآءِ وَالطَّارِقِ",
+      "ur": "آسمان اور رات کے وقت آنے والے کی قسم",
+      "en": "By the sky and the night comer -"
+    },
+    {
+      "n": 2,
+      "ar": "وَمَاۤ اَدْرٰيكَ مَا الطَّارِقُ",
+      "ur": "اور تم کو کیا معلوم کہ رات کے وقت آنے والا کیا ہے",
+      "en": "And what can make you know what is the night comer?"
+    },
+    {
+      "n": 3,
+      "ar": "النَّجْمُ الثَّاقِبُ",
+      "ur": "وہ تارا ہے چمکنے والا",
+      "en": "It is the piercing star -"
+    },
+    {
+      "n": 4,
+      "ar": "اِنْ كُلُّ نَفْسٍ لَّمَّا عَلَيْهَا حَافِظٌ",
+      "ur": "کہ کوئی متنفس نہیں جس پر نگہبان مقرر نہیں",
+      "en": "There is no soul but that it has over it a protector."
+    },
+    {
+      "n": 5,
+      "ar": "فَلْيَنْظُرِ الْاِنْسَانُ مِمَّ خُلِقَ",
+      "ur": "تو انسان کو دیکھنا چاہئے کہ وہ کاہے سے پیدا ہوا ہے",
+      "en": "So let man observe from what he was created."
+    },
+    {
+      "n": 6,
+      "ar": "خُلِقَ مِنْ مَّآءٍ دَافِقٍ",
+      "ur": "وہ اچھلتے ہوئے پانی سے پیدا ہوا ہے",
+      "en": "He was created from a fluid, ejected,"
+    },
+    {
+      "n": 7,
+      "ar": "يَّخْرُجُ مِنْ بَيْنِ الصُّلْبِ وَالتَّرَآيِٕبِ",
+      "ur": "جو پیٹھ اور سینے کے بیچ میں سے نکلتا ہے",
+      "en": "Emerging from between the backbone and the ribs."
+    },
+    {
+      "n": 8,
+      "ar": "اِنَّهٗ عَلٰی رَجْعِهٖ لَقَادِرٌ",
+      "ur": "بےشک خدا اس کے اعادے (یعنی پھر پیدا کرنے) پر قادر ہے",
+      "en": "Indeed, Allah, to return him [to life], is Able."
+    },
+    {
+      "n": 9,
+      "ar": "يَوْمَ تُبْلَی السَّرَآيِٕرُ",
+      "ur": "جس دن دلوں کے بھید جانچے جائیں گے",
+      "en": "The Day when secrets will be put on trial,"
+    },
+    {
+      "n": 10,
+      "ar": "فَمَا لَهٗ مِنْ قُوَّةٍ وَّلَا نَاصِرٍ",
+      "ur": "تو انسان کی کچھ پیش نہ چل سکے گی اور نہ کوئی اس کا مددگار ہو گا",
+      "en": "Then man will have no power or any helper."
+    },
+    {
+      "n": 11,
+      "ar": "وَالسَّمَآءِ ذَاتِ الرَّجْعِ",
+      "ur": "آسمان کی قسم جو مینہ برساتا ہے",
+      "en": "By the sky which returns [rain]"
+    },
+    {
+      "n": 12,
+      "ar": "وَالْاَرْضِ ذَاتِ الصَّدْعِ",
+      "ur": "اور زمین کی قسم جو پھٹ جاتی ہے",
+      "en": "And [by] the earth which cracks open,"
+    },
+    {
+      "n": 13,
+      "ar": "اِنَّهٗ لَقَوْلٌ فَصْلٌ",
+      "ur": "کہ یہ کلام (حق کو باطل سے) جدا کرنے والا ہے",
+      "en": "Indeed, the Qur'an is a decisive statement,"
+    },
+    {
+      "n": 14,
+      "ar": "وَّمَا هُوَ بِالْهَزْلِ",
+      "ur": "اور بیہودہ بات نہیں ہے",
+      "en": "And it is not amusement."
+    },
+    {
+      "n": 15,
+      "ar": "اِنَّهُمْ يَكِيْدُوْنَ كَيْدًا",
+      "ur": "یہ لوگ تو اپنی تدبیروں میں لگ رہے ہیں",
+      "en": "Indeed, they are planning a plan,"
+    },
+    {
+      "n": 16,
+      "ar": "وَّاَكِيْدُ كَيْدًا ۟ۚۖ",
+      "ur": "اور ہم اپنی تدبیر کر رہے ہیں",
+      "en": "But I am planning a plan."
+    },
+    {
+      "n": 17,
+      "ar": "فَمَهِّلِ الْكٰفِرِيْنَ اَمْهِلْهُمْ رُوَيْدًا ۟۠",
+      "ur": "تو تم کافروں کو مہلت دو بس چند روز ہی مہلت دو",
+      "en": "So allow time for the disbelievers. Leave them awhile."
+    }
+  ]
+}

@@ -1,1 +1,66 @@
-{"id":104,"name":"Al-Humazah","arabic":"الهمزة","translit":"Al-Humazah","place":"makkah","verses":9,"order":32,"page":545,"ayahs":[{"n":1,"ar":"وَیْلٌ لِّكُلِّ هُمَزَةٍ لُّمَزَةِ","ur":"ہر طعن آمیز اشارتیں کرنے والے چغل خور کی خرابی ہے","en":"Woe to every scorner and mocker"},{"n":2,"ar":"لَّذِیْ جَمَعَ مَالًا وَّعَدَّدَهٗ","ur":"جو مال جمع کرتا اور اس کو گن گن کر رکھتا ہے","en":"Who collects wealth and [continuously] counts it."},{"n":3,"ar":"یَحْسَبُ اَنَّ مَالَهٗۤ اَخْلَدَهٗ ۟ۚ","ur":"(اور) خیال کرتا ہے کہ اس کا مال اس کی ہمیشہ کی زندگی کا موجب ہو گا","en":"He thinks that his wealth will make him immortal."},{"n":4,"ar":"كَلَّا لَیُنْۢبَذَنَّ فِی الْحُطَمَةِ ۟ؗۖ","ur":"ہر گز نہیں وہ ضرور حطمہ میں ڈالا جائے گا","en":"No! He will surely be thrown into the Crusher."},{"n":5,"ar":"وَمَاۤ اَدْرٰىكَ مَا الْحُطَمَةُ","ur":"اور تم کیا سمجھے حطمہ کیا ہے؟","en":"And what can make you know what is the Crusher?"},{"n":6,"ar":"نَارُ اللّٰهِ الْمُوْقَدَةُ","ur":"وہ خدا کی بھڑکائی ہوئی آگ ہے","en":"It is the fire of Allah, [eternally] fueled,"},{"n":7,"ar":"الَّتِیْ تَطَّلِعُ عَلَی الْاَفْـِٕدَةِ","ur":"جو دلوں پر جا لپٹے گی","en":"Which mounts directed at the hearts."},{"n":8,"ar":"اِنَّهَا عَلَیْهِمْ مُّؤْصَدَةٌ","ur":"(اور) وہ اس میں بند کر دیئے جائیں گے","en":"Indeed, Hellfire will be closed down upon them"},{"n":9,"ar":"فِیْ عَمَدٍ مُّمَدَّدَةٍ ۟۠","ur":"(یعنی آگ کے) لمبے لمبے ستونوں میں","en":"In extended columns."}]}
+{
+  "id": 104,
+  "name": "Al-Humazah",
+  "arabic": "الهمزة",
+  "translit": "Al-Humazah",
+  "place": "makkah",
+  "verses": 9,
+  "order": 32,
+  "page": 545,
+  "ayahs": [
+    {
+      "n": 1,
+      "ar": "وَيْلٌ لِّكُلِّ هُمَزَةٍ لُّمَزَةِ",
+      "ur": "ہر طعن آمیز اشارتیں کرنے والے چغل خور کی خرابی ہے",
+      "en": "Woe to every scorner and mocker"
+    },
+    {
+      "n": 2,
+      "ar": "لَّذِیْ جَمَعَ مَالًا وَّعَدَّدَهٗ",
+      "ur": "جو مال جمع کرتا اور اس کو گن گن کر رکھتا ہے",
+      "en": "Who collects wealth and [continuously] counts it."
+    },
+    {
+      "n": 3,
+      "ar": "يَحْسَبُ اَنَّ مَالَهٗۤ اَخْلَدَهٗ ۟ۚ",
+      "ur": "(اور) خیال کرتا ہے کہ اس کا مال اس کی ہمیشہ کی زندگی کا موجب ہو گا",
+      "en": "He thinks that his wealth will make him immortal."
+    },
+    {
+      "n": 4,
+      "ar": "كَلَّا لَيُنْۢبَذَنَّ فِی الْحُطَمَةِ ۟ؗۖ",
+      "ur": "ہر گز نہیں وہ ضرور حطمہ میں ڈالا جائے گا",
+      "en": "No! He will surely be thrown into the Crusher."
+    },
+    {
+      "n": 5,
+      "ar": "وَمَاۤ اَدْرٰيكَ مَا الْحُطَمَةُ",
+      "ur": "اور تم کیا سمجھے حطمہ کیا ہے؟",
+      "en": "And what can make you know what is the Crusher?"
+    },
+    {
+      "n": 6,
+      "ar": "نَارُ اللّٰهِ الْمُوْقَدَةُ",
+      "ur": "وہ خدا کی بھڑکائی ہوئی آگ ہے",
+      "en": "It is the fire of Allah, [eternally] fueled,"
+    },
+    {
+      "n": 7,
+      "ar": "الَّتِیْ تَطَّلِعُ عَلَی الْاَفْـِٕدَةِ",
+      "ur": "جو دلوں پر جا لپٹے گی",
+      "en": "Which mounts directed at the hearts."
+    },
+    {
+      "n": 8,
+      "ar": "اِنَّهَا عَلَيْهِمْ مُّؤْصَدَةٌ",
+      "ur": "(اور) وہ اس میں بند کر دیئے جائیں گے",
+      "en": "Indeed, Hellfire will be closed down upon them"
+    },
+    {
+      "n": 9,
+      "ar": "فِیْ عَمَدٍ مُّمَدَّدَةٍ ۟۠",
+      "ur": "(یعنی آگ کے) لمبے لمبے ستونوں میں",
+      "en": "In extended columns."
+    }
+  ]
+}

@@ -1,1 +1,78 @@
-{"id":101,"name":"Al-Qari'ah","arabic":"القارعة","translit":"Al-Qāri`ah","place":"makkah","verses":11,"order":30,"page":544,"ayahs":[{"n":1,"ar":"اَلْقَارِعَةُ","ur":"کھڑ کھڑانے والی","en":"The Striking Calamity -"},{"n":2,"ar":"مَا الْقَارِعَةُ ۟ۚ","ur":"کھڑ کھڑانے والی کیا ہے؟","en":"What is the Striking Calamity?"},{"n":3,"ar":"وَمَاۤ اَدْرٰىكَ مَا الْقَارِعَةُ","ur":"اور تم کیا جانوں کھڑ کھڑانے والی کیا ہے؟","en":"And what can make you know what is the Striking Calamity?"},{"n":4,"ar":"یَوْمَ یَكُوْنُ النَّاسُ كَالْفَرَاشِ الْمَبْثُوْثِ","ur":"(وہ قیامت ہے) جس دن لوگ ایسے ہوں گے جیسے بکھرے ہوئے پتنگے","en":"It is the Day when people will be like moths, dispersed,"},{"n":5,"ar":"وَتَكُوْنُ الْجِبَالُ كَالْعِهْنِ الْمَنْفُوْشِ","ur":"اور پہاڑ ایسے ہو جائیں گے جیسے دھنکی ہوئی رنگ برنگ کی اون","en":"And the mountains will be like wool, fluffed up."},{"n":6,"ar":"فَاَمَّا مَنْ ثَقُلَتْ مَوَازِیْنُهٗ","ur":"تو جس کے (اعمال کے) وزن بھاری نکلیں گے","en":"Then as for one whose scales are heavy [with good deeds],"},{"n":7,"ar":"فَهُوَ فِیْ عِیْشَةٍ رَّاضِیَةٍ","ur":"وہ دل پسند عیش میں ہو گا","en":"He will be in a pleasant life."},{"n":8,"ar":"وَاَمَّا مَنْ خَفَّتْ مَوَازِیْنُهٗ","ur":"اور جس کے وزن ہلکے نکلیں گے","en":"But as for one whose scales are light,"},{"n":9,"ar":"فَاُمُّهٗ هَاوِیَةٌ","ur":"اس کا مرجع ہاویہ ہے","en":"His refuge will be an abyss."},{"n":10,"ar":"وَمَاۤ اَدْرٰىكَ مَا هِیَهْ","ur":"اور تم کیا سمجھے کہ ہاویہ کیا چیز ہے؟","en":"And what can make you know what that is?"},{"n":11,"ar":"نَارٌ حَامِیَةٌ ۟۠","ur":"دہکتی ہوئی آگ ہے","en":"It is a Fire, intensely hot."}]}
+{
+  "id": 101,
+  "name": "Al-Qari'ah",
+  "arabic": "القارعة",
+  "translit": "Al-Qāri`ah",
+  "place": "makkah",
+  "verses": 11,
+  "order": 30,
+  "page": 544,
+  "ayahs": [
+    {
+      "n": 1,
+      "ar": "اَلْقَارِعَةُ",
+      "ur": "کھڑ کھڑانے والی",
+      "en": "The Striking Calamity -"
+    },
+    {
+      "n": 2,
+      "ar": "مَا الْقَارِعَةُ ۟ۚ",
+      "ur": "کھڑ کھڑانے والی کیا ہے؟",
+      "en": "What is the Striking Calamity?"
+    },
+    {
+      "n": 3,
+      "ar": "وَمَاۤ اَدْرٰيكَ مَا الْقَارِعَةُ",
+      "ur": "اور تم کیا جانوں کھڑ کھڑانے والی کیا ہے؟",
+      "en": "And what can make you know what is the Striking Calamity?"
+    },
+    {
+      "n": 4,
+      "ar": "يَوْمَ يَكُوْنُ النَّاسُ كَالْفَرَاشِ الْمَبْثُوْثِ",
+      "ur": "(وہ قیامت ہے) جس دن لوگ ایسے ہوں گے جیسے بکھرے ہوئے پتنگے",
+      "en": "It is the Day when people will be like moths, dispersed,"
+    },
+    {
+      "n": 5,
+      "ar": "وَتَكُوْنُ الْجِبَالُ كَالْعِهْنِ الْمَنْفُوْشِ",
+      "ur": "اور پہاڑ ایسے ہو جائیں گے جیسے دھنکی ہوئی رنگ برنگ کی اون",
+      "en": "And the mountains will be like wool, fluffed up."
+    },
+    {
+      "n": 6,
+      "ar": "فَاَمَّا مَنْ ثَقُلَتْ مَوَازِيْنُهٗ",
+      "ur": "تو جس کے (اعمال کے) وزن بھاری نکلیں گے",
+      "en": "Then as for one whose scales are heavy [with good deeds],"
+    },
+    {
+      "n": 7,
+      "ar": "فَهُوَ فِیْ عِيْشَةٍ رَّاضِيَةٍ",
+      "ur": "وہ دل پسند عیش میں ہو گا",
+      "en": "He will be in a pleasant life."
+    },
+    {
+      "n": 8,
+      "ar": "وَاَمَّا مَنْ خَفَّتْ مَوَازِيْنُهٗ",
+      "ur": "اور جس کے وزن ہلکے نکلیں گے",
+      "en": "But as for one whose scales are light,"
+    },
+    {
+      "n": 9,
+      "ar": "فَاُمُّهٗ هَاوِيَةٌ",
+      "ur": "اس کا مرجع ہاویہ ہے",
+      "en": "His refuge will be an abyss."
+    },
+    {
+      "n": 10,
+      "ar": "وَمَاۤ اَدْرٰيكَ مَا هِيَهْ",
+      "ur": "اور تم کیا سمجھے کہ ہاویہ کیا چیز ہے؟",
+      "en": "And what can make you know what that is?"
+    },
+    {
+      "n": 11,
+      "ar": "نَارٌ حَامِيَةٌ ۟۠",
+      "ur": "دہکتی ہوئی آگ ہے",
+      "en": "It is a Fire, intensely hot."
+    }
+  ]
+}

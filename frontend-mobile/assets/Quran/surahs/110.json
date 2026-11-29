@@ -1,1 +1,30 @@
-{"id":110,"name":"An-Nasr","arabic":"النصر","translit":"An-Naşr","place":"madinah","verses":3,"order":114,"page":547,"ayahs":[{"n":1,"ar":"اِذَا جَآءَ نَصْرُ اللّٰهِ وَالْفَتْحُ","ur":"جب خدا کی مدد آ پہنچی اور فتح (حاصل ہو گئی)","en":"When the victory of Allah has come and the conquest,"},{"n":2,"ar":"وَرَاَیْتَ النَّاسَ یَدْخُلُوْنَ فِیْ دِیْنِ اللّٰهِ اَفْوَاجًا","ur":"اور تم نے دیکھ لیا کہ لوگ غول کے غول خدا کے دین میں داخل ہو رہے ہیں","en":"And you see the people entering into the religion of Allah in multitudes,"},{"n":3,"ar":"فَسَبِّحْ بِحَمْدِ رَبِّكَ وَاسْتَغْفِرْهُ ؔؕ اِنَّهٗ كَانَ تَوَّابًا ۟۠","ur":"تو اپنے پروردگار کی تعریف کے ساتھ تسبیح کرو اور اس سے مغفرت مانگو، بے شک وہ معاف کرنے والا ہے","en":"Then exalt [Him] with praise of your Lord and ask forgiveness of Him. Indeed, He is ever Accepting of repentance."}]}
+{
+  "id": 110,
+  "name": "An-Nasr",
+  "arabic": "النصر",
+  "translit": "An-Naşr",
+  "place": "madinah",
+  "verses": 3,
+  "order": 114,
+  "page": 547,
+  "ayahs": [
+    {
+      "n": 1,
+      "ar": "اِذَا جَآءَ نَصْرُ اللّٰهِ وَالْفَتْحُ",
+      "ur": "جب خدا کی مدد آ پہنچی اور فتح (حاصل ہو گئی)",
+      "en": "When the victory of Allah has come and the conquest,"
+    },
+    {
+      "n": 2,
+      "ar": "وَرَاَيْتَ النَّاسَ يَدْخُلُوْنَ فِیْ دِيْنِ اللّٰهِ اَفْوَاجًا",
+      "ur": "اور تم نے دیکھ لیا کہ لوگ غول کے غول خدا کے دین میں داخل ہو رہے ہیں",
+      "en": "And you see the people entering into the religion of Allah in multitudes,"
+    },
+    {
+      "n": 3,
+      "ar": "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَاسْتَغْفِرْهُ ؔؕ اِنَّهٗ كَانَ تَوَّابًا ۟۠",
+      "ur": "تو اپنے پروردگار کی تعریف کے ساتھ تسبیح کرو اور اس سے مغفرت مانگو، بے شک وہ معاف کرنے والا ہے",
+      "en": "Then exalt [Him] with praise of your Lord and ask forgiveness of Him. Indeed, He is ever Accepting of repentance."
+    }
+  ]
+}

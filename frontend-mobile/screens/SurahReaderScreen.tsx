@@ -47,6 +47,7 @@ import {
     QuranTextStyle,
     DEFAULT_QURAN_SETTINGS,
     QuranBookmarkItem,
+    normalizeQuranArabicText,
 } from '../services/quranDataService';
 import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
 
@@ -378,7 +379,7 @@ export default function SurahReaderScreen() {
                                 },
                             ]}
                         >
-                            {item.ar}
+                            {normalizeQuranArabicText(item.ar)}
                             <AyahMarker
                                 verseNumber={item.n}
                                 size={Math.round(settings.fontSize * 0.95)}
@@ -521,7 +522,7 @@ export default function SurahReaderScreen() {
                         },
                     ]}
                 >
-                    {item.ar}
+                    {normalizeQuranArabicText(item.ar)}
                     <AyahMarker
                         verseNumber={item.n}
                         size={Math.round(settings.fontSize * 0.95)}
@@ -747,7 +748,7 @@ export default function SurahReaderScreen() {
                                     fontSize: settings.fontSize,
                                     lineHeight: Math.round(settings.fontSize * 2.3),
                                     color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
-                                    textAlign: Platform.OS === 'ios' ? 'justify' : 'right',
+                                    textAlign: 'justify',
                                     writingDirection: 'rtl',
                                 },
                             ]}
@@ -765,7 +766,7 @@ export default function SurahReaderScreen() {
                                             ]}
                                             onPress={() => handleToggleBookmark(item)}
                                         >
-                                            {item.ar}
+                                            {normalizeQuranArabicText(item.ar)}
                                         </Text>
                                         <AyahMarker
                                             verseNumber={item.n}
@@ -1353,7 +1354,7 @@ const styles = StyleSheet.create({
         writingDirection: 'rtl',
     },
     mushafScrollContent: {
-        paddingHorizontal: 16,
+        paddingHorizontal: 12,
         paddingTop: 12,
         paddingBottom: 40,
     },
@@ -1370,7 +1371,7 @@ const styles = StyleSheet.create({
         elevation: 3,
     },
     continuousMushafText: {
-        textAlign: 'right',
+        textAlign: 'justify',
         writingDirection: 'rtl',
         includeFontPadding: false,
     },
