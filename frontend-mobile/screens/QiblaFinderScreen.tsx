@@ -194,10 +194,10 @@ export default function QiblaFinderScreen({ navigation }: any) {
     };
 
     const applySavedOrFallbackCity = async () => {
-        const savedCity = (await AsyncStorage.getItem('prayerCity')) || 'Karachi';
+        const savedCity = (await AsyncStorage.getItem('prayerCity')) || (await AsyncStorage.getItem('prayerLocationCity')) || 'Rawalpindi';
         const match = QIBLA_PRESET_CITIES.find(
             (c) => c.nameEn.toLowerCase() === savedCity.toLowerCase()
-        ) || QIBLA_PRESET_CITIES[0];
+        ) || QIBLA_PRESET_CITIES.find((c) => c.nameEn === 'Rawalpindi') || QIBLA_PRESET_CITIES[0];
 
         setLocationName(match.nameEn);
         setUserCoords({

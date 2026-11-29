@@ -428,6 +428,109 @@ export async function recordAppMissedPrayersForDate(
 }
 
 /**
+ * Synchronize a prayer's prayed/missed state from the Monthly Log directly to Qaza counts.
+ * If isPrayed is true, removes the prayer from App-Tracked Missed Qaza.
+ * If isPrayed is false (and not exempt and post-install date), registers the prayer as Missed Qaza.
+ */
+export async function syncPrayerMissedStatusForDate(
+    dateStr: string,
+    prayerKey: QazaPrayerKey,
+    isPrayed: boolean,
+    email?: string | null
+): Promise<QazaCalculationsResult> {
+    const emailKey = getEmailKey(email);
+    const creationDateStr = await getAccountCreationDate(email);
+
+    // Strictly ignore dates prior to user account registration
+    if (dateStr < creationDateStr) {
+        return calculateQazaStats(email);
+    }
+
+    const { appMissedDates, exemptDates } = await loadRawQazaRecords(email);
+    const isExempt = !!exemptDates[dateStr]?.includes(prayerKey);
+
+    const currentMissedForDate = new Set<QazaPrayerKey>(appMissedDates[dateStr] || []);
+
+    if (isPrayed || isExempt) {
+        // Prayer is prayed or exempt: remove from missed
+        currentMissedForDate.delete(prayerKey);
+    } else {
+        // Prayer is unprayed/missed: add to missed
+        currentMissedForDate.add(prayerKey);
+    }
+
+    const updatedMissedDates = {
+        ...appMissedDates,
+        [dateStr]: Array.from(currentMissedForDate),
+    };
+
+    await AsyncStorage.setItem(getAppMissedQazaKey(emailKey), JSON.stringify(updatedMissedDates));
+
+    const updatedStats = await calculateQazaStats(email);
+    await syncLegacyQazaCounts(updatedStats, emailKey);
+    return updatedStats;
+}
+
+/**
+ * Scans past dates of a month (since account creation date up to yesterday)
+ * and ensures all unprayed and non-exempt prayers in the monthly matrix are recorded
+ * as App-Tracked Missed Qaza, keeping Monthly Log and Qaza screen 100% in sync.
+ */
+export async function syncMonthMissedPrayersToQaza(
+    matrix: Record<string, boolean>,
+    year: number,
+    month: number, // 0-indexed month
+    email?: string | null
+): Promise<QazaCalculationsResult> {
+    const emailKey = getEmailKey(email);
+    const creationDateStr = await getAccountCreationDate(email);
+    const todayStr = getLocalDateStr();
+    const daysInMonthCount = new Date(year, month + 1, 0).getDate();
+
+    const { appMissedDates, exemptDates } = await loadRawQazaRecords(email);
+    const updatedMissedDates = { ...appMissedDates };
+    let hasChanges = false;
+
+    const prayersToTrack: QazaPrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+    for (let d = 1; d <= daysInMonthCount; d++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+        // Strictly ignore dates prior to creation date or future dates
+        if (dateStr < creationDateStr || dateStr >= todayStr) {
+            continue;
+        }
+
+        const existingMisses = new Set<QazaPrayerKey>(updatedMissedDates[dateStr] || []);
+        const originalCount = existingMisses.size;
+
+        prayersToTrack.forEach((pKey) => {
+            const isChecked = !!matrix[`${pKey}_${d}`];
+            const isExempt = !!matrix[`${pKey}_exempt_${d}`] || (exemptDates[dateStr]?.includes(pKey) ?? false);
+
+            if (isChecked || isExempt) {
+                existingMisses.delete(pKey);
+            } else {
+                existingMisses.add(pKey);
+            }
+        });
+
+        if (existingMisses.size !== originalCount || !updatedMissedDates[dateStr]) {
+            updatedMissedDates[dateStr] = Array.from(existingMisses);
+            hasChanges = true;
+        }
+    }
+
+    if (hasChanges) {
+        await AsyncStorage.setItem(getAppMissedQazaKey(emailKey), JSON.stringify(updatedMissedDates));
+    }
+
+    const updatedStats = await calculateQazaStats(email);
+    await syncLegacyQazaCounts(updatedStats, emailKey);
+    return updatedStats;
+}
+
+/**
  * Record exempt status for a date or prayer list
  */
 export async function recordExemptPrayersForDate(

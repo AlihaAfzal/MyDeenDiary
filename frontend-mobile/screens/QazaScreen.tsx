@@ -24,6 +24,7 @@ import { API_BASE_URL } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
+import WalkthroughModal from '../components/WalkthroughModal';
 import {
     calculateQazaStats,
     isWitrOptional,
@@ -107,6 +108,7 @@ export default function QazaScreen({ navigation }: any) {
     const [userEmail, setUserEmail] = useState<string>('');
     const [counts, setCounts] = useState<QazaState>(DEFAULT_STATE);
     const [history, setHistory] = useState<QazaHistoryRecord[]>([]);
+    const [spotlightVisible, setSpotlightVisible] = useState(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [syncing, setSyncing] = useState<boolean>(false);
     const [statusMessage, setStatusMessage] = useState<string>('');
@@ -271,6 +273,20 @@ export default function QazaScreen({ navigation }: any) {
                 } catch {
                     // Non-blocking
                 }
+            }
+
+            // Check first-time spotlight for Qaza screen scoped per user
+            try {
+                const cleanEmail = (savedEmail || '').trim().toLowerCase();
+                const emailKey = cleanEmail || 'guest';
+                const hasSeen = (await AsyncStorage.getItem(`hasSeenSpotlight_qaza_${emailKey}`)) === 'true';
+                if (!hasSeen) {
+                    setTimeout(() => {
+                        setSpotlightVisible(true);
+                    }, 600);
+                }
+            } catch {
+                // Non-blocking
             }
         } catch {
             // Non-blocking error handling
@@ -1890,6 +1906,13 @@ export default function QazaScreen({ navigation }: any) {
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
+
+            {/* Qaza Screen Spotlight Walkthrough */}
+            <WalkthroughModal
+                visible={spotlightVisible}
+                screenKey="qaza"
+                onClose={() => setSpotlightVisible(false)}
+            />
         </View>
     );
 }
@@ -1935,7 +1958,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
-        paddingBottom: 32,
+        paddingBottom: 120,
     },
     motivationalQuote: {
         fontSize: 13,

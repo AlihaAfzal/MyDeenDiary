@@ -17,10 +17,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
 import { soundHapticService } from '../services/soundHapticsService';
+import WalkthroughModal from '../components/WalkthroughModal';
 import {
     getSurahList,
     getJuzList,
@@ -48,6 +50,7 @@ export default function QuranScreen() {
     const [activeTab, setActiveTab] = useState<'surah' | 'juz'>('surah');
     const [searchQuery, setSearchQuery] = useState('');
     const [lastRead, setLastRead] = useState<QuranLastRead | null>(null);
+    const [spotlightVisible, setSpotlightVisible] = useState(false);
     const [resumeOverview, setResumeOverview] = useState<QuranResumeOverview>({
         overall: null,
         surah: null,
@@ -98,6 +101,22 @@ export default function QuranScreen() {
             });
             getAllBookmarks().then((items) => {
                 setBookmarks(items);
+            });
+
+            // Check first-time spotlight for Quran screen scoped per user
+            AsyncStorage.getItem('userEmail').then(async (email) => {
+                try {
+                    const cleanEmail = (email || '').trim().toLowerCase();
+                    const emailKey = cleanEmail || 'guest';
+                    const hasSeen = (await AsyncStorage.getItem(`hasSeenSpotlight_quran_${emailKey}`)) === 'true';
+                    if (!hasSeen) {
+                        setTimeout(() => {
+                            setSpotlightVisible(true);
+                        }, 500);
+                    }
+                } catch {
+                    // Non-blocking
+                }
             });
         }, [])
     );
@@ -856,6 +875,13 @@ export default function QuranScreen() {
                     />
                 </SafeAreaView>
             </Modal>
+
+            {/* Quran Screen Spotlight Walkthrough */}
+            <WalkthroughModal
+                visible={spotlightVisible}
+                screenKey="quran"
+                onClose={() => setSpotlightVisible(false)}
+            />
         </View>
     );
 }
@@ -982,7 +1008,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     listContentWithBottomBar: {
-        paddingBottom: 88,
+        paddingBottom: 150,
     },
     modalContainer: {
         flex: 1,
@@ -1086,7 +1112,7 @@ const styles = StyleSheet.create({
     },
     listContent: {
         paddingHorizontal: 16,
-        paddingBottom: 32,
+        paddingBottom: 120,
     },
     card: {
         flexDirection: 'row',

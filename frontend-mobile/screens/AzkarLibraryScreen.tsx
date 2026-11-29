@@ -1484,7 +1484,7 @@ const styles = StyleSheet.create({
     scrollContent: {
         paddingHorizontal: 16,
         paddingTop: 14,
-        paddingBottom: 36,
+        paddingBottom: 120,
     },
     ayahBanner: {
         padding: 16,

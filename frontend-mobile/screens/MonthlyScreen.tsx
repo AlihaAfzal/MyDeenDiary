@@ -26,6 +26,7 @@ import { API_BASE_URL } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
+import WalkthroughModal from '../components/WalkthroughModal';
 import {
     getLocalDateStr,
     getEmailKey,
@@ -34,7 +35,12 @@ import {
     getTodayAzkarStorageKey,
     getCustomHabitsStorageKey,
 } from '../services/trackingService';
-import { getExemptDatesKey } from '../services/qazaService';
+import {
+    getExemptDatesKey,
+    syncPrayerMissedStatusForDate,
+    syncMonthMissedPrayersToQaza,
+    QazaPrayerKey,
+} from '../services/qazaService';
 
 export default function MonthlyScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
@@ -57,6 +63,7 @@ export default function MonthlyScreen({ navigation }: any) {
 
     const [addHabitModalVisible, setAddHabitModalVisible] = useState(false);
     const [newHabitInput, setNewHabitInput] = useState('');
+    const [spotlightVisible, setSpotlightVisible] = useState(false);
 
     const exportCardPreviewRef = useRef<any>(null);
 
@@ -188,6 +195,11 @@ export default function MonthlyScreen({ navigation }: any) {
         setMatrixData(localMatrix);
         setLoading(false);
 
+        // Auto-sync post-install unprayed days directly to Qaza App-Tracked Missed count
+        try {
+            await syncMonthMissedPrayersToQaza(localMatrix, selectedYear, selectedMonth, email);
+        } catch {}
+
         // 3. Cloud background fetch to sync remote matrix for this month
         if (email) {
             try {
@@ -201,6 +213,9 @@ export default function MonthlyScreen({ navigation }: any) {
                     if (selectedYear === currentYear && selectedMonth === currentMonth) {
                         await AsyncStorage.setItem(getMonthlyMatrixStorageKey(email), JSON.stringify(mergedMatrix));
                     }
+                    try {
+                        await syncMonthMissedPrayersToQaza(mergedMatrix, selectedYear, selectedMonth, email);
+                    } catch {}
                 }
             } catch {
                 // Non-blocking fallback
@@ -211,6 +226,22 @@ export default function MonthlyScreen({ navigation }: any) {
     useFocusEffect(
         useCallback(() => {
             fetchMatrixAndHabits();
+
+            // Check first-time spotlight for Monthly Log screen scoped per user
+            AsyncStorage.getItem('userEmail').then(async (email) => {
+                try {
+                    const cleanEmail = (email || '').trim().toLowerCase();
+                    const emailKey = cleanEmail || 'guest';
+                    const hasSeen = (await AsyncStorage.getItem(`hasSeenSpotlight_monthly_${emailKey}`)) === 'true';
+                    if (!hasSeen) {
+                        setTimeout(() => {
+                            setSpotlightVisible(true);
+                        }, 600);
+                    }
+                } catch {
+                    // Non-blocking
+                }
+            });
         }, [selectedYear, selectedMonth])
     );
 
@@ -298,10 +329,21 @@ export default function MonthlyScreen({ navigation }: any) {
             }
         }
 
-        // 4. Background cloud sync
-        if (!email) return;
-
+        // 4. Real-Time Qaza Sync: When prayer is toggled in Monthly Log, sync App-Tracked Missed Qaza
         const dateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        if (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(habitId)) {
+            try {
+                await syncPrayerMissedStatusForDate(
+                    dateStr,
+                    habitId as QazaPrayerKey,
+                    nextVal,
+                    email
+                );
+            } catch {}
+        }
+
+        // 5. Background cloud sync
+        if (!email) return;
 
         try {
             await fetch(`${API_BASE_URL}/save-progress`, {
@@ -1600,6 +1642,13 @@ export default function MonthlyScreen({ navigation }: any) {
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
+
+            {/* Monthly Log Spotlight Walkthrough */}
+            <WalkthroughModal
+                visible={spotlightVisible}
+                screenKey="monthly"
+                onClose={() => setSpotlightVisible(false)}
+            />
         </View>
     );
 }
@@ -1637,7 +1686,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingTop: 10,
     },
-    mainScrollContent: { paddingBottom: 25 },
+    mainScrollContent: { paddingBottom: 120 },
     headerBlock: { marginBottom: 8 },
     headerTopRow: {
         flexDirection: 'row',

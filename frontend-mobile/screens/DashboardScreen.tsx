@@ -376,9 +376,8 @@ export default function DashboardScreen({ navigation, route }: any) {
         const shouldLaunchFromParams = route?.params?.startWalkthrough === true;
         const shouldShowFlag = (await AsyncStorage.getItem('shouldShowWalkthrough')) === 'true';
         const hasSeenFlag =
-            (await AsyncStorage.getItem(`hasSeenAppWalkthrough_${emailKey}`)) === 'true' ||
-            (await AsyncStorage.getItem('hasSeenAppWalkthrough')) === 'true' ||
-            (await AsyncStorage.getItem('hasSeenWalkthrough')) === 'true';
+            (await AsyncStorage.getItem(`hasSeenSpotlight_home_${emailKey}`)) === 'true' ||
+            (await AsyncStorage.getItem(`hasSeenAppWalkthrough_${emailKey}`)) === 'true';
 
         if (shouldLaunchFromParams || (shouldShowFlag && !hasSeenFlag)) {
             setTimeout(() => {
@@ -1358,8 +1357,8 @@ export default function DashboardScreen({ navigation, route }: any) {
             {/* Introductory App Walkthrough Modal */}
             <WalkthroughModal
                 visible={walkthroughVisible}
+                screenKey="home"
                 onClose={() => setWalkthroughVisible(false)}
-                onStepChange={handleWalkthroughStepChange}
             />
 
             {/* Next-Day Unmarked Prayer Resolution Bottom Sheet */}
@@ -1640,7 +1639,9 @@ const styles = StyleSheet.create({
     topSafeArea: {
         flex: 1,
     },
-    scrollContent: {},
+    scrollContent: {
+        paddingBottom: 120,
+    },
     heroBanner: {
         paddingHorizontal: 20,
         paddingTop: 10,

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
     View,
     Text,
@@ -8,11 +8,16 @@ import {
     Dimensions,
     NativeSyntheticEvent,
     NativeScrollEvent,
+    TextInput,
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
 import Svg, {
     Defs,
     RadialGradient,
@@ -29,6 +34,10 @@ import Svg, {
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
+import {
+    savePerPrayerAlertModes,
+    PrayerNotificationAlertMode,
+} from '../services/prayerTimeService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -39,7 +48,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 /**
  * Slide 1: Noble Quran on Wooden Rehal with Golden Pages and Ribbon
  */
-function IllustrationQuran({ size = 220 }: { size?: number }) {
+function IllustrationQuran({ size = 200 }: { size?: number }) {
     const cx = size / 2;
     const cy = size / 2;
     return (
@@ -119,7 +128,7 @@ function IllustrationQuran({ size = 220 }: { size?: number }) {
 /**
  * Slide 2: The Holy Kaaba, Crescent Moon and Qibla Compass Alignment Ring
  */
-function IllustrationQiblaPrayer({ size = 220 }: { size?: number }) {
+function IllustrationQiblaPrayer({ size = 200 }: { size?: number }) {
     const cx = size / 2;
     const cy = size / 2;
     return (
@@ -183,191 +192,138 @@ function IllustrationQiblaPrayer({ size = 220 }: { size?: number }) {
 }
 
 /**
- * Slide 3: 33 Tasbih Prayer Beads with Mihrab Arch Backdrop
+ * Slide 3: Location Pin & Islamic Arch for City Selection
  */
-function IllustrationAzkarTasbih({ size = 220 }: { size?: number }) {
+function IllustrationLocationCity({ size = 160 }: { size?: number }) {
     const cx = size / 2;
     const cy = size / 2;
-    const beads: { x: number; y: number; r: number }[] = [];
-    const totalBeads = 33;
-    for (let i = 0; i < totalBeads; i++) {
-        const angle = (i / totalBeads) * Math.PI * 2 - Math.PI / 2;
-        const bx = 110 + 52 * Math.cos(angle);
-        const by = 108 + 42 * Math.sin(angle);
-        beads.push({ x: bx, y: by, r: 4.2 });
-    }
-
     return (
-        <Svg width={size} height={size} viewBox="0 0 220 220">
+        <Svg width={size} height={size} viewBox="0 0 200 200">
             <Defs>
-                <RadialGradient id="tasbihHalo" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#0D5C3A" stopOpacity={0.12} />
-                    <Stop offset="65%" stopColor="#DFB15B" stopOpacity={0.06} />
+                <RadialGradient id="locHalo" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0%" stopColor="#0D5C3A" stopOpacity={0.14} />
+                    <Stop offset="70%" stopColor="#DFB15B" stopOpacity={0.05} />
                     <Stop offset="100%" stopColor="#0D5C3A" stopOpacity={0} />
                 </RadialGradient>
-                <LinearGradient id="beadGrad" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#2A7C52" />
-                    <Stop offset="50%" stopColor="#0D5C3A" />
-                    <Stop offset="100%" stopColor="#083823" />
-                </LinearGradient>
-                <LinearGradient id="goldTassel" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#DFB15B" />
-                    <Stop offset="100%" stopColor="#A8751E" />
+                <LinearGradient id="pinGrad" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0%" stopColor="#146A43" />
+                    <Stop offset="100%" stopColor="#0D5C3A" />
                 </LinearGradient>
             </Defs>
 
-            {/* Background Halo */}
-            <Circle cx={cx} cy={cy} r={102} fill="url(#tasbihHalo)" />
+            {/* Halo */}
+            <Circle cx={cx} cy={cy} r={80} fill="url(#locHalo)" />
+            <Circle cx={cx} cy={cy} r={70} stroke="#0D5C3A" strokeWidth={1} strokeOpacity={0.2} strokeDasharray="3 4" fill="none" />
 
-            {/* Silhouette Mihrab Arch Backdrop */}
+            {/* Mosque Arch Outline */}
             <Path
-                d="M 68 184 L 68 110 C 68 85, 88 64, 110 50 C 132 64, 152 85, 152 110 L 152 184"
+                d="M 60 150 L 60 95 C 60 72, 80 54, 100 42 C 120 54, 140 72, 140 95 L 140 150"
                 stroke="#0D5C3A"
-                strokeWidth={1.2}
-                strokeOpacity={0.22}
+                strokeWidth={1.5}
+                strokeOpacity={0.3}
                 fill="none"
             />
+            <Circle cx={100} cy={38} r={2.5} fill="#DFB15B" opacity={0.7} />
+
+            {/* Elegant Location Pin Marker */}
             <Path
-                d="M 80 184 L 80 115 C 80 94, 94 76, 110 65 C 126 76, 140 94, 140 115 L 140 184"
-                stroke="#DFB15B"
-                strokeWidth={1}
-                strokeOpacity={0.2}
-                fill="none"
+                d="M 100 68 C 88 68, 78 78, 78 90 C 78 107, 100 132, 100 132 C 100 132, 122 107, 122 90 C 122 78, 112 68, 100 68 Z"
+                fill="url(#pinGrad)"
             />
+            <Circle cx={100} cy={90} r={7} fill="#FFFFFF" />
+            <Circle cx={100} cy={90} r={3.5} fill="#DFB15B" />
 
-            {/* Small Crescent atop Arch */}
-            <Path d="M 106 38 A 6 6 0 1 0 114 46 A 4.8 4.8 0 1 1 106 38 Z" fill="#DFB15B" opacity={0.7} />
-
-            {/* Tasbih String Loop Path Behind Beads */}
-            <Ellipse cx={110} cy={108} rx={52} ry={42} stroke="#DFB15B" strokeWidth={1} opacity={0.4} fill="none" />
-
-            {/* Beads */}
-            {beads.map((b, idx) => (
-                <G key={idx}>
-                    <Circle cx={b.x} cy={b.y} r={b.r} fill="url(#beadGrad)" />
-                    <Circle cx={b.x - 1.2} cy={b.y - 1.2} r={1.2} fill="#A7F3D0" opacity={0.65} />
-                </G>
-            ))}
-
-            {/* Tassel Finial (Imam bead) at Bottom */}
-            <Path d="M 107 150 L 113 150 L 112 162 L 108 162 Z" fill="url(#goldTassel)" />
-            <Circle cx={110} cy={165} r={3} fill="#DFB15B" />
-            <Path d="M 110 168 L 104 186 M 110 168 L 108 188 M 110 168 L 112 188 M 110 168 L 116 186" stroke="#DFB15B" strokeWidth={1.4} strokeLinecap="round" opacity={0.85} />
+            {/* Pin Ground Shadow */}
+            <Ellipse cx={100} cy={140} rx={22} ry={5} fill="#000000" opacity={0.12} />
         </Svg>
     );
 }
 
 /**
- * Slide 4: Spiritual Sanctuary Deen Diary, Quill Pen & Growth Emblem
+ * Slide 4: Spiritual Goal Checkmark & Bell Notification Icon
  */
-function IllustrationSanctuaryDiary({ size = 220 }: { size?: number }) {
+function IllustrationFocusAlerts({ size = 160 }: { size?: number }) {
     const cx = size / 2;
     const cy = size / 2;
     return (
-        <Svg width={size} height={size} viewBox="0 0 220 220">
+        <Svg width={size} height={size} viewBox="0 0 200 200">
             <Defs>
-                <RadialGradient id="diaryHalo" cx="50%" cy="50%" r="50%">
-                    <Stop offset="0%" stopColor="#0D5C3A" stopOpacity={0.12} />
-                    <Stop offset="65%" stopColor="#DFB15B" stopOpacity={0.06} />
+                <RadialGradient id="focusHalo" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0%" stopColor="#DFB15B" stopOpacity={0.15} />
+                    <Stop offset="70%" stopColor="#0D5C3A" stopOpacity={0.06} />
                     <Stop offset="100%" stopColor="#0D5C3A" stopOpacity={0} />
                 </RadialGradient>
-                <LinearGradient id="coverGrad" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#146A43" />
-                    <Stop offset="100%" stopColor="#083B24" />
-                </LinearGradient>
-                <LinearGradient id="goldEmboss" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#F5D78E" />
-                    <Stop offset="100%" stopColor="#C49339" />
+                <LinearGradient id="bellGrad" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0%" stopColor="#DFB15B" />
+                    <Stop offset="100%" stopColor="#A8751E" />
                 </LinearGradient>
             </Defs>
 
-            {/* Background Halo */}
-            <Circle cx={cx} cy={cy} r={102} fill="url(#diaryHalo)" />
-            <Circle cx={cx} cy={cy} r={90} stroke="#DFB15B" strokeWidth={1} strokeOpacity={0.25} strokeDasharray="3 4" fill="none" />
+            <Circle cx={cx} cy={cy} r={80} fill="url(#focusHalo)" />
+            <Circle cx={cx} cy={cy} r={70} stroke="#DFB15B" strokeWidth={1} strokeOpacity={0.25} strokeDasharray="3 4" fill="none" />
 
-            {/* Soft Mosque Dome Outline in Upper Halo */}
+            {/* Bell Body */}
             <Path
-                d="M 85 85 C 85 65, 110 50, 110 50 C 110 50, 135 65, 135 85"
-                stroke="#0D5C3A"
-                strokeWidth={1}
-                strokeOpacity={0.25}
-                fill="none"
+                d="M 100 58 C 84 58, 80 72, 80 88 C 80 102, 72 110, 68 116 L 132 116 C 128 110, 120 102, 120 88 C 120 72, 116 58, 100 58 Z"
+                fill="url(#bellGrad)"
             />
-            <Circle cx={110} cy={46} r={2} fill="#DFB15B" opacity={0.6} />
+            {/* Bell Top Loop */}
+            <Circle cx={100} cy={54} r={4.5} stroke="#DFB15B" strokeWidth={2} fill="none" />
+            {/* Bell Clapper */}
+            <Circle cx={100} cy={122} r={5} fill="#A8751E" />
 
-            {/* Diary Journal Shadow */}
-            <Rect x={76} y={80} width={76} height={102} rx={8} fill="#000000" opacity={0.12} />
+            {/* Sound Wave Rings */}
+            <Path d="M 60 85 C 55 92, 55 102, 60 108" stroke="#DFB15B" strokeWidth={1.8} strokeLinecap="round" fill="none" opacity={0.65} />
+            <Path d="M 140 85 C 145 92, 145 102, 140 108" stroke="#DFB15B" strokeWidth={1.8} strokeLinecap="round" fill="none" opacity={0.65} />
 
-            {/* Diary Pages Rim */}
-            <Rect x={75} y={77} width={75} height={100} rx={8} fill="#FFF9EB" stroke="#DFB15B" strokeWidth={0.8} />
-
-            {/* Leather Journal Cover */}
-            <Rect x={72} y={74} width={74} height={100} rx={8} fill="url(#coverGrad)" />
-
-            {/* Book Spine Stitching */}
-            <Path d="M 79 74 L 79 174" stroke="#DFB15B" strokeWidth={1.2} opacity={0.5} strokeDasharray="3 3" />
-
-            {/* Embossed Islamic Medallion on Cover */}
-            <Circle cx={112} cy={118} r={18} stroke="url(#goldEmboss)" strokeWidth={1.2} fill="none" />
-            <Circle cx={112} cy={118} r={13} stroke="url(#goldEmboss)" strokeWidth={0.8} strokeDasharray="2 2" fill="none" />
-            <Polygon points="112,109 114,115 120,113 116,118 120,123 114,121 112,127 110,121 104,123 108,118 104,113 110,115" fill="url(#goldEmboss)" />
-
-            {/* Hanging Silk Ribbon Bookmark */}
-            <Path d="M 112 174 L 112 192 L 116 188 L 120 192 L 120 174 Z" fill="#DFB15B" />
-
-            {/* Elegant Golden Quill / Pen Resting Beside */}
-            <Path d="M 154 94 Q 146 122 136 150 L 134 154 L 138 152 Q 148 124 156 96 Z" fill="url(#goldEmboss)" />
-            <Circle cx={134} cy={155} r={1.5} fill="#0D5C3A" />
+            {/* Small Checkmark Badge */}
+            <Circle cx={128} cy={122} r={14} fill="#0D5C3A" />
+            <Path d="M 123 122 L 127 126 L 134 118" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </Svg>
     );
 }
 
 // =============================================================================
-// SLIDES DATA CONFIGURATION
+// PRESETS & DATA
 // =============================================================================
 
-interface SlideItem {
-    id: string;
-    titleEn: string;
-    titleUr: string;
-    descEn: string;
-    descUr: string;
-    illustrationType: 'quran' | 'prayer' | 'azkar' | 'diary';
-}
+const CITY_PRESETS = [
+    { id: 'Rawalpindi', nameEn: 'Rawalpindi', nameUr: 'راولپنڈی' },
+    { id: 'Islamabad', nameEn: 'Islamabad', nameUr: 'اسلام آباد' },
+    { id: 'Lahore', nameEn: 'Lahore', nameUr: 'لاہور' },
+    { id: 'Karachi', nameEn: 'Karachi', nameUr: 'کراچی' },
+    { id: 'Peshawar', nameEn: 'Peshawar', nameUr: 'پشاور' },
+    { id: 'Quetta', nameEn: 'Quetta', nameUr: 'کوئٹہ' },
+    { id: 'Multan', nameEn: 'Multan', nameUr: 'ملتان' },
+    { id: 'Other', nameEn: 'Other', nameUr: 'دیگر' },
+];
 
-const ONBOARDING_SLIDES: SlideItem[] = [
+const FOCUS_PRESETS = [
     {
-        id: 'quran',
-        titleEn: 'Noble Quran & Reflections',
-        titleUr: 'قرآن مجید اور روزمرہ تلاوت',
-        descEn: 'Immerse in the Words of Allah with crystal-clear typography, verified translations, and ayah bookmarks.',
-        descUr: 'خوبصورت اور واضح خطاطی کے ساتھ کلامِ الٰہی کی تلاوت کریں اور اپنے رب کا قرب حاصل کریں۔',
-        illustrationType: 'quran',
+        id: 'prayers',
+        titleEn: 'Never miss daily prayers',
+        titleUr: 'روزانہ پانچوں نمازوں کی پابندی',
+        icon: 'time-outline',
     },
     {
-        id: 'prayer',
-        titleEn: 'Timely Prayers & Qibla',
-        titleUr: 'اوقاتِ نماز اور قبلہ رخ',
-        descEn: 'Accurate calculated prayer timings for your exact city, customizable adhan notifications, and compass.',
-        descUr: 'درست ترین فلکیاتی اوقات، اذان الرٹس اور قطب نما کے ذریعے ہمیشہ وقت پر نماز ادا کریں۔',
-        illustrationType: 'prayer',
+        id: 'qaza',
+        titleEn: 'Make up missed Qaza',
+        titleUr: 'چھوٹی ہوئی قضا نمازیں ادا کرنا',
+        icon: 'refresh-outline',
     },
     {
-        id: 'azkar',
-        titleEn: 'Morning & Evening Azkar',
-        titleUr: 'صبح و شام کے مسنون اذکار',
-        descEn: 'Authentic Sunnah supplications, protective daily remembrances, and a responsive digital tasbih counter.',
-        descUr: 'مسنون دعائیں، حفاظتی اذکار اور جدید ڈیجیٹل تسبیح کے ساتھ اپنے دن کا بابرکت آغاز کریں۔',
-        illustrationType: 'azkar',
+        id: 'quran_azkar',
+        titleEn: 'Read Quran and Azkar daily',
+        titleUr: 'روزانہ تلاوتِ قرآن اور مسنون اذکار',
+        icon: 'book-outline',
     },
-    {
-        id: 'diary',
-        titleEn: 'Your Spiritual Sanctuary',
-        titleUr: 'آپ کی ذاتی دینی ڈائری اور محاسبہ',
-        descEn: 'Track your daily 5 prayers, recover missed Qaza, record grateful reflections, and build consistency.',
-        descUr: 'روزانہ کے فرائض، قضا نمازوں کا ریکارڈ اور دلی کیفیات کا محفوظ احاطہ ایک پرسکون جگہ پر۔',
-        illustrationType: 'diary',
-    },
+];
+
+const ALERT_PRESETS: { id: PrayerNotificationAlertMode; labelEn: string; labelUr: string; icon: string }[] = [
+    { id: 'adhan', labelEn: 'Adhan Sound', labelUr: 'اذان الرٹ', icon: 'volume-high-outline' },
+    { id: 'tone', labelEn: 'Standard Tone', labelUr: 'موبائل رنگ ٹون', icon: 'notifications-outline' },
+    { id: 'silent', labelEn: 'Silent Banner', labelUr: 'خاموش بینر', icon: 'notifications-off-outline' },
+    { id: 'off', labelEn: 'Off', labelUr: 'بند', icon: 'close-circle-outline' },
 ];
 
 // =============================================================================
@@ -382,17 +338,50 @@ export default function OnboardingScreen({ navigation, route }: any) {
     const [currentIndex, setCurrentIndex] = useState(0);
     const scrollRef = useRef<any>(null);
 
+    // Interactive Question 1: Location Setup
+    const [selectedCity, setSelectedCity] = useState('Rawalpindi');
+    const [customCityText, setCustomCityText] = useState('');
+    const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+    const [locationStatusMessage, setLocationStatusMessage] = useState('');
+
+    // Interactive Question 2: Primary Focus & Prayer Alerts
+    const [selectedFocus, setSelectedFocus] = useState('prayers');
+    const [selectedAlertMode, setSelectedAlertMode] = useState<PrayerNotificationAlertMode>('adhan');
+
+    // Load any existing city preference on mount
+    useEffect(() => {
+        (async () => {
+            try {
+                const saved =
+                    (await AsyncStorage.getItem('prayerCity')) ||
+                    (await AsyncStorage.getItem('prayerLocationCity')) ||
+                    'Rawalpindi';
+                if (saved) {
+                    const match = CITY_PRESETS.find((c) => c.nameEn.toLowerCase() === saved.toLowerCase());
+                    if (match) {
+                        setSelectedCity(match.id);
+                    } else {
+                        setSelectedCity('Other');
+                        setCustomCityText(saved);
+                    }
+                }
+            } catch {
+                // Non-blocking
+            }
+        })();
+    }, []);
+
     const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const offsetX = event.nativeEvent.contentOffset.x;
         const index = Math.round(offsetX / SCREEN_WIDTH);
-        if (index !== currentIndex && index >= 0 && index < ONBOARDING_SLIDES.length) {
+        if (index !== currentIndex && index >= 0 && index < 4) {
             setCurrentIndex(index);
         }
     };
 
     const handleNext = () => {
         soundHapticService.triggerFeedback();
-        if (currentIndex < ONBOARDING_SLIDES.length - 1) {
+        if (currentIndex < 3) {
             const nextIdx = currentIndex + 1;
             scrollRef.current?.scrollTo({ x: nextIdx * SCREEN_WIDTH, animated: true });
             setCurrentIndex(nextIdx);
@@ -413,7 +402,34 @@ export default function OnboardingScreen({ navigation, route }: any) {
 
     const completeFlow = async () => {
         try {
-            await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
+            // Determine resolved city
+            let finalCity = selectedCity === 'Other' ? customCityText.trim() : selectedCity;
+            if (!finalCity) {
+                finalCity = 'Rawalpindi';
+            }
+
+            // Save city across all lookup keys
+            await AsyncStorage.multiSet([
+                ['prayerCity', finalCity],
+                ['prayerLocationCity', finalCity],
+                ['userCity', finalCity],
+                ['userSelectedCity', finalCity],
+                ['userPrimaryFocus', selectedFocus],
+                ['prayerAlertMode', selectedAlertMode],
+                ['hasCompletedOnboarding', 'true'],
+            ]);
+
+            // Save per-prayer alert modes for all 5 prayers
+            await savePerPrayerAlertModes({
+                fajr: selectedAlertMode,
+                dhuhr: selectedAlertMode,
+                asr: selectedAlertMode,
+                maghrib: selectedAlertMode,
+                isha: selectedAlertMode,
+            });
+
+            // Set walkthrough flag so the dashboard spotlights trigger cleanly
+            await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
         } catch {
             // Non-blocking fallback
         }
@@ -425,16 +441,52 @@ export default function OnboardingScreen({ navigation, route }: any) {
         }
     };
 
-    const renderIllustration = (type: SlideItem['illustrationType']) => {
-        switch (type) {
-            case 'quran':
-                return <IllustrationQuran size={230} />;
-            case 'prayer':
-                return <IllustrationQiblaPrayer size={230} />;
-            case 'azkar':
-                return <IllustrationAzkarTasbih size={230} />;
-            case 'diary':
-                return <IllustrationSanctuaryDiary size={230} />;
+    // Auto GPS Location Detection
+    const handleDetectLocation = async () => {
+        soundHapticService.triggerFeedback();
+        setIsDetectingLocation(true);
+        setLocationStatusMessage(isUrdu ? 'مقام معلوم کیا جا رہا ہے...' : 'Detecting your city...');
+        try {
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            if (status !== 'granted') {
+                setLocationStatusMessage(
+                    isUrdu ? 'مقام کی اجازت نہیں ملی۔ براہ کرم نیچے سے شہر منتخب کریں۔' : 'Location permission denied. Please pick a city below.'
+                );
+                setIsDetectingLocation(false);
+                return;
+            }
+
+            const loc = await Location.getCurrentPositionAsync({
+                accuracy: Location.Accuracy.Balanced,
+            });
+
+            const [geo] = await Location.reverseGeocodeAsync({
+                latitude: loc.coords.latitude,
+                longitude: loc.coords.longitude,
+            });
+
+            const detectedCity = geo?.city || geo?.subregion || geo?.region || 'Rawalpindi';
+            const cleanCity = detectedCity.replace(/\s+City$/i, '').trim();
+
+            const match = CITY_PRESETS.find(
+                (c) => c.nameEn.toLowerCase() === cleanCity.toLowerCase()
+            );
+            if (match) {
+                setSelectedCity(match.id);
+            } else {
+                setSelectedCity('Other');
+                setCustomCityText(cleanCity);
+            }
+
+            setLocationStatusMessage(
+                isUrdu ? `آپ کا شہر: ${cleanCity}` : `Detected: ${cleanCity}`
+            );
+        } catch {
+            setLocationStatusMessage(
+                isUrdu ? 'مقام خودکار معلوم نہ ہو سکا۔ فہرست سے منتخب کریں۔' : 'Could not detect automatically. Please select below.'
+            );
+        } finally {
+            setIsDetectingLocation(false);
         }
     };
 
@@ -473,7 +525,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                         <View style={styles.headerPlaceholder} />
                     )}
 
-                    {currentIndex < ONBOARDING_SLIDES.length - 1 ? (
+                    {currentIndex < 3 ? (
                         <TouchableOpacity
                             onPress={handleSkip}
                             style={styles.skipButton}
@@ -500,43 +552,232 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     bounces={false}
                     style={styles.carouselScrollView}
                 >
-                    {ONBOARDING_SLIDES.map((slide) => (
-                        <View key={slide.id} style={styles.slidePage}>
-                            {/* Centered Illustration */}
-                            <View style={styles.illustrationWrapper}>
-                                {renderIllustration(slide.illustrationType)}
-                            </View>
-
-                            {/* Centered Title */}
-                            <Text
-                                style={[
-                                    styles.slideTitle,
-                                    { color: colors.text, fontFamily: fonts.bold },
-                                    isUrdu && styles.slideTitleUrdu,
-                                ]}
-                            >
-                                {isUrdu ? slide.titleUr : slide.titleEn}
-                            </Text>
-
-                            {/* Centered 2-Line Subtitle */}
-                            <Text
-                                style={[
-                                    styles.slideDescription,
-                                    { color: colors.secondaryText, fontFamily: fonts.regular },
-                                    isUrdu && styles.slideDescriptionUrdu,
-                                ]}
-                            >
-                                {isUrdu ? slide.descUr : slide.descEn}
-                            </Text>
+                    {/* SLIDE 1: Quran Reading */}
+                    <View style={styles.slidePage}>
+                        <View style={styles.illustrationWrapper}>
+                            <IllustrationQuran size={210} />
                         </View>
-                    ))}
+                        <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
+                            {isUrdu ? 'روزانہ تلاوتِ قرآن' : 'Read the Quran Daily'}
+                        </Text>
+                        <Text style={[styles.slideDescription, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && styles.slideDescriptionUrdu]}>
+                            {isUrdu
+                                ? 'خوبصورت اور آسان خطاطی کے ساتھ تلاوت کریں اور ترجمہ سمجھیں۔'
+                                : 'Read with clear Arabic fonts, easy translations, and keep your place with simple bookmarks.'}
+                        </Text>
+                    </View>
+
+                    {/* SLIDE 2: Timely Prayers & Qibla */}
+                    <View style={styles.slidePage}>
+                        <View style={styles.illustrationWrapper}>
+                            <IllustrationQiblaPrayer size={210} />
+                        </View>
+                        <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
+                            {isUrdu ? 'نماز کی پابندی' : 'Never Miss a Prayer'}
+                        </Text>
+                        <Text style={[styles.slideDescription, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && styles.slideDescriptionUrdu]}>
+                            {isUrdu
+                                ? 'اپنے شہر کے درست اوقات، بروقت اذان اور قبلہ رخ معلوم کریں۔'
+                                : 'Get accurate prayer times for your city, listen to the Adhan, and find the Qibla easily.'}
+                        </Text>
+                    </View>
+
+                    {/* SLIDE 3: Interactive Question 1 - Location for Prayer Times */}
+                    <View style={styles.slidePage}>
+                        <View style={styles.questionIllustrationWrapper}>
+                            <IllustrationLocationCity size={130} />
+                        </View>
+                        <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
+                            {isUrdu ? 'آپ کا شہر کون سا ہے؟' : 'Where are you located?'}
+                        </Text>
+                        <Text style={[styles.slideDescriptionCompact, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && styles.slideDescriptionUrdu]}>
+                            {isUrdu
+                                ? 'درست اوقاتِ نماز کے لیے اپنا شہر منتخب کریں۔'
+                                : 'We calculate exact prayer times and Qibla based on your city.'}
+                        </Text>
+
+                        {/* GPS Auto-detect Button */}
+                        <TouchableOpacity
+                            style={[
+                                styles.gpsButton,
+                                {
+                                    borderColor: isDark ? 'rgba(52, 211, 153, 0.3)' : 'rgba(13, 92, 58, 0.2)',
+                                    backgroundColor: isDark ? 'rgba(52, 211, 153, 0.08)' : 'rgba(13, 92, 58, 0.05)',
+                                },
+                            ]}
+                            onPress={handleDetectLocation}
+                            disabled={isDetectingLocation}
+                            activeOpacity={0.7}
+                        >
+                            {isDetectingLocation ? (
+                                <ActivityIndicator size="small" color="#0D5C3A" />
+                            ) : (
+                                <Ionicons name="navigate-outline" size={17} color="#0D5C3A" />
+                            )}
+                            <Text style={[styles.gpsButtonText, { color: '#0D5C3A', fontFamily: fonts.medium }]}>
+                                {isUrdu ? 'موجودہ مقام حاصل کریں' : 'Use Current Location'}
+                            </Text>
+                        </TouchableOpacity>
+
+                        {locationStatusMessage ? (
+                            <Text style={[styles.locationStatusText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                {locationStatusMessage}
+                            </Text>
+                        ) : null}
+
+                        {/* City Pills Grid */}
+                        <View style={styles.cityPillsGrid}>
+                            {CITY_PRESETS.map((city) => {
+                                const isSelected = selectedCity === city.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={city.id}
+                                        style={[
+                                            styles.cityPill,
+                                            isSelected
+                                                ? [styles.cityPillSelected, { backgroundColor: '#0D5C3A' }]
+                                                : [styles.cityPillUnselected, { backgroundColor: isDark ? '#16251E' : '#FFFFFF', borderColor: isDark ? '#223629' : '#E5E7EB' }],
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setSelectedCity(city.id);
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.cityPillText,
+                                                {
+                                                    color: isSelected ? '#FFFFFF' : colors.text,
+                                                    fontFamily: isSelected ? fonts.bold : fonts.medium,
+                                                },
+                                            ]}
+                                        >
+                                            {isUrdu ? city.nameUr : city.nameEn}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+
+                        {/* Custom City Text Input if "Other" is chosen */}
+                        {selectedCity === 'Other' && (
+                            <View style={[styles.customCityInputWrapper, { backgroundColor: isDark ? '#16251E' : '#FFFFFF', borderColor: isDark ? '#223629' : '#E5E7EB' }]}>
+                                <Ionicons name="location-outline" size={18} color="#0D5C3A" style={{ marginRight: 8 }} />
+                                <TextInput
+                                    style={[styles.customCityInput, { color: colors.text, fontFamily: fonts.medium }]}
+                                    placeholder={isUrdu ? 'اپنے شہر کا نام درج کریں (مثلاً فیصل آباد)' : 'Enter city name (e.g. Faisalabad)'}
+                                    placeholderTextColor={colors.secondaryText}
+                                    value={customCityText}
+                                    onChangeText={setCustomCityText}
+                                    autoCapitalize="words"
+                                />
+                            </View>
+                        )}
+                    </View>
+
+                    {/* SLIDE 4: Interactive Question 2 - Main Focus & Prayer Alerts */}
+                    <View style={styles.slidePage}>
+                        <View style={styles.questionIllustrationWrapper}>
+                            <IllustrationFocusAlerts size={130} />
+                        </View>
+                        <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu]}>
+                            {isUrdu ? 'آپ کا بنیادی مقصد کیا ہے؟' : 'Personalize Your Routine'}
+                        </Text>
+                        <Text style={[styles.slideDescriptionCompact, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && styles.slideDescriptionUrdu]}>
+                            {isUrdu
+                                ? 'اپنا ہدف اور نماز کے الرٹ کا طریقہ منتخب کریں۔'
+                                : 'Choose what matters most to you right now.'}
+                        </Text>
+
+                        {/* Focus Options (3 Flat Clean Rows) */}
+                        <View style={styles.focusOptionsContainer}>
+                            {FOCUS_PRESETS.map((item) => {
+                                const isSelected = selectedFocus === item.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={item.id}
+                                        style={[
+                                            styles.focusRow,
+                                            isSelected
+                                                ? [styles.focusRowSelected, { borderColor: '#0D5C3A', backgroundColor: isDark ? 'rgba(13, 92, 58, 0.2)' : 'rgba(13, 92, 58, 0.06)' }]
+                                                : [styles.focusRowUnselected, { borderColor: isDark ? '#1F3327' : '#E5E7EB', backgroundColor: isDark ? '#142019' : '#FFFFFF' }],
+                                        ]}
+                                        onPress={() => {
+                                            soundHapticService.triggerFeedback();
+                                            setSelectedFocus(item.id);
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={[styles.focusIconWrap, { backgroundColor: isSelected ? '#0D5C3A' : isDark ? '#223629' : '#F3F4F6' }]}>
+                                            <Ionicons name={item.icon as any} size={18} color={isSelected ? '#FFFFFF' : colors.secondaryText} />
+                                        </View>
+                                        <Text style={[styles.focusRowText, { color: colors.text, fontFamily: isSelected ? fonts.bold : fonts.medium }]}>
+                                            {isUrdu ? item.titleUr : item.titleEn}
+                                        </Text>
+                                        <Ionicons
+                                            name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                                            size={20}
+                                            color={isSelected ? '#0D5C3A' : colors.secondaryText}
+                                        />
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+
+                        {/* Prayer Alerts Mode Selector */}
+                        <View style={styles.alertModeSection}>
+                            <Text style={[styles.alertModeHeading, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                {isUrdu ? 'نماز کے الرٹس' : 'Prayer Notifications'}
+                            </Text>
+                            <View style={styles.alertPillsRow}>
+                                {ALERT_PRESETS.map((alert) => {
+                                    const isSelected = selectedAlertMode === alert.id;
+                                    return (
+                                        <TouchableOpacity
+                                            key={alert.id}
+                                            style={[
+                                                styles.alertPill,
+                                                isSelected
+                                                    ? [styles.alertPillSelected, { backgroundColor: '#0D5C3A' }]
+                                                    : [styles.alertPillUnselected, { backgroundColor: isDark ? '#16251E' : '#FFFFFF', borderColor: isDark ? '#223629' : '#E5E7EB' }],
+                                            ]}
+                                            onPress={() => {
+                                                soundHapticService.triggerFeedback();
+                                                setSelectedAlertMode(alert.id);
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Ionicons
+                                                name={alert.icon as any}
+                                                size={14}
+                                                color={isSelected ? '#FFFFFF' : colors.secondaryText}
+                                                style={{ marginRight: 4 }}
+                                            />
+                                            <Text
+                                                style={[
+                                                    styles.alertPillText,
+                                                    {
+                                                        color: isSelected ? '#FFFFFF' : colors.text,
+                                                        fontFamily: isSelected ? fonts.bold : fonts.medium,
+                                                    },
+                                                ]}
+                                            >
+                                                {isUrdu ? alert.labelUr : alert.labelEn}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        </View>
+                    </View>
                 </ScrollView>
 
                 {/* Bottom Controls: Minimal Dot Indicators and Pill CTA */}
                 <View style={styles.bottomControls}>
                     {/* Minimal Dots */}
                     <View style={styles.dotsRow}>
-                        {ONBOARDING_SLIDES.map((_, idx) => {
+                        {[0, 1, 2, 3].map((idx) => {
                             const isActive = currentIndex === idx;
                             return (
                                 <View
@@ -559,7 +800,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                         activeOpacity={0.88}
                     >
                         <Text style={[styles.primaryButtonText, { fontFamily: fonts.bold }]}>
-                            {currentIndex === ONBOARDING_SLIDES.length - 1
+                            {currentIndex === 3
                                 ? isUrdu
                                     ? 'شروع کریں'
                                     : 'Get Started'
@@ -628,33 +869,165 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: 32,
+        paddingHorizontal: 28,
     },
     illustrationWrapper: {
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 32,
+        marginBottom: 26,
+    },
+    questionIllustrationWrapper: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 14,
     },
     slideTitle: {
-        fontSize: 23,
+        fontSize: 22,
         textAlign: 'center',
-        marginBottom: 12,
+        marginBottom: 8,
         includeFontPadding: false,
     },
     slideTitleUrdu: {
-        fontSize: 22,
-        lineHeight: 34,
+        fontSize: 21,
+        lineHeight: 32,
     },
     slideDescription: {
         fontSize: 14.5,
         textAlign: 'center',
-        lineHeight: 23,
-        paddingHorizontal: 10,
+        lineHeight: 22,
+        paddingHorizontal: 14,
+        includeFontPadding: false,
+    },
+    slideDescriptionCompact: {
+        fontSize: 13.5,
+        textAlign: 'center',
+        lineHeight: 20,
+        paddingHorizontal: 14,
+        marginBottom: 16,
         includeFontPadding: false,
     },
     slideDescriptionUrdu: {
+        fontSize: 13,
+        lineHeight: 22,
+    },
+    gpsButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 7,
+        borderRadius: 20,
+        borderWidth: 1,
+        gap: 6,
+        marginBottom: 10,
+    },
+    gpsButtonText: {
+        fontSize: 12.5,
+        includeFontPadding: false,
+    },
+    locationStatusText: {
+        fontSize: 12,
+        marginBottom: 10,
+        textAlign: 'center',
+    },
+    cityPillsGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: 8,
+        maxWidth: 340,
+    },
+    cityPill: {
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 20,
+        borderWidth: 1,
+    },
+    cityPillSelected: {
+        borderColor: '#0D5C3A',
+    },
+    cityPillUnselected: {},
+    cityPillText: {
+        fontSize: 13,
+        includeFontPadding: false,
+    },
+    customCityInputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        width: '100%',
+        maxWidth: 320,
+        height: 44,
+        borderRadius: 12,
+        borderWidth: 1,
+        paddingHorizontal: 12,
+        marginTop: 12,
+    },
+    customCityInput: {
+        flex: 1,
         fontSize: 13.5,
-        lineHeight: 24,
+        paddingVertical: 0,
+    },
+    focusOptionsContainer: {
+        width: '100%',
+        maxWidth: 340,
+        gap: 8,
+        marginBottom: 14,
+    },
+    focusRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 14,
+        borderWidth: 1.2,
+    },
+    focusRowSelected: {},
+    focusRowUnselected: {},
+    focusIconWrap: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 10,
+    },
+    focusRowText: {
+        flex: 1,
+        fontSize: 13.5,
+        includeFontPadding: false,
+    },
+    alertModeSection: {
+        width: '100%',
+        maxWidth: 340,
+        alignItems: 'center',
+    },
+    alertModeHeading: {
+        fontSize: 12,
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+        marginBottom: 8,
+        includeFontPadding: false,
+    },
+    alertPillsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    alertPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 16,
+        borderWidth: 1,
+    },
+    alertPillSelected: {
+        borderColor: '#0D5C3A',
+    },
+    alertPillUnselected: {},
+    alertPillText: {
+        fontSize: 11.5,
+        includeFontPadding: false,
     },
     bottomControls: {
         paddingHorizontal: 28,
@@ -666,7 +1039,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
-        marginBottom: 24,
+        marginBottom: 20,
     },
     dot: {
         height: 7,

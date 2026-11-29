@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     View,
     Text,
@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -74,13 +75,27 @@ export default function ProfileScreen({ navigation }: any) {
 
     // Accordion Collapsible Sections State (6 Categories)
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
-        account: true,
+        account: false,
         timings: false,
         alerts: false,
         quran: false,
         tasbeeh: false,
         about: false,
     });
+
+    // Auto-collapse accordion sections whenever user navigates away and returns later
+    useFocusEffect(
+        useCallback(() => {
+            setExpandedSections({
+                account: false,
+                timings: false,
+                alerts: false,
+                quran: false,
+                tasbeeh: false,
+                about: false,
+            });
+        }, [])
+    );
 
     const toggleSection = (section: string) => {
         soundHapticService.triggerFeedback();
@@ -1207,21 +1222,6 @@ export default function ProfileScreen({ navigation }: any) {
                                     thumbColor={enableExemptDays ? colors.primary : '#FFFFFF'}
                                 />
                             </View>
-
-                            <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 14 }]} />
-
-                            {/* Per-Prayer Notification Alerts (Mirrored Dual Access) */}
-                            <PrayerAlertsSheet
-                                inline={true}
-                                userEmail={email}
-                                onSaved={(modes) => {
-                                    setPerPrayerAlertModes(modes);
-                                    const unique = Array.from(new Set(Object.values(modes)));
-                                    if (unique.length === 1) {
-                                        setPrayerAlertMode(unique[0] as any);
-                                    }
-                                }}
-                            />
                         </View>
                     )}
 
@@ -1396,12 +1396,12 @@ export default function ProfileScreen({ navigation }: any) {
                         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                             {/* Fonts & Size Settings Link */}
                             <TouchableOpacity
-                                style={[styles.fontsSettingsBtn, { backgroundColor: colors.background, borderColor: colors.primary }]}
+                                style={styles.flatInteractiveRow}
                                 onPress={() => {
                                     soundHapticService.triggerFeedback();
                                     navigation.navigate('FontsAndSize');
                                 }}
-                                activeOpacity={0.8}
+                                activeOpacity={0.7}
                             >
                                 <View style={styles.rowLeft}>
                                     <View style={[styles.fontsIconWrap, { backgroundColor: colors.primaryLight }]}>
@@ -1491,20 +1491,19 @@ export default function ProfileScreen({ navigation }: any) {
                                     </Text>
                                 </View>
 
-                                <View style={{ gap: 8, marginTop: 8 }}>
+                                <View style={{ marginTop: 8 }}>
                                     {[
                                         { id: 'jalandhari', nameUr: 'مولانا فتح محمد جالندھری', nameEn: 'Fateh Muhammad Jalandhari' },
                                         { id: 'kanzuliman', nameUr: 'کنز الایمان (امام احمد رضا خان)', nameEn: 'Kanzul Iman (Ahmad Raza Khan)' },
-                                    ].map((ed) => (
+                                    ].map((ed, idx) => (
                                         <TouchableOpacity
                                             key={ed.id}
                                             style={[
-                                                styles.editionCard,
-                                                { borderColor: colors.border, backgroundColor: colors.background },
-                                                urduEdition === ed.id && [styles.editionCardActive, { borderColor: colors.primary, backgroundColor: colors.primaryLight }],
+                                                styles.flatSelectableRow,
+                                                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderLight },
                                             ]}
                                             onPress={() => handleSelectTranslationEdition(ed.id as any)}
-                                            activeOpacity={0.8}
+                                            activeOpacity={0.7}
                                         >
                                             <View style={styles.rowLeft}>
                                                 <Ionicons
@@ -1514,7 +1513,7 @@ export default function ProfileScreen({ navigation }: any) {
                                                 />
                                                 <Text
                                                     style={[
-                                                        styles.editionTitle,
+                                                        styles.flatSelectableText,
                                                         { color: urduEdition === ed.id ? colors.primary : colors.text, fontFamily: urduEdition === ed.id ? fonts.bold : fonts.medium },
                                                         isUrdu && { fontSize: 14 },
                                                     ]}
@@ -1808,70 +1807,55 @@ export default function ProfileScreen({ navigation }: any) {
                                     {isUrdu ? 'مائی دین ڈائری ورژن ۱.۰.۰ (تازہ ترین)' : 'My Deen Diary v1.0.0 (Build 2026.11)'}
                                 </Text>
                             </View>
-
-                            {/* Isolated Account Actions Section at the Very Bottom */}
-                            <View style={[styles.accountSafetySection, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                                <View style={styles.accountSafetyHeader}>
-                                    <Ionicons name="shield-outline" size={16} color={colors.secondaryText} style={{ marginRight: 6 }} />
-                                    <Text style={[styles.accountSafetyTitle, { color: colors.secondaryText, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13.5 }]}>
-                                        {isUrdu ? 'اکاؤنٹ کے اقدامات' : 'Account Actions'}
-                                    </Text>
-                                </View>
-
-                                {/* Replay Onboarding Test Helper Button */}
-                                <TouchableOpacity
-                                    style={[
-                                        styles.outlineActionButton,
-                                        { borderColor: colors.borderLight, backgroundColor: colors.background, marginBottom: 10 },
-                                    ]}
-                                    onPress={handleResetOnboarding}
-                                    activeOpacity={0.7}
-                                >
-                                    <Ionicons name="compass-outline" size={16} color={colors.primary} style={{ marginRight: 8 }} />
-                                    <Text style={[styles.outlineActionText, { color: colors.primary, fontFamily: fonts.medium }, isUrdu && { fontSize: 14.5 }]}>
-                                        {isUrdu ? 'ایپ کا تعارف دیکھیں' : 'View App Intro'}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {/* Sign Out Outline Button */}
-                                <TouchableOpacity
-                                    style={[styles.outlineActionButton, { borderColor: colors.borderLight, backgroundColor: colors.background }]}
-                                    onPress={handleSignOut}
-                                    activeOpacity={0.7}
-                                >
-                                    <Ionicons name="log-out-outline" size={16} color={colors.text} style={{ marginRight: 8 }} />
-                                    <Text style={[styles.outlineActionText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 14.5 }]}>
-                                        {t('signOut')}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {/* Permanent Account Deletion Outline Button (Minimal subtle dark red outline text) */}
-                                <TouchableOpacity
-                                    style={[
-                                        styles.outlineActionButton,
-                                        {
-                                            borderColor: isDark ? 'rgba(239, 68, 68, 0.25)' : 'rgba(239, 68, 68, 0.3)',
-                                            backgroundColor: 'transparent',
-                                            marginTop: 10,
-                                        },
-                                    ]}
-                                    onPress={handleDeleteAccount}
-                                    activeOpacity={0.7}
-                                >
-                                    <Ionicons name="trash-outline" size={16} color={isDark ? '#F87171' : '#DC2626'} style={{ marginRight: 8 }} />
-                                    <Text
-                                        style={[
-                                            styles.outlineActionText,
-                                            { color: isDark ? '#F87171' : '#DC2626', fontFamily: fonts.medium },
-                                            isUrdu && { fontSize: 14.5 },
-                                        ]}
-                                    >
-                                        {isUrdu ? 'اکاؤنٹ مستقل حذف کریں' : 'Delete Account Permanently'}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
                         </>
                     )}
+
+                    {/* =========================================================================
+                        STANDALONE ACCOUNT ACTIONS (Clean Flat Rows at the Very Bottom)
+                       ========================================================================= */}
+                    <View style={styles.standaloneAccountActions}>
+                        <TouchableOpacity
+                            style={[styles.flatActionButton, { borderBottomColor: colors.borderLight }]}
+                            onPress={handleResetOnboarding}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.flatActionLeft}>
+                                <Ionicons name="compass-outline" size={19} color={colors.primary} style={{ marginRight: 12 }} />
+                                <Text style={[styles.flatActionText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 15 }]}>
+                                    {isUrdu ? 'ایپ کا تعارف دیکھیں' : 'View App Intro'}
+                                </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={16} color={colors.textPlaceholder} />
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.flatActionButton, { borderBottomColor: colors.borderLight }]}
+                            onPress={handleSignOut}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.flatActionLeft}>
+                                <Ionicons name="log-out-outline" size={19} color={colors.text} style={{ marginRight: 12 }} />
+                                <Text style={[styles.flatActionText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 15 }]}>
+                                    {t('signOut')}
+                                </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={16} color={colors.textPlaceholder} />
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.flatActionButton, { borderBottomWidth: 0, marginTop: 4 }]}
+                            onPress={handleDeleteAccount}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.flatActionLeft}>
+                                <Ionicons name="trash-outline" size={19} color={isDark ? '#F87171' : '#DC2626'} style={{ marginRight: 12 }} />
+                                <Text style={[styles.flatActionText, { color: isDark ? '#F87171' : '#DC2626', fontFamily: fonts.medium }, isUrdu && { fontSize: 15 }]}>
+                                    {isUrdu ? 'اکاؤنٹ مستقل حذف کریں' : 'Delete Account Permanently'}
+                                </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={16} color={isDark ? '#F87171' : '#DC2626'} />
+                        </TouchableOpacity>
+                    </View>
                 </ScrollView>
 
                 {/* =========================================================================
@@ -2503,7 +2487,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     infoBannerText: { textAlign: 'center', fontSize: 13 },
-    scroll: { paddingBottom: 30 },
+    scroll: { paddingBottom: 130 },
 
     accordionHeader: {
         flexDirection: 'row',
@@ -2758,6 +2742,42 @@ const styles = StyleSheet.create({
     fontsSettingsSub: {
         fontSize: 12,
         marginTop: 2,
+    },
+    flatInteractiveRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 10,
+    },
+    flatSelectableRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 12,
+        paddingHorizontal: 4,
+    },
+    flatSelectableText: {
+        fontSize: 14,
+    },
+    standaloneAccountActions: {
+        marginTop: 18,
+        marginBottom: 36,
+        paddingHorizontal: 4,
+    },
+    flatActionButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 14,
+        paddingHorizontal: 12,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    flatActionLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    flatActionText: {
+        fontSize: 15,
     },
 
     archiveCard: {
