@@ -2643,7 +2643,7 @@ const styles = StyleSheet.create({
         marginBottom: 6,
         gap: 14,
     },
-    avatarWrapper: { position: 'relative' },
+    avatarWrapper: { position: 'relative', marginRight: 14 },
     avatarCircle: {
         width: 62,
         height: 62,

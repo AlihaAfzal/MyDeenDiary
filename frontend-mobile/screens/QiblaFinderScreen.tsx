@@ -383,53 +383,55 @@ export default function QiblaFinderScreen({ navigation }: any) {
     };
 
     return (
-        <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
-            <StatusBar style={isDark ? 'light' : 'dark'} />
+        <View style={[styles.safeArea, { backgroundColor: colors.background }]}>
+            <StatusBar style="light" />
 
-            {/* Screen Header */}
-            <View style={[styles.header, { borderBottomColor: colors.borderLight }]}>
-                <TouchableOpacity
-                    style={styles.backButton}
-                    onPress={() => {
-                        soundHapticService.triggerFeedback();
-                        navigation.goBack();
-                    }}
-                    activeOpacity={0.7}
-                >
-                    <Ionicons name="arrow-back" size={22} color={colors.text} />
-                </TouchableOpacity>
-
-                <View style={styles.headerCenter}>
-                    <Text style={[styles.headerTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-                        {isUrdu ? 'قبلہ رخ' : 'Qibla Finder'}
-                    </Text>
+            {/* Standardized Deep Forest-Green Header */}
+            <SafeAreaView style={{ backgroundColor: colors.primary }} edges={['top']}>
+                <View style={[styles.header, { backgroundColor: colors.primary }]}>
                     <TouchableOpacity
-                        style={styles.locationPill}
+                        style={styles.backButton}
+                        onPress={() => {
+                            soundHapticService.triggerFeedback();
+                            navigation.goBack();
+                        }}
+                        activeOpacity={0.7}
+                    >
+                        <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+                    </TouchableOpacity>
+
+                    <View style={styles.headerCenter}>
+                        <Text style={[styles.headerTitle, { color: '#FFFFFF', fontFamily: fonts.bold, includeFontPadding: false }]}>
+                            {isUrdu ? 'قبلہ رخ' : 'Qibla Finder'}
+                        </Text>
+                        <TouchableOpacity
+                            style={styles.locationPill}
+                            onPress={() => {
+                                soundHapticService.triggerFeedback();
+                                setCityModalVisible(true);
+                            }}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="location-outline" size={13} color="#D1FAE5" style={{ marginRight: 4 }} />
+                            <Text style={[styles.locationPillText, { color: '#ECFDF5', fontFamily: fonts.medium }]}>
+                                {locationName}
+                            </Text>
+                            <Ionicons name="chevron-down" size={12} color="#D1FAE5" style={{ marginLeft: 3 }} />
+                        </TouchableOpacity>
+                    </View>
+
+                    <TouchableOpacity
+                        style={styles.cityActionBtn}
                         onPress={() => {
                             soundHapticService.triggerFeedback();
                             setCityModalVisible(true);
                         }}
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="location-outline" size={13} color={colors.primary} style={{ marginRight: 4 }} />
-                        <Text style={[styles.locationPillText, { color: colors.text, fontFamily: fonts.medium }]}>
-                            {locationName}
-                        </Text>
-                        <Ionicons name="chevron-down" size={12} color={colors.secondaryText} style={{ marginLeft: 3 }} />
+                        <Ionicons name="list-outline" size={22} color="#FFFFFF" />
                     </TouchableOpacity>
                 </View>
-
-                <TouchableOpacity
-                    style={styles.cityActionBtn}
-                    onPress={() => {
-                        soundHapticService.triggerFeedback();
-                        setCityModalVisible(true);
-                    }}
-                    activeOpacity={0.7}
-                >
-                    <Ionicons name="list-outline" size={20} color={colors.primary} />
-                </TouchableOpacity>
-            </View>
+            </SafeAreaView>
 
             <ScrollView
                 style={styles.scroll}
@@ -886,7 +888,7 @@ export default function QiblaFinderScreen({ navigation }: any) {
                     </View>
                 </View>
             </Modal>
-        </SafeAreaView>
+        </View>
     );
 }
 
@@ -899,8 +901,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 16,
-        paddingVertical: 12,
-        borderBottomWidth: 1,
+        paddingVertical: 10,
     },
     backButton: {
         width: 38,

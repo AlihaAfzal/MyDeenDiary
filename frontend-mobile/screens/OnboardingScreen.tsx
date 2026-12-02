@@ -332,8 +332,8 @@ export default function OnboardingScreen({ navigation, route }: any) {
     // Slide 4: Quran Script Preview
     const [selectedScript, setSelectedScript] = useState<ScriptPresetId>('indopak');
 
-    // Slide 5: Spiritual Focus
-    const [selectedFocus, setSelectedFocus] = useState('prayers');
+    // Slide 5: Spiritual Focus (multi-select)
+    const [selectedFocuses, setSelectedFocuses] = useState<string[]>(['prayers']);
 
     // Slide 6: Prayer Alerts
     const [selectedAlertMode, setSelectedAlertMode] = useState<PrayerNotificationAlertMode>('adhan');
@@ -366,7 +366,16 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     setAsrMethod(savedAsr);
                 }
                 if (savedFocus) {
-                    setSelectedFocus(savedFocus);
+                    try {
+                        const parsed = JSON.parse(savedFocus);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            setSelectedFocuses(parsed);
+                        } else {
+                            setSelectedFocuses([savedFocus]);
+                        }
+                    } catch {
+                        setSelectedFocuses([savedFocus]);
+                    }
                 }
                 if (savedAlert === 'adhan' || savedAlert === 'tone' || savedAlert === 'silent' || savedAlert === 'off') {
                     setSelectedAlertMode(savedAlert);
@@ -444,6 +453,17 @@ export default function OnboardingScreen({ navigation, route }: any) {
         }
     };
 
+    const handlePrev = () => {
+        soundHapticService.triggerFeedback();
+        if (currentIndex > 0) {
+            const prevIdx = currentIndex - 1;
+            scrollRef.current?.scrollTo({ x: prevIdx * SCREEN_WIDTH, animated: true });
+            setCurrentIndex(prevIdx);
+        } else if (fromSettings) {
+            navigation.goBack();
+        }
+    };
+
     const handleSkip = async () => {
         soundHapticService.triggerFeedback();
         await completeFlow();
@@ -474,7 +494,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                 ['asrJuristicMethod', asrMethod],
                 ['asrMethod', asrMethod],
                 ['madhab', asrMethod === 'hanafi' ? 'hanafi' : 'shafii'],
-                ['userPrimaryFocus', selectedFocus],
+                ['userPrimaryFocus', JSON.stringify(selectedFocuses)],
                 ['prayerAlertMode', selectedAlertMode],
                 ['hasCompletedOnboarding', 'true'],
             ]);
@@ -585,11 +605,11 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     </Svg>
                 </View>
 
-                {/* Top Header Row: Back (if fromSettings) and Subtle Right Skip */}
+                {/* Top Header Row: Back (when on slide > 0 or fromSettings) and Subtle Right Skip */}
                 <View style={styles.topHeaderRow}>
-                    {fromSettings ? (
+                    {currentIndex > 0 || fromSettings ? (
                         <TouchableOpacity
-                            onPress={() => navigation.goBack()}
+                            onPress={handlePrev}
                             style={styles.headerIconButton}
                             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                             activeOpacity={0.7}
@@ -608,7 +628,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                             activeOpacity={0.7}
                         >
                             <Text style={[styles.skipButtonText, { color: colors.secondaryText, fontFamily: fonts.medium }, urduTextAdjust]}>
-                                {isUrdu ? 'چھوڑیں' : 'Skip'}
+                                {isUrdu ? 'ابھی نہیں' : 'Skip'}
                             </Text>
                         </TouchableOpacity>
                     ) : (
@@ -1039,13 +1059,13 @@ export default function OnboardingScreen({ navigation, route }: any) {
 
                         <Text style={[styles.slideDescriptionCompact, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && styles.slideDescriptionUrdu, urduTextAdjust]}>
                             {isUrdu
-                                ? 'اپنا مقصد منتخب کریں تاکہ ہم آپ کے روزانہ معمول کو بہتر بنا سکیں۔'
-                                : 'Choose your primary focus so we can tailor your daily spiritual routine.'}
+                                ? 'اپنے ایک یا زیادہ اہداف منتخب کریں تاکہ ہم آپ کے روزانہ معمول کو بہتر بنا سکیں۔'
+                                : 'Choose one or more goals so we can tailor your daily spiritual routine.'}
                         </Text>
 
                         <View style={styles.focusOptionsContainer}>
                             {FOCUS_PRESETS.map((item) => {
-                                const isSelected = selectedFocus === item.id;
+                                const isSelected = selectedFocuses.includes(item.id);
                                 return (
                                     <TouchableOpacity
                                         key={item.id}
@@ -1057,7 +1077,12 @@ export default function OnboardingScreen({ navigation, route }: any) {
                                         ]}
                                         onPress={() => {
                                             soundHapticService.triggerFeedback();
-                                            setSelectedFocus(item.id);
+                                            setSelectedFocuses((prev) => {
+                                                if (prev.includes(item.id)) {
+                                                    return prev.length > 1 ? prev.filter((f) => f !== item.id) : prev;
+                                                }
+                                                return [...prev, item.id];
+                                            });
                                         }}
                                         activeOpacity={0.7}
                                     >
@@ -1073,9 +1098,9 @@ export default function OnboardingScreen({ navigation, route }: any) {
                                             </Text>
                                         </View>
                                         <Ionicons
-                                            name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                                            name={isSelected ? 'checkbox' : 'square-outline'}
                                             size={20}
-                                            color={isSelected ? '#0D5C3A' : colors.secondaryText}
+                                            color={isSelected ? (isDark ? '#34D399' : '#0D5C3A') : colors.secondaryText}
                                         />
                                     </TouchableOpacity>
                                 );

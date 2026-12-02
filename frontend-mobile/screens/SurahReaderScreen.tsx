@@ -672,7 +672,7 @@ export default function SurahReaderScreen() {
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             accessibilityLabel="Reader Settings"
                         >
-                            <Ionicons name="settings-outline" size={22} color="#FFFFFF" />
+                            <Ionicons name="options-outline" size={22} color="#FFFFFF" />
                         </TouchableOpacity>
                     </View>
                 </View>
