@@ -25,6 +25,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
 import WalkthroughModal from '../components/WalkthroughModal';
+import { useWalkthroughTarget } from '../context/WalkthroughContext';
 import {
     calculateQazaStats,
     isWitrOptional,
@@ -139,9 +140,9 @@ export default function QazaScreen({ navigation }: any) {
     // Specific Date In-Session State (for immediate active/outline feedback)
     const [justPrayedDates, setJustPrayedDates] = useState<Record<string, boolean>>({});
 
-    const ringTargetRef = useRef<any>(null);
-    const syncTargetRef = useRef<any>(null);
-    const counterTargetRef = useRef<any>(null);
+    const ringTargetRef = useWalkthroughTarget('qaza_ring');
+    const syncTargetRef = useWalkthroughTarget('qaza_sync');
+    const counterTargetRef = useWalkthroughTarget('qaza_counter');
     const [userSignupDate, setUserSignupDate] = useState<string>('');
 
     // Temporary Undo Action State
@@ -1093,13 +1094,13 @@ export default function QazaScreen({ navigation }: any) {
                                 </View>
                             </View>
 
-                            {/* Right Side: Metric Badges (Clean High-Contrast System) */}
+                            {/* Right Side: Serene Borderless Metric Rows */}
                             <View style={styles.metricsColumn}>
-                                <View style={[styles.metricBadge, { backgroundColor: colors.surface, borderColor: isDark ? '#2A3833' : '#E5E7EB' }]}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                                        <View style={[styles.badgeLeftIndicator, { backgroundColor: '#374151' }]} />
+                                <View style={[styles.metricBadge, { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#F8FAF8', borderWidth: 0 }]}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                        <View style={[styles.badgeLeftIndicator, { backgroundColor: '#D97706' }]} />
                                         <Text style={[styles.metricBadgeLabel, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
-                                            {isUrdu ? 'قضا شدہ:' : 'Missed:'}
+                                            {isUrdu ? 'قضا شدہ:' : 'Remaining:'}
                                         </Text>
                                     </View>
                                     <Text style={[styles.metricBadgeValue, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }]}>
@@ -1107,27 +1108,27 @@ export default function QazaScreen({ navigation }: any) {
                                     </Text>
                                 </View>
 
-                                <View style={[styles.metricBadge, { backgroundColor: colors.surface, borderColor: isDark ? '#2A3833' : '#E5E7EB' }]}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                                        <View style={[styles.badgeLeftIndicator, { backgroundColor: '#0D5C3A' }]} />
+                                <View style={[styles.metricBadge, { backgroundColor: isDark ? 'rgba(13, 92, 58, 0.16)' : '#F0FDF4', borderWidth: 0 }]}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                        <View style={[styles.badgeLeftIndicator, { backgroundColor: colors.primary }]} />
                                         <Text style={[styles.metricBadgeLabel, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
                                             {isUrdu ? 'ادا شدہ:' : 'Covered:'}
                                         </Text>
                                     </View>
-                                    <Text style={[styles.metricBadgeValue, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }]}>
+                                    <Text style={[styles.metricBadgeValue, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }]}>
                                         {loading ? '...' : totalCompleted}
                                     </Text>
                                 </View>
 
-                                <View style={[styles.metricBadge, { backgroundColor: colors.surface, borderColor: isDark ? '#2A3833' : '#E5E7EB' }]}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                                        <View style={[styles.badgeLeftIndicator, { backgroundColor: '#059669' }]} />
+                                <View style={[styles.metricBadge, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5', borderWidth: 0 }]}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                        <View style={[styles.badgeLeftIndicator, { backgroundColor: '#10B981' }]} />
                                         <Text style={[styles.metricBadgeLabel, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
-                                            {isUrdu ? 'اس ہفتے:' : 'Weekly:'}
+                                            {isUrdu ? 'اس ہفتے:' : 'This Week:'}
                                         </Text>
                                     </View>
-                                    <Text style={[styles.metricBadgeValue, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }]}>
-                                        +{weeklyMadeUp} {isUrdu ? 'ادا' : 'made up'}
+                                    <Text style={[styles.metricBadgeValue, { color: '#059669', fontFamily: fonts.bold, includeFontPadding: false }]}>
+                                        +{weeklyMadeUp}
                                     </Text>
                                 </View>
                             </View>
@@ -1277,24 +1278,36 @@ export default function QazaScreen({ navigation }: any) {
                                     </View>
 
                                     <View style={styles.gridStatusArea}>
-                                        <Text style={[styles.gridStatusText, { color: isZero ? colors.primary : '#8E9AA0', fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                            {effectiveRemaining} {isUrdu ? 'باقی' : 'remaining'}
-                                        </Text>
-                                        <Text style={[styles.gridCoveredSub, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
-                                            {effectiveCompleted} {isUrdu ? 'ادا شدہ' : 'covered'}
-                                        </Text>
+                                        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 }}>
+                                            <Text style={[styles.gridStatusText, { color: isZero ? colors.primary : colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                                {effectiveRemaining} {isUrdu ? 'باقی' : 'left'}
+                                            </Text>
+                                            <Text style={[styles.gridCoveredSub, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 12.5 }]}>
+                                                {effectiveCompleted} {isUrdu ? 'ادا' : 'done'}
+                                            </Text>
+                                        </View>
+                                        <View style={{ height: 4, borderRadius: 2, backgroundColor: isDark ? '#23312B' : '#E5E7EB', overflow: 'hidden' }}>
+                                            <View
+                                                style={{
+                                                    height: '100%',
+                                                    borderRadius: 2,
+                                                    backgroundColor: colors.primary,
+                                                    width: `${effectiveRemaining + effectiveCompleted > 0 ? Math.min(100, Math.round((effectiveCompleted / (effectiveRemaining + effectiveCompleted)) * 100)) : 100}%`,
+                                                }}
+                                            />
+                                        </View>
                                     </View>
 
-                                    {/* Quick Action Button: Inactive/Unfilled by default to indicate completion is needed */}
+                                    {/* Quick Action Button: Soft-tinted tactile button */}
                                     <TouchableOpacity
                                         style={[
                                             styles.quickActionBtn,
                                             {
                                                 backgroundColor: isZero
                                                     ? (isDark ? '#232E2A' : '#F3F4F6')
-                                                    : 'transparent',
-                                                borderColor: isZero ? colors.border : colors.primary,
-                                                borderWidth: 1.5,
+                                                    : (isDark ? 'rgba(13, 92, 58, 0.24)' : '#E8F5E9'),
+                                                borderColor: isZero ? colors.border : 'transparent',
+                                                borderWidth: isZero ? 1 : 0,
                                             },
                                         ]}
                                         disabled={isZero}
@@ -1302,8 +1315,8 @@ export default function QazaScreen({ navigation }: any) {
                                         activeOpacity={0.7}
                                     >
                                         <Ionicons
-                                            name={isZero ? "checkmark-done-circle" : "ellipse-outline"}
-                                            size={15}
+                                            name={isZero ? "checkmark-done-circle" : "add-circle"}
+                                            size={16}
                                             color={isZero ? colors.secondaryText : colors.primary}
                                             style={{ marginRight: 5 }}
                                         />

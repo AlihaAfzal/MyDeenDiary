@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useWalkthrough } from '../context/WalkthroughContext';
 import { soundHapticService } from '../services/soundHapticsService';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -185,6 +186,7 @@ export default function WalkthroughModal({
     const { isUrdu, fonts } = useLanguage();
     const [currentStep, setCurrentStep] = useState(0);
     const [liveLayout, setLiveLayout] = useState<WalkthroughTargetLayout | null>(null);
+    const { getTargetRef } = useWalkthrough();
 
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const translateYAnim = useRef(new Animated.Value(6)).current;
@@ -247,7 +249,10 @@ export default function WalkthroughModal({
 
     const measureTarget = (stepIndex: number) => {
         const targetStep = steps[stepIndex] || steps[0];
-        const ref = targetRefs?.[targetStep.targetKey];
+        const ref =
+            targetRefs?.[targetStep.targetKey] ||
+            getTargetRef(`${screenKey}_${targetStep.targetKey}`) ||
+            getTargetRef(targetStep.targetKey);
         if (ref?.current && typeof ref.current.measureInWindow === 'function') {
             const executeMeasure = () => {
                 if (ref?.current && typeof ref.current.measureInWindow === 'function') {
@@ -269,8 +274,8 @@ export default function WalkthroughModal({
                 }
             };
             executeMeasure();
-            setTimeout(executeMeasure, 50);
-            setTimeout(executeMeasure, 180);
+            setTimeout(executeMeasure, 60);
+            setTimeout(executeMeasure, 200);
         } else {
             setLiveLayout(null);
         }
@@ -316,86 +321,38 @@ export default function WalkthroughModal({
 
     if (!visible) return null;
 
-    // Compute pixel-accurate target rectangle
-    const getTargetCoordinates = () => {
-        const topSafe = Math.max(insets.top, 24);
-
-        // 1. Live measured layout
+    // Compute pixel-accurate target rectangle from live ref measurement (no rigid coordinates)
+    const getTargetCoordinates = (): WalkthroughTargetLayout | null => {
         if (liveLayout && liveLayout.width && liveLayout.height) {
             return liveLayout;
         }
-
-        // 2. Explicit targets map passed in
         const passedTarget = targets?.[step.targetKey];
         if (passedTarget && passedTarget.width && passedTarget.height) {
             return {
                 left: passedTarget.x ?? passedTarget.left ?? 16,
-                top: passedTarget.y ?? passedTarget.top ?? topSafe + 50,
+                top: passedTarget.y ?? passedTarget.top ?? 100,
                 width: passedTarget.width,
                 height: passedTarget.height,
                 borderRadius: passedTarget.borderRadius ?? 16,
             };
         }
-
-        // 3. Calibrated screen section fallbacks matching actual visual layout
-        switch (screenKey) {
-            case 'home':
-                switch (step.targetKey) {
-                    case 'hero':
-                        return { left: 16, top: topSafe + 60, width: SCREEN_WIDTH - 32, height: 165, borderRadius: 18 };
-                    case 'prayers':
-                        return { left: 16, top: topSafe + 250, width: SCREEN_WIDTH - 32, height: 155, borderRadius: 18 };
-                    case 'tools':
-                    default:
-                        return { left: 16, top: topSafe + 430, width: SCREEN_WIDTH - 32, height: 165, borderRadius: 18 };
-                }
-            case 'quran':
-                switch (step.targetKey) {
-                    case 'search':
-                        return { left: 16, top: topSafe + 50, width: SCREEN_WIDTH - 32, height: 48, borderRadius: 12 };
-                    case 'resume':
-                        return { left: 16, top: topSafe + 104, width: SCREEN_WIDTH - 32, height: 46, borderRadius: 12 };
-                    case 'reader':
-                    default:
-                        return { left: 16, top: topSafe + 160, width: SCREEN_WIDTH - 32, height: 76, borderRadius: 14 };
-                }
-            case 'qaza':
-                switch (step.targetKey) {
-                    case 'ring':
-                        return { left: 16, top: topSafe + 50, width: SCREEN_WIDTH - 32, height: 155, borderRadius: 16 };
-                    case 'counter':
-                        return { left: 16, top: topSafe + 256, width: SCREEN_WIDTH - 32, height: 130, borderRadius: 16 };
-                    case 'sync':
-                    default:
-                        return { left: 16, top: topSafe + 214, width: SCREEN_WIDTH - 32, height: 40, borderRadius: 12 };
-                }
-            case 'monthly':
-                switch (step.targetKey) {
-                    case 'grid':
-                        return { left: 16, top: topSafe + 74, width: SCREEN_WIDTH - 32, height: 235, borderRadius: 16 };
-                    case 'qazasync':
-                        return { left: 16, top: topSafe + 325, width: SCREEN_WIDTH - 32, height: 110, borderRadius: 16 };
-                    case 'habits':
-                    default:
-                        return { left: SCREEN_WIDTH - 58, top: topSafe + 8, width: 42, height: 42, borderRadius: 21 };
-                }
-            default:
-                return { left: 16, top: topSafe + 80, width: SCREEN_WIDTH - 32, height: 120, borderRadius: 16 };
-        }
+        return null;
     };
 
     const target = getTargetCoordinates();
-    const r = target.borderRadius || 16;
+    const hasMeasuredTarget = Boolean(target && target.width && target.height);
+    const r = target?.borderRadius || 16;
     const padding = 6;
-    const targetWidth = target.width ?? (SCREEN_WIDTH - 32);
-    const targetHeight = target.height ?? 120;
-    const x = Math.max(6, Math.min(SCREEN_WIDTH - targetWidth - 6, (target.left ?? 16) - padding));
-    const y = Math.max(0, (target.top ?? 0) - padding);
-    const w = Math.min(SCREEN_WIDTH - 12, targetWidth + padding * 2);
-    const h = targetHeight + padding * 2;
+    const targetWidth = target?.width ?? 0;
+    const targetHeight = target?.height ?? 0;
+    const x = hasMeasuredTarget ? Math.max(6, Math.min(SCREEN_WIDTH - targetWidth - 6, (target?.left ?? 16) - padding)) : 0;
+    const y = hasMeasuredTarget ? Math.max(0, (target?.top ?? 0) - padding) : 0;
+    const w = hasMeasuredTarget ? Math.min(SCREEN_WIDTH - 12, targetWidth + padding * 2) : 0;
+    const h = hasMeasuredTarget ? targetHeight + padding * 2 : 0;
 
-    // SVG evenodd cutout path that carves out the target element
-    const cutoutPath = `
+    // SVG evenodd cutout path (or full-screen dim when using centered fallback tooltip)
+    const cutoutPath = hasMeasuredTarget
+        ? `
         M 0 0
         H ${SCREEN_WIDTH}
         V ${SCREEN_HEIGHT}
@@ -411,14 +368,27 @@ export default function WalkthroughModal({
         V ${y + r}
         A ${r} ${r} 0 0 1 ${x + r} ${y}
         Z
+    `
+        : `
+        M 0 0
+        H ${SCREEN_WIDTH}
+        V ${SCREEN_HEIGHT}
+        H 0
+        Z
     `;
 
-    // Tooltip Speech Bubble Placement
+    // Tooltip Speech Bubble Placement (anchored to target, or cleanly centered fallback)
     const tooltipWidth = Math.min(SCREEN_WIDTH - 36, 350);
     const bottomSafe = Math.max(insets.bottom, 16);
-    const isBelow = y + h + 180 < SCREEN_HEIGHT - bottomSafe - 20;
+    const isBelow = hasMeasuredTarget && y + h + 180 < SCREEN_HEIGHT - bottomSafe - 20;
 
-    const tooltipPlacement = isBelow
+    const tooltipPlacement = !hasMeasuredTarget
+        ? {
+              top: Math.round((SCREEN_HEIGHT - 210) / 2),
+              width: tooltipWidth,
+              left: (SCREEN_WIDTH - tooltipWidth) / 2,
+          }
+        : isBelow
         ? {
               top: y + h + 14,
               width: tooltipWidth,
@@ -446,18 +416,20 @@ export default function WalkthroughModal({
                 <Svg width={SCREEN_WIDTH} height={SCREEN_HEIGHT} style={StyleSheet.absoluteFill} pointerEvents="none">
                     <Path d={cutoutPath} fill="rgba(0, 0, 0, 0.72)" fillRule="evenodd" />
                     {/* Dashed Highlighting Frame Around Real Component */}
-                    <Rect
-                        x={x}
-                        y={y}
-                        width={w}
-                        height={h}
-                        rx={r}
-                        ry={r}
-                        stroke="#FFFFFF"
-                        strokeWidth={2}
-                        strokeDasharray="6 4"
-                        fill="none"
-                    />
+                    {hasMeasuredTarget && (
+                        <Rect
+                            x={x}
+                            y={y}
+                            width={w}
+                            height={h}
+                            rx={r}
+                            ry={r}
+                            stroke="#FFFFFF"
+                            strokeWidth={2}
+                            strokeDasharray="6 4"
+                            fill="none"
+                        />
+                    )}
                 </Svg>
 
                 {/* Speech Bubble Tooltip Card with Pointer Arrow */}

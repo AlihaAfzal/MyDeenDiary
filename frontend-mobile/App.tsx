@@ -54,6 +54,7 @@ import PrayerTimingsScreen from './screens/PrayerTimingsScreen';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ArabicProvider } from './context/ArabicContext';
+import { WalkthroughProvider } from './context/WalkthroughContext';
 import {
     requestNotificationPermissions,
     registerNotificationReceivedListener,
@@ -325,7 +326,9 @@ export default function App() {
             <ThemeProvider>
                 <LanguageProvider>
                     <ArabicProvider>
-                        <RootNavigator />
+                        <WalkthroughProvider>
+                            <RootNavigator />
+                        </WalkthroughProvider>
                     </ArabicProvider>
                 </LanguageProvider>
             </ThemeProvider>
