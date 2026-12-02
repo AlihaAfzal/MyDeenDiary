@@ -738,7 +738,7 @@ export default function SurahReaderScreen() {
                                     fontSize: settings.fontSize,
                                     lineHeight: Math.round(settings.fontSize * 2.3),
                                     color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
-                                    textAlign: 'justify',
+                                    textAlign: 'right',
                                     writingDirection: 'rtl',
                                 },
                             ]}
@@ -938,12 +938,10 @@ export default function SurahReaderScreen() {
                                 contentContainerStyle={styles.fontPillScrollContent}
                             >
                                 {[
-                                    { id: 'PDMS_Saleem_Quran', labelEn: 'Indo-Pak (Saleem)', labelUr: 'پاک و ہند (سلیم)', fontFamily: 'PDMS_Saleem_Quran', textStyle: 'indopak' as QuranTextStyle },
-                                    { id: 'AmiriQuran', labelEn: 'Madani / Uthmani', labelUr: 'مدنی / عثمانی', fontFamily: 'AmiriQuran', textStyle: 'uthmani' as QuranTextStyle },
-                                    { id: 'NooreHira', labelEn: 'NooreHira', labelUr: 'نور حرا', fontFamily: 'NooreHira', textStyle: 'uthmani' as QuranTextStyle },
-                                    { id: 'ScheherazadeNew', labelEn: 'Scheherazade', labelUr: 'شہرزاد نسخ', fontFamily: 'ScheherazadeNew', textStyle: 'uthmani' as QuranTextStyle },
+                                    { id: 'PDMS_Saleem_Quran', labelEn: 'Indo-Pak Script', labelUr: 'پاک و ہند رسم الخط', textStyle: 'indopak' as QuranTextStyle },
+                                    { id: 'NooreHira', labelEn: 'Madani Uthmani Script', labelUr: 'مدنی عثمانی رسم الخط', textStyle: 'uthmani' as QuranTextStyle },
                                 ].map((f) => {
-                                    const active = arabicFont === f.id;
+                                    const active = f.id === 'PDMS_Saleem_Quran' ? arabicFont === 'PDMS_Saleem_Quran' : arabicFont !== 'PDMS_Saleem_Quran';
                                     return (
                                         <TouchableOpacity
                                             key={f.id}
@@ -1261,13 +1259,11 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     arabicTextRow: {
-        flexDirection: 'row-reverse',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'flex-start',
+        width: '100%',
         marginBottom: 10,
     },
     arabicText: {
+        width: '100%',
         textAlign: 'right',
         writingDirection: 'rtl',
     },
@@ -1280,6 +1276,7 @@ const styles = StyleSheet.create({
         marginBottom: 6,
     },
     urduText: {
+        width: '100%',
         textAlign: 'right',
         writingDirection: 'rtl',
     },
@@ -1318,7 +1315,8 @@ const styles = StyleSheet.create({
         elevation: 3,
     },
     continuousMushafText: {
-        textAlign: 'justify',
+        width: '100%',
+        textAlign: 'right',
         writingDirection: 'rtl',
         includeFontPadding: false,
     },

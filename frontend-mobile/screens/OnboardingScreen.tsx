@@ -188,7 +188,7 @@ const CALC_AUTHORITIES: {
     },
 ];
 
-type ScriptPresetId = 'indopak' | 'madani' | 'noorehira';
+type ScriptPresetId = 'indopak' | 'madani';
 
 const QURAN_SCRIPT_OPTIONS: {
     id: ScriptPresetId;
@@ -201,28 +201,19 @@ const QURAN_SCRIPT_OPTIONS: {
 }[] = [
     {
         id: 'indopak',
-        titleEn: 'Indo-Pak',
-        titleUr: 'پاک و ہند',
-        descEn: '16-Line South Asian print style',
-        descUr: 'برصغیر کا روایتی سلیم رسم الخط',
+        titleEn: 'Indo-Pak Script',
+        titleUr: 'پاک و ہند رسم الخط',
+        descEn: 'Familiar South Asian 16-Line Mushaf calligraphy',
+        descUr: 'برصغیر کا معروف سلیم قرآن رسم الخط',
         fontFamily: 'PDMS_Saleem_Quran',
         textStyle: 'indopak',
     },
     {
         id: 'madani',
-        titleEn: 'Madani / Uthmani',
-        titleUr: 'مدنی / عثمانی',
-        descEn: 'Crisp classic Naskh script',
-        descUr: 'خوبصورت عثمانی نسخ رسم الخط',
-        fontFamily: 'AmiriQuran',
-        textStyle: 'uthmani',
-    },
-    {
-        id: 'noorehira',
-        titleEn: 'NooreHira',
-        titleUr: 'نورِ حرا',
-        descEn: 'Balanced modern Madinah calligraphy',
-        descUr: 'متوازن اور واضح خطِ مدینہ',
+        titleEn: 'Madani Uthmani Script',
+        titleUr: 'مدنی عثمانی رسم الخط',
+        descEn: 'Authentic King Fahd Complex Uthmanic Mushaf script',
+        descUr: 'مستند مجمع الملک فہد مدنی عثمانی رسم الخط',
         fontFamily: 'NooreHira',
         textStyle: 'uthmani',
     },
@@ -388,10 +379,8 @@ export default function OnboardingScreen({ navigation, route }: any) {
 
     // Sync initial script preset with active ArabicContext font
     useEffect(() => {
-        if (arabicFont === 'AmiriQuran') {
+        if (arabicFont === 'NooreHira' || arabicFont === 'AmiriQuran' || arabicFont === 'ScheherazadeNew') {
             setSelectedScript('madani');
-        } else if (arabicFont === 'NooreHira') {
-            setSelectedScript('noorehira');
         } else {
             setSelectedScript('indopak');
         }
@@ -522,7 +511,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
         if (fromSettings) {
             navigation.goBack();
         } else {
-            navigation.replace('Login');
+            navigation.replace('SignUp');
         }
     };
 
@@ -661,7 +650,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                             />
                         </View>
 
-                        <Text style={[styles.bismillahHeader, { color: colors.primary, fontFamily: 'AmiriQuran' }]}>
+                        <Text style={[styles.bismillahHeader, { color: colors.primary, fontFamily: 'Dubai-W23', includeFontPadding: false }]}>
                             بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
                         </Text>
 
@@ -1281,8 +1270,9 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     bismillahHeader: {
-        fontSize: 20,
-        lineHeight: 34,
+        fontSize: 21,
+        lineHeight: 38,
+        paddingVertical: 2,
         textAlign: 'center',
         marginBottom: 6,
     },

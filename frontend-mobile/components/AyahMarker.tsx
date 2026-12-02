@@ -26,7 +26,6 @@ export function isIndoPakFont(fontFamily?: string): boolean {
         lower.includes('saleem') ||
         lower.includes('indopak') ||
         lower.includes('nastaleeq') ||
-        lower.includes('noorehira') ||
         lower.includes('jameel') ||
         lower.includes('mehr') ||
         lower.includes('nafees')
@@ -66,7 +65,7 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
     // Scaling the digit fontSize proportionally to ~1.32x-1.62x of the base Arabic font size ensures
     // the verse number inside the Ayah symbol scales dynamically with Arabic text settings while remaining
     // crisp, centered, and balanced.
-    const bracketSize = Math.round(baseSize * 0.95);
+    const bracketSize = isIndoPak ? Math.round(baseSize * 0.9) : Math.round(baseSize * 0.8);
     const digitSize = isIndoPak
         ? (numDigits >= 3
             ? Math.round(baseSize * 1.32)
@@ -74,10 +73,10 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
             ? Math.round(baseSize * 1.48)
             : Math.round(baseSize * 1.62))
         : (numDigits >= 3
-            ? Math.round(baseSize * 0.72)
+            ? Math.round(baseSize * 0.68)
             : numDigits === 2
-            ? Math.round(baseSize * 0.76)
-            : Math.round(baseSize * 0.82));
+            ? Math.round(baseSize * 0.72)
+            : Math.round(baseSize * 0.76));
 
     return (
         <Text
@@ -113,10 +112,12 @@ const styles = StyleSheet.create({
     ayahMarkerText: {
         includeFontPadding: false,
         writingDirection: 'rtl',
+        fontWeight: '400',
     },
     digitText: {
         includeFontPadding: false,
         writingDirection: 'rtl',
+        fontWeight: '400',
     },
 });
 
