@@ -22,7 +22,6 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
     useArabic,
-    ARABIC_CURATED_FONTS,
     URDU_CURATED_FONTS,
     ArabicFontOption,
     UrduFontOption,
@@ -73,8 +72,6 @@ export default function SurahReaderScreen() {
         setUrduFont,
         arabicFontSize,
         setArabicFontSize,
-        arabicScript,
-        setArabicScript,
         arabicColor,
         setArabicColor,
         urduColor,
@@ -258,19 +255,10 @@ export default function SurahReaderScreen() {
         }
     };
 
-    // Arabic Font family selection synchronized with global typography preferences
+    // Arabic Font family selection synchronized directly with global typography preferences
     const arabicFontFamily = useMemo(() => {
-        if (settings.textStyle === 'uthmani') {
-            if (arabicFont === 'PDMS_Saleem_Quran') {
-                return 'KFGQPC_Uthman_Taha_Naskh';
-            }
-            return arabicFont;
-        }
-        if (arabicFont === 'NooreHira') {
-            return 'PDMS_Saleem_Quran';
-        }
-        return arabicFont;
-    }, [settings.textStyle, arabicFont]);
+        return arabicFont || 'PDMS_Saleem_Quran';
+    }, [arabicFont]);
 
     // Bismillah is shown for all surahs except Surah 9 (At-Tawbah) and Surah 1 (which has it as Ayah 1)
     const showBismillahBanner = surah ? surah.id !== 9 && surah.id !== 1 : false;
@@ -939,59 +927,9 @@ export default function SurahReaderScreen() {
                                 </Pressable>
                             </View>
 
-                            {/* Text Style (Indo-Pak vs Madinah / Uthmani) */}
+                            {/* Unified Arabic Script & Font Selector */}
                             <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
-                                ARABIC SCRIPT STYLE
-                            </Text>
-                            <View style={[styles.modeSegmentContainer, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
-                                <Pressable
-                                    style={[
-                                        styles.modeSegmentItem,
-                                        settings.textStyle === 'indopak' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
-                                    ]}
-                                    onPress={() => {
-                                        handleUpdateSettings({ textStyle: 'indopak' });
-                                        setArabicScript('indopak');
-                                        setArabicFont('PDMS_Saleem_Quran');
-                                        soundHapticService.triggerFeedback();
-                                    }}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.modeSegmentText,
-                                            { color: settings.textStyle === 'indopak' ? '#ffffff' : colors.text },
-                                        ]}
-                                    >
-                                        Indo-Pak
-                                    </Text>
-                                </Pressable>
-
-                                <Pressable
-                                    style={[
-                                        styles.modeSegmentItem,
-                                        settings.textStyle === 'uthmani' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
-                                    ]}
-                                    onPress={() => {
-                                        handleUpdateSettings({ textStyle: 'uthmani' });
-                                        setArabicScript('madani');
-                                        setArabicFont('NooreHira');
-                                        soundHapticService.triggerFeedback();
-                                    }}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.modeSegmentText,
-                                            { color: settings.textStyle === 'uthmani' ? '#ffffff' : colors.text },
-                                        ]}
-                                    >
-                                        Madinah
-                                    </Text>
-                                </Pressable>
-                            </View>
-
-                            {/* Arabic Font Options */}
-                            <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
-                                ARABIC FONT STYLE
+                                {isUrdu ? 'عربی رسم الخط اور فونٹ' : 'ARABIC SCRIPT & FONT'}
                             </Text>
                             <ScrollView
                                 horizontal
@@ -999,7 +937,12 @@ export default function SurahReaderScreen() {
                                 style={styles.fontPillScroll}
                                 contentContainerStyle={styles.fontPillScrollContent}
                             >
-                                {ARABIC_CURATED_FONTS.map((f) => {
+                                {[
+                                    { id: 'PDMS_Saleem_Quran', labelEn: 'Indo-Pak (Saleem)', labelUr: 'پاک و ہند (سلیم)', fontFamily: 'PDMS_Saleem_Quran', textStyle: 'indopak' as QuranTextStyle },
+                                    { id: 'AmiriQuran', labelEn: 'Madani / Uthmani', labelUr: 'مدنی / عثمانی', fontFamily: 'AmiriQuran', textStyle: 'uthmani' as QuranTextStyle },
+                                    { id: 'NooreHira', labelEn: 'NooreHira', labelUr: 'نور حرا', fontFamily: 'NooreHira', textStyle: 'uthmani' as QuranTextStyle },
+                                    { id: 'ScheherazadeNew', labelEn: 'Scheherazade', labelUr: 'شہرزاد نسخ', fontFamily: 'ScheherazadeNew', textStyle: 'uthmani' as QuranTextStyle },
+                                ].map((f) => {
                                     const active = arabicFont === f.id;
                                     return (
                                         <TouchableOpacity
@@ -1011,6 +954,7 @@ export default function SurahReaderScreen() {
                                             ]}
                                             onPress={() => {
                                                 setArabicFont(f.id as ArabicFontOption);
+                                                handleUpdateSettings({ textStyle: f.textStyle });
                                                 soundHapticService.triggerFeedback();
                                             }}
                                             activeOpacity={0.7}
@@ -1018,10 +962,10 @@ export default function SurahReaderScreen() {
                                             <Text
                                                 style={[
                                                     styles.fontPillText,
-                                                    { color: active ? colors.primary : colors.text, fontFamily: f.fontFamily },
+                                                    { color: active ? colors.primary : colors.text, fontFamily: fonts.semiBold },
                                                 ]}
                                             >
-                                                {isUrdu ? f.nameUr : f.nameEn}
+                                                {isUrdu ? f.labelUr : f.labelEn}
                                             </Text>
                                         </TouchableOpacity>
                                     );

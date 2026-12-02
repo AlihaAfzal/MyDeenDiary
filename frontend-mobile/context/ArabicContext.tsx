@@ -256,15 +256,16 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const setArabicFont = async (font: ArabicFontOption) => {
         setArabicFontState(font);
+        const targetScript: ArabicScript = font === 'PDMS_Saleem_Quran' ? 'indopak' : 'madani';
+        setScriptState(targetScript);
         await AsyncStorage.setItem(STORAGE_KEY_ARABIC_FONT, font).catch(() => {});
-        // Also update legacy script if applicable
-        if (font === 'PDMS_Saleem_Quran') {
-            setScriptState('indopak');
-            await AsyncStorage.setItem(STORAGE_KEY_ARABIC_SCRIPT, 'indopak').catch(() => {});
-        } else if (font === 'NooreHira') {
-            setScriptState('madani');
-            await AsyncStorage.setItem(STORAGE_KEY_ARABIC_SCRIPT, 'madani').catch(() => {});
-        }
+        await AsyncStorage.setItem(STORAGE_KEY_ARABIC_SCRIPT, targetScript).catch(() => {});
+        try {
+            const raw = await AsyncStorage.getItem('@quran_reader_settings');
+            const parsed = raw ? JSON.parse(raw) : {};
+            parsed.textStyle = targetScript === 'indopak' ? 'indopak' : 'uthmani';
+            await AsyncStorage.setItem('@quran_reader_settings', JSON.stringify(parsed));
+        } catch {}
     };
 
     const setUrduFont = async (font: UrduFontOption) => {
@@ -276,6 +277,12 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const clamped = Math.min(40, Math.max(16, size));
         setArabicFontSizeState(clamped);
         await AsyncStorage.setItem(STORAGE_KEY_ARABIC_FONT_SIZE, clamped.toString()).catch(() => {});
+        try {
+            const raw = await AsyncStorage.getItem('@quran_reader_settings');
+            const parsed = raw ? JSON.parse(raw) : {};
+            parsed.fontSize = clamped;
+            await AsyncStorage.setItem('@quran_reader_settings', JSON.stringify(parsed));
+        } catch {}
     };
 
     const setUrduFontSize = async (size: number) => {
@@ -301,6 +308,12 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setArabicFontState(mapped);
         await AsyncStorage.setItem(STORAGE_KEY_ARABIC_SCRIPT, script).catch(() => {});
         await AsyncStorage.setItem(STORAGE_KEY_ARABIC_FONT, mapped).catch(() => {});
+        try {
+            const raw = await AsyncStorage.getItem('@quran_reader_settings');
+            const parsed = raw ? JSON.parse(raw) : {};
+            parsed.textStyle = script === 'indopak' ? 'indopak' : 'uthmani';
+            await AsyncStorage.setItem('@quran_reader_settings', JSON.stringify(parsed));
+        } catch {}
     };
 
     const setArabicSize = async (size: ArabicSize) => {
