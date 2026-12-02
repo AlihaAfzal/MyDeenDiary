@@ -1019,7 +1019,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     listContentWithBottomBar: {
-        paddingBottom: 58,
+        paddingBottom: 48,
     },
     modalContainer: {
         flex: 1,
@@ -1123,7 +1123,7 @@ const styles = StyleSheet.create({
     },
     listContent: {
         paddingHorizontal: 16,
-        paddingBottom: 16,
+        paddingBottom: 6,
     },
     card: {
         flexDirection: 'row',

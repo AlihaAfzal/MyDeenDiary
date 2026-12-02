@@ -650,7 +650,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                             />
                         </View>
 
-                        <Text style={[styles.bismillahHeader, { color: colors.primary, fontFamily: 'Dubai-W23', includeFontPadding: false }]}>
+                        <Text style={[styles.bismillahHeader, { color: colors.primary, fontFamily: 'NooreHira', includeFontPadding: false }]}>
                             بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
                         </Text>
 
@@ -1270,8 +1270,8 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     bismillahHeader: {
-        fontSize: 21,
-        lineHeight: 38,
+        fontSize: 25,
+        lineHeight: 46,
         paddingVertical: 2,
         textAlign: 'center',
         marginBottom: 6,

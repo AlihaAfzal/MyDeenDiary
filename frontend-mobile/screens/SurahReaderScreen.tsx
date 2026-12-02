@@ -693,30 +693,22 @@ export default function SurahReaderScreen() {
                     contentContainerStyle={styles.mushafScrollContent}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Centered Bismillah Box */}
+                    {/* Centered Inline Bismillah */}
                     {showBismillahBanner && (
-                        <View style={styles.bismillahContainer}>
-                            <View
+                        <View style={styles.bismillahInlineContainer}>
+                            <Text
                                 style={[
-                                    styles.bismillahBox,
+                                    styles.bismillahText,
                                     {
-                                        borderColor: isDark ? colors.border : '#E2E8F0',
-                                        backgroundColor: colors.surface,
+                                        fontFamily: arabicFontFamily,
+                                        fontSize: settings.fontSize,
+                                        lineHeight: Math.round(settings.fontSize * 2.0),
+                                        color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.primary,
                                     },
                                 ]}
                             >
-                                <Text
-                                    style={[
-                                        styles.bismillahText,
-                                        {
-                                            fontFamily: arabicFontFamily,
-                                            color: colors.primary,
-                                        },
-                                    ]}
-                                >
-                                    بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ
-                                </Text>
-                            </View>
+                                {normalizeQuranArabicText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ')}
+                            </Text>
                         </View>
                     )}
 
@@ -751,7 +743,7 @@ export default function SurahReaderScreen() {
                                             style={[
                                                 isBookmarked && {
                                                     color: colors.primary,
-                                                    fontWeight: '700',
+                                                    fontWeight: '400',
                                                 },
                                             ]}
                                             onPress={() => handleToggleBookmark(item)}
@@ -782,28 +774,20 @@ export default function SurahReaderScreen() {
                     renderItem={renderItem}
                     ListHeaderComponent={
                         showBismillahBanner ? (
-                            <View style={styles.bismillahContainer}>
-                                <View
+                            <View style={styles.bismillahInlineContainer}>
+                                <Text
                                     style={[
-                                        styles.bismillahBox,
+                                        styles.bismillahText,
                                         {
-                                            borderColor: isDark ? colors.border : '#E2E8F0',
-                                            backgroundColor: colors.surface,
+                                            fontFamily: arabicFontFamily,
+                                            fontSize: settings.fontSize,
+                                            lineHeight: Math.round(settings.fontSize * 2.0),
+                                            color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.primary,
                                         },
                                     ]}
                                 >
-                                    <Text
-                                        style={[
-                                            styles.bismillahText,
-                                            {
-                                                fontFamily: arabicFontFamily,
-                                                color: colors.primary,
-                                            },
-                                        ]}
-                                    >
-                                        بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ
-                                    </Text>
-                                </View>
+                                    {normalizeQuranArabicText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ')}
+                                </Text>
                             </View>
                         ) : undefined
                     }
@@ -1199,30 +1183,23 @@ const styles = StyleSheet.create({
     listContent: {
         paddingHorizontal: 16,
         paddingTop: 12,
-        paddingBottom: 20,
+        paddingBottom: 8,
     },
     mushafListContent: {
         paddingHorizontal: 16,
         paddingTop: 16,
     },
-    bismillahContainer: {
+    bismillahInlineContainer: {
         alignItems: 'center',
-        marginBottom: 16,
-        marginTop: 4,
-    },
-    bismillahBox: {
-        paddingHorizontal: 20,
-        paddingVertical: 12,
-        borderRadius: 14,
-        borderWidth: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '100%',
+        paddingVertical: 10,
+        marginBottom: 6,
     },
     bismillahText: {
-        fontSize: 22,
         textAlign: 'center',
-        lineHeight: 38,
+        writingDirection: 'rtl',
+        fontWeight: '400',
+        letterSpacing: 0,
+        includeFontPadding: false,
     },
     ayahCard: {
         borderRadius: 14,
@@ -1266,6 +1243,8 @@ const styles = StyleSheet.create({
         width: '100%',
         textAlign: 'right',
         writingDirection: 'rtl',
+        fontWeight: '400',
+        letterSpacing: 0,
     },
     translationBorderTop: {
         borderTopWidth: StyleSheet.hairlineWidth,
@@ -1296,11 +1275,13 @@ const styles = StyleSheet.create({
     mushafArabicText: {
         textAlign: 'right',
         writingDirection: 'rtl',
+        fontWeight: '400',
+        letterSpacing: 0,
     },
     mushafScrollContent: {
         paddingHorizontal: 12,
         paddingTop: 12,
-        paddingBottom: 20,
+        paddingBottom: 8,
     },
     mushafContinuousCard: {
         borderRadius: 16,
@@ -1318,13 +1299,15 @@ const styles = StyleSheet.create({
         width: '100%',
         textAlign: 'right',
         writingDirection: 'rtl',
+        fontWeight: '400',
+        letterSpacing: 0,
         includeFontPadding: false,
     },
     mushafAyahTextBookmarked: {
-        fontWeight: '700',
+        fontWeight: '400',
     },
     mushafInlineMarker: {
-        fontWeight: '700',
+        fontWeight: '400',
         includeFontPadding: false,
     },
     footerContainer: {
