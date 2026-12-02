@@ -12,6 +12,7 @@ import {
     ScrollView,
     KeyboardAvoidingView,
     Platform,
+    Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -149,6 +150,8 @@ export default function TasbeehScreen({ navigation }: any) {
     const [customZikrEnInput, setCustomZikrEnInput] = useState<string>('');
     const [customZikrUrInput, setCustomZikrUrInput] = useState<string>('');
 
+    const dialScaleAnim = React.useRef(new Animated.Value(1)).current;
+
     const getStateKey = (email: string) => `userTasbeehState_${email || 'guest'}`;
     const getRecentZikrKey = (email: string) => `userTasbeehRecentZikr_${email || 'guest'}`;
 
@@ -285,6 +288,11 @@ export default function TasbeehScreen({ navigation }: any) {
     // Tap Dial Increment
     const handleDialTap = () => {
         const next = count + 1;
+
+        Animated.sequence([
+            Animated.timing(dialScaleAnim, { toValue: 0.96, duration: 55, useNativeDriver: true }),
+            Animated.timing(dialScaleAnim, { toValue: 1, duration: 110, useNativeDriver: true }),
+        ]).start();
 
         // Feedback triggers via configured preset (Wood bead sound / Soft tap / Haptic vibration)
         soundHapticService.playTasbeehFeedback();
@@ -516,14 +524,14 @@ export default function TasbeehScreen({ navigation }: any) {
                 </View>
 
                 {/* =========================================================================
-                    2. CURRENT RECITATION (ZIKR) PICKER PILL
+                    2. ACTIVE ZIKR HERO CARD & QUICK SWITCHER
                    ========================================================================= */}
                 <TouchableOpacity
                     style={[
-                        styles.zikrPill,
+                        styles.zikrHeroCard,
                         {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.border,
+                            backgroundColor: isDark ? '#122119' : '#F2F8F4',
+                            borderColor: isDark ? 'rgba(52, 211, 153, 0.22)' : 'rgba(13, 92, 58, 0.14)',
                         },
                     ]}
                     onPress={() => {
@@ -534,24 +542,77 @@ export default function TasbeehScreen({ navigation }: any) {
                         }
                         setZikrModalVisible(true);
                     }}
-                    activeOpacity={0.8}
+                    activeOpacity={0.85}
                 >
-                    <Ionicons name="book-outline" size={16} color={colors.primary} style={{ marginRight: 8 }} />
-                    <Text style={[styles.zikrPillArabic, getArabicStyle(0.65), { color: colors.primary, textAlign: 'left', paddingVertical: 2 }]}>
-                        {currentZikr.ur}
-                    </Text>
-                    <Text style={[styles.zikrPillDot, { color: colors.secondaryText }]}> • </Text>
+                    <View style={styles.zikrHeroTopRow}>
+                        <View style={[styles.zikrTagBadge, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#E2F2E8' }]}>
+                            <Text style={[styles.zikrTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                {isUrdu ? 'موجودہ ذکر' : 'CURRENT ZIKR'}
+                            </Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <Text style={{ fontSize: 12, color: colors.primary, fontFamily: fonts.semiBold }}>
+                                {isUrdu ? 'تبدیل کریں' : 'Change'}
+                            </Text>
+                            <Ionicons name="chevron-down" size={14} color={colors.primary} />
+                        </View>
+                    </View>
                     <Text
                         style={[
-                            styles.zikrPillEnglish,
-                            { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false },
+                            styles.zikrHeroArabic,
+                            getArabicStyle(0.92),
+                            { color: colors.text, textAlign: 'center', paddingVertical: 4 },
+                        ]}
+                    >
+                        {currentZikr.ur}
+                    </Text>
+                    <Text
+                        style={[
+                            styles.zikrHeroEnglish,
+                            { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false },
                         ]}
                         numberOfLines={1}
                     >
                         {currentZikr.en}
                     </Text>
-                    <Ionicons name="pencil-outline" size={14} color={colors.primary} style={{ marginLeft: 8 }} />
                 </TouchableOpacity>
+
+                {/* Quick 1-Tap Zikr Switcher Strip */}
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.quickZikrScroll}
+                    contentContainerStyle={styles.quickZikrScrollContent}
+                >
+                    {DEFAULT_PRESET_ZIKR.map((item) => {
+                        const isActive = currentZikr.id === item.id;
+                        return (
+                            <TouchableOpacity
+                                key={item.id}
+                                style={[
+                                    styles.quickZikrChip,
+                                    isActive
+                                        ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                                        : { backgroundColor: colors.surface, borderColor: colors.border },
+                                ]}
+                                onPress={() => handleSelectZikr(item)}
+                                activeOpacity={0.75}
+                            >
+                                <Text
+                                    style={[
+                                        styles.quickZikrChipText,
+                                        {
+                                            color: isActive ? '#FFFFFF' : colors.text,
+                                            fontFamily: isActive ? fonts.bold : fonts.medium,
+                                        },
+                                    ]}
+                                >
+                                    {item.en}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </ScrollView>
 
                 {/* =========================================================================
                     3. TARGET INDICATOR (Flag Icon + Value / Unlimited)
@@ -594,10 +655,23 @@ export default function TasbeehScreen({ navigation }: any) {
                     4. LARGE TAP DIAL WITH CIRCULAR PROGRESS RING (270x270)
                    ========================================================================= */}
                 <View style={styles.dialCenterContainer}>
+                    <Animated.View style={{ transform: [{ scale: dialScaleAnim }] }}>
                     <TouchableOpacity
-                        style={[styles.dialTouchArea, { width: DIAL_SIZE, height: DIAL_SIZE }]}
+                        style={[
+                            styles.dialTouchArea,
+                            {
+                                width: DIAL_SIZE,
+                                height: DIAL_SIZE,
+                                borderRadius: DIAL_SIZE / 2,
+                                shadowColor: colors.primary,
+                                shadowOffset: { width: 0, height: 6 },
+                                shadowOpacity: isDark ? 0.25 : 0.12,
+                                shadowRadius: 16,
+                                elevation: 6,
+                            },
+                        ]}
                         onPress={handleDialTap}
-                        activeOpacity={0.82}
+                        activeOpacity={0.88}
                     >
                         {/* SVG Progress Ring */}
                         <Svg width={DIAL_SIZE} height={DIAL_SIZE} style={styles.svgAbsolute}>
@@ -675,6 +749,7 @@ export default function TasbeehScreen({ navigation }: any) {
                             )}
                         </View>
                     </TouchableOpacity>
+                    </Animated.View>
                 </View>
 
                 {/* Subtle Reset / Completion Notice when Target is Hit */}
@@ -1039,6 +1114,58 @@ const styles = StyleSheet.create({
         borderWidth: 1.5,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    zikrHeroCard: {
+        width: '100%',
+        maxWidth: 360,
+        borderRadius: 18,
+        borderWidth: 1,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        marginBottom: 10,
+        alignItems: 'center',
+    },
+    zikrHeroTopRow: {
+        width: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 4,
+    },
+    zikrTagBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
+    },
+    zikrTagText: {
+        fontSize: 10,
+        letterSpacing: 0.6,
+    },
+    zikrHeroArabic: {
+        fontWeight: '400',
+        letterSpacing: 0,
+    },
+    zikrHeroEnglish: {
+        fontSize: 13.5,
+        marginTop: 2,
+    },
+    quickZikrScroll: {
+        maxHeight: 38,
+        marginBottom: 8,
+    },
+    quickZikrScrollContent: {
+        paddingHorizontal: 4,
+        gap: 8,
+        alignItems: 'center',
+    },
+    quickZikrChip: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 16,
+        borderWidth: 1,
+    },
+    quickZikrChipText: {
+        fontSize: 12.5,
     },
     zikrPill: {
         flexDirection: 'row',
