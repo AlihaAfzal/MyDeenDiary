@@ -428,154 +428,164 @@ export default function TasbeehScreen({ navigation }: any) {
                         {isUrdu ? 'تسبیح کاؤنٹر' : 'Tasbih Counter'}
                     </Text>
 
-                    <View style={styles.headerSpacer} />
-                </View>
-            </SafeAreaView>
-
-            <View style={[styles.bodyContainer, { backgroundColor: colors.background }]}>
-                {/* =========================================================================
-                    1. TOP ACTION CONTROLS (Row of 4 circular 52x52 outline buttons)
-                   ========================================================================= */}
-                <View style={styles.topControlsRow}>
-                    {/* 1. Target Modal / Presets Toggle */}
                     <TouchableOpacity
-                        style={[
-                            styles.controlCircleBtn,
-                            {
-                                backgroundColor: colors.surface,
-                                borderColor: colors.border,
-                            },
-                        ]}
+                        style={styles.headerIconButton}
                         onPress={() => {
                             if (hapticsEnabled) {
                                 try {
                                     Vibration.vibrate(20);
                                 } catch {}
                             }
-                            setTargetModalVisible(true);
+                            setZikrModalVisible(true);
                         }}
-                        activeOpacity={0.75}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                        <Ionicons name="options-outline" size={22} color={colors.primary} />
-                    </TouchableOpacity>
-
-                    {/* 2. Reset Count to 0 */}
-                    <TouchableOpacity
-                        style={[
-                            styles.controlCircleBtn,
-                            {
-                                backgroundColor: colors.surface,
-                                borderColor: colors.border,
-                            },
-                        ]}
-                        onPress={handleReset}
-                        activeOpacity={0.75}
-                    >
-                        <Ionicons name="reload-outline" size={22} color={colors.danger} />
-                    </TouchableOpacity>
-
-                    {/* 3. Direct Sound Toggle */}
-                    <TouchableOpacity
-                        style={[
-                            styles.controlCircleBtn,
-                            soundEnabled
-                                ? {
-                                      backgroundColor: isDark ? 'rgba(30, 126, 82, 0.22)' : '#EAF6EF',
-                                      borderColor: colors.primary,
-                                  }
-                                : {
-                                      backgroundColor: colors.surface,
-                                      borderColor: colors.border,
-                                  },
-                        ]}
-                        onPress={handleToggleSound}
-                        activeOpacity={0.75}
-                    >
-                        <Ionicons
-                            name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
-                            size={22}
-                            color={soundEnabled ? colors.primary : colors.secondaryText}
-                        />
-                    </TouchableOpacity>
-
-                    {/* 4. Direct Vibration Toggle */}
-                    <TouchableOpacity
-                        style={[
-                            styles.controlCircleBtn,
-                            hapticsEnabled
-                                ? {
-                                      backgroundColor: isDark ? 'rgba(30, 126, 82, 0.22)' : '#EAF6EF',
-                                      borderColor: colors.primary,
-                                  }
-                                : {
-                                      backgroundColor: colors.surface,
-                                      borderColor: colors.border,
-                                  },
-                        ]}
-                        onPress={handleToggleVibration}
-                        activeOpacity={0.75}
-                    >
-                        <VibrationIcon
-                            size={22}
-                            color={hapticsEnabled ? colors.primary : colors.secondaryText}
-                            active={hapticsEnabled}
-                        />
+                        <Ionicons name="add" size={26} color="#FFFFFF" />
                     </TouchableOpacity>
                 </View>
+            </SafeAreaView>
 
+            <View style={[styles.bodyContainer, { backgroundColor: colors.background }]}>
                 {/* =========================================================================
-                    2. ACTIVE ZIKR HERO CARD & QUICK SWITCHER
+                    1. UNIFIED TOP DHIKR SUMMARY CARD (Zikr + Progress + Inline Controls)
                    ========================================================================= */}
-                <TouchableOpacity
+                <View
                     style={[
                         styles.zikrHeroCard,
                         {
-                            backgroundColor: isDark ? '#122119' : '#F2F8F4',
-                            borderColor: isDark ? 'rgba(52, 211, 153, 0.22)' : 'rgba(13, 92, 58, 0.14)',
+                            backgroundColor: colors.surface,
+                            borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.08)',
                         },
                     ]}
-                    onPress={() => {
-                        if (hapticsEnabled) {
-                            try {
-                                Vibration.vibrate(20);
-                            } catch {}
-                        }
-                        setZikrModalVisible(true);
-                    }}
-                    activeOpacity={0.85}
                 >
-                    <View style={styles.zikrHeroTopRow}>
-                        <View style={[styles.zikrTagBadge, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#E2F2E8' }]}>
-                            <Text style={[styles.zikrTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
-                                {isUrdu ? 'موجودہ ذکر' : 'CURRENT ZIKR'}
-                            </Text>
+                    <TouchableOpacity
+                        style={{ width: '100%', alignItems: 'center' }}
+                        onPress={() => {
+                            if (hapticsEnabled) {
+                                try {
+                                    Vibration.vibrate(20);
+                                } catch {}
+                            }
+                            setZikrModalVisible(true);
+                        }}
+                        activeOpacity={0.8}
+                    >
+                        <View style={styles.zikrHeroTopRow}>
+                            <View style={[styles.zikrTagBadge, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#EBF6F0' }]}>
+                                <Text style={[styles.zikrTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'موجودہ ذکر' : 'CURRENT ZIKR'}
+                                </Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                <Text style={{ fontSize: 12, color: colors.primary, fontFamily: fonts.semiBold }}>
+                                    {isUrdu ? 'تبدیل کریں' : 'Change'}
+                                </Text>
+                                <Ionicons name="chevron-down" size={14} color={colors.primary} />
+                            </View>
                         </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <Text style={{ fontSize: 12, color: colors.primary, fontFamily: fonts.semiBold }}>
-                                {isUrdu ? 'تبدیل کریں' : 'Change'}
+                        <Text
+                            style={[
+                                styles.zikrHeroArabic,
+                                getArabicStyle(0.92),
+                                { color: colors.text, textAlign: 'center', paddingVertical: 4 },
+                            ]}
+                        >
+                            {currentZikr.ur}
+                        </Text>
+                        <Text
+                            style={[
+                                styles.zikrHeroEnglish,
+                                { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false },
+                            ]}
+                            numberOfLines={1}
+                        >
+                            {currentZikr.en}
+                        </Text>
+                    </TouchableOpacity>
+
+                    {/* Divider + Inline Progress & Compact Action Buttons */}
+                    <View
+                        style={{
+                            width: '100%',
+                            height: 1,
+                            backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,41,30,0.06)',
+                            marginVertical: 10,
+                        }}
+                    />
+
+                    <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        {/* Live Progress + Round */}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Text style={{ fontSize: 13.5, color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }}>
+                                {count} / {target === null ? '∞' : target}
                             </Text>
-                            <Ionicons name="chevron-down" size={14} color={colors.primary} />
+                            {target !== null && (
+                                <View style={[styles.roundPillBadge, { backgroundColor: colors.primaryLight }]}>
+                                    <Text style={[styles.roundPillText, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }]}>
+                                        {isUrdu ? `چکر #${completedRounds + 1}` : `Round #${completedRounds + 1}`}
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
+
+                        {/* Compact Inline Controls: Target, Reset, Sound, Vibration */}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <TouchableOpacity
+                                style={[styles.inlineMiniBtn, { backgroundColor: isDark ? '#1B2D24' : '#F3F6F4' }]}
+                                onPress={() => {
+                                    if (hapticsEnabled) {
+                                        try {
+                                            Vibration.vibrate(20);
+                                        } catch {}
+                                    }
+                                    setTargetModalVisible(true);
+                                }}
+                                activeOpacity={0.75}
+                            >
+                                <Ionicons name="options-outline" size={17} color={colors.primary} />
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[styles.inlineMiniBtn, { backgroundColor: isDark ? '#1B2D24' : '#F3F6F4' }]}
+                                onPress={handleReset}
+                                activeOpacity={0.75}
+                            >
+                                <Ionicons name="reload-outline" size={17} color={colors.danger} />
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[
+                                    styles.inlineMiniBtn,
+                                    { backgroundColor: soundEnabled ? (isDark ? 'rgba(30, 126, 82, 0.25)' : '#E8F5E9') : (isDark ? '#1B2D24' : '#F3F6F4') },
+                                ]}
+                                onPress={handleToggleSound}
+                                activeOpacity={0.75}
+                            >
+                                <Ionicons
+                                    name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
+                                    size={17}
+                                    color={soundEnabled ? colors.primary : colors.secondaryText}
+                                />
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[
+                                    styles.inlineMiniBtn,
+                                    { backgroundColor: hapticsEnabled ? (isDark ? 'rgba(30, 126, 82, 0.25)' : '#E8F5E9') : (isDark ? '#1B2D24' : '#F3F6F4') },
+                                ]}
+                                onPress={handleToggleVibration}
+                                activeOpacity={0.75}
+                            >
+                                <VibrationIcon
+                                    size={17}
+                                    color={hapticsEnabled ? colors.primary : colors.secondaryText}
+                                    active={hapticsEnabled}
+                                />
+                            </TouchableOpacity>
                         </View>
                     </View>
-                    <Text
-                        style={[
-                            styles.zikrHeroArabic,
-                            getArabicStyle(0.92),
-                            { color: colors.text, textAlign: 'center', paddingVertical: 4 },
-                        ]}
-                    >
-                        {currentZikr.ur}
-                    </Text>
-                    <Text
-                        style={[
-                            styles.zikrHeroEnglish,
-                            { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false },
-                        ]}
-                        numberOfLines={1}
-                    >
-                        {currentZikr.en}
-                    </Text>
-                </TouchableOpacity>
+                </View>
 
                 {/* Quick 1-Tap Zikr Switcher Strip */}
                 <ScrollView
@@ -959,6 +969,23 @@ export default function TasbeehScreen({ navigation }: any) {
                                             onPress={() => handleSelectZikr(item)}
                                             activeOpacity={0.8}
                                         >
+                                            <View
+                                                style={{
+                                                    width: 34,
+                                                    height: 34,
+                                                    borderRadius: 17,
+                                                    backgroundColor: isSelected ? colors.primary : (isDark ? '#1B2D24' : '#EBF6F0'),
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    marginRight: 12,
+                                                }}
+                                            >
+                                                <Ionicons
+                                                    name="book-outline"
+                                                    size={16}
+                                                    color={isSelected ? '#FFFFFF' : colors.primary}
+                                                />
+                                            </View>
                                             <View style={{ flex: 1 }}>
                                                 <Text style={[styles.zikrListItemArabic, getArabicStyle(0.72), { color: colors.primary, textAlign: 'right', paddingVertical: 4 }]}>
                                                     {item.ur}
@@ -1166,6 +1193,13 @@ const styles = StyleSheet.create({
     },
     quickZikrChipText: {
         fontSize: 12.5,
+    },
+    inlineMiniBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     zikrPill: {
         flexDirection: 'row',

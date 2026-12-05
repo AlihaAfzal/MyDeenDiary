@@ -570,7 +570,8 @@ export default function QuranScreen() {
                 </View>
             </View>
 
-            {/* Segmented Tabs: [ Surah ] and [ Juz ] */}
+            {/* Segmented Tabs: [ Surah ] and [ Juz ] (collapsed while searching) */}
+            {searchQuery.trim().length === 0 && (
             <View ref={tabsTargetRef} style={styles.tabContainer}>
                 <View
                     style={[
@@ -660,6 +661,7 @@ export default function QuranScreen() {
                     </Pressable>
                 </View>
             </View>
+            )}
 
             {/* Horizontal Swipeable Container between [ Surah ] and [ Juz / Parah ] */}
             <ScrollView

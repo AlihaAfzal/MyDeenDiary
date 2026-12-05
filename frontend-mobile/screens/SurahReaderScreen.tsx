@@ -712,33 +712,33 @@ export default function SurahReaderScreen() {
                         </View>
                     )}
 
-                    {/* True Continuous Inline Mushaf Flow */}
-                    <View
-                        style={[
-                            styles.mushafContinuousCard,
-                            {
-                                backgroundColor: colors.surface,
-                                borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
-                            },
-                        ]}
-                    >
-                        <Text
-                            style={[
-                                styles.continuousMushafText,
-                                {
-                                    fontFamily: arabicFontFamily,
-                                    fontSize: settings.fontSize,
-                                    lineHeight: Math.round(settings.fontSize * 2.3),
-                                    color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
-                                    textAlign: 'center',
-                                    writingDirection: 'rtl',
-                                },
-                            ]}
-                        >
-                            {surah.ayahs.map((item) => {
-                                const isBookmarked = isVerseBookmarked(item.n);
-                                return (
-                                    <React.Fragment key={`mushaf-${surah.id}-${item.n}`}>
+                    {/* Seamless Full-Width Mushaf Flow with Subtle Baseline Dividers */}
+                    <View style={styles.mushafSeamlessContainer}>
+                        {surah.ayahs.map((item) => {
+                            const isBookmarked = isVerseBookmarked(item.n);
+                            return (
+                                <View
+                                    key={`mushaf-${surah.id}-${item.n}`}
+                                    style={[
+                                        styles.mushafLineRow,
+                                        {
+                                            borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 41, 30, 0.08)',
+                                        },
+                                    ]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.continuousMushafText,
+                                            {
+                                                fontFamily: arabicFontFamily,
+                                                fontSize: settings.fontSize,
+                                                lineHeight: Math.round(settings.fontSize * 2.25),
+                                                color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
+                                                textAlign: 'center',
+                                                writingDirection: 'rtl',
+                                            },
+                                        ]}
+                                    >
                                         <Text
                                             style={[
                                                 isBookmarked && {
@@ -755,13 +755,12 @@ export default function SurahReaderScreen() {
                                             arabicFontSize={settings.fontSize}
                                             size={Math.round(settings.fontSize * 0.95)}
                                             fontFamily={arabicFontFamily}
-                                            color={isBookmarked ? colors.primary : colors.primary}
+                                            color={colors.primary}
                                         />
-                                        {' '}
-                                    </React.Fragment>
-                                );
-                            })}
-                        </Text>
+                                    </Text>
+                                </View>
+                            );
+                        })}
                     </View>
 
                     {renderFooter()}
@@ -1283,17 +1282,14 @@ const styles = StyleSheet.create({
         paddingTop: 12,
         paddingBottom: 8,
     },
-    mushafContinuousCard: {
-        borderRadius: 16,
-        paddingHorizontal: 16,
-        paddingVertical: 20,
-        borderWidth: 1,
-        marginBottom: 16,
-        shadowColor: '#0F291E',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.06,
-        shadowRadius: 8,
-        elevation: 3,
+    mushafSeamlessContainer: {
+        width: '100%',
+    },
+    mushafLineRow: {
+        width: '100%',
+        paddingVertical: 10,
+        paddingHorizontal: 6,
+        borderBottomWidth: 1,
     },
     continuousMushafText: {
         width: '100%',
