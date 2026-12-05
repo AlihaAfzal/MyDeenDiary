@@ -48,7 +48,9 @@ import {
     QuranBookmarkItem,
     normalizeQuranArabicText,
 } from '../services/quranDataService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
+import WalkthroughModal from '../components/WalkthroughModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -95,6 +97,23 @@ export default function SurahReaderScreen() {
     const surahRef = useRef(surah);
     surahRef.current = surah;
     const saveLastReadTimerRef = useRef<any>(null);
+    const readerSettingsRef = useRef<any>(null);
+    const readerBookmarkRef = useRef<any>(null);
+    const [showSpotlight, setShowSpotlight] = useState(false);
+
+    useEffect(() => {
+        const checkSpotlight = async () => {
+            try {
+                const seen = await AsyncStorage.getItem('hasSeenSpotlight_surah_reader');
+                if (!seen) {
+                    setTimeout(() => setShowSpotlight(true), 500);
+                }
+            } catch {
+                // Ignore storage errors
+            }
+        };
+        checkSpotlight();
+    }, []);
 
     const isMushafMode = settings.viewMode === 'arabic_only' || (settings.viewMode as any) === 'mushaf';
 
@@ -792,6 +811,7 @@ export default function SurahReaderScreen() {
                     {/* Right-Side Settings & Bookmark Icons */}
                     <View style={styles.headerRightActions}>
                         <TouchableOpacity
+                            ref={readerBookmarkRef}
                             style={styles.headerIconButton}
                             onPress={() => {
                                 soundHapticService.triggerFeedback();
@@ -809,6 +829,7 @@ export default function SurahReaderScreen() {
                         </TouchableOpacity>
 
                         <TouchableOpacity
+                            ref={readerSettingsRef}
                             style={styles.headerIconButton}
                             onPress={() => {
                                 soundHapticService.triggerFeedback();
@@ -1311,6 +1332,16 @@ export default function SurahReaderScreen() {
                     </Pressable>
                 </Pressable>
             </Modal>
+
+            <WalkthroughModal
+                visible={showSpotlight}
+                screenKey="surah_reader"
+                targetRefs={{
+                    settings: readerSettingsRef,
+                    bookmark: readerBookmarkRef,
+                }}
+                onClose={() => setShowSpotlight(false)}
+            />
         </View>
     );
 }

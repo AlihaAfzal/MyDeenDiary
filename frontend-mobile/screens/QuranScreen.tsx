@@ -50,6 +50,15 @@ export default function QuranScreen() {
     const [activeTab, setActiveTab] = useState<'surah' | 'juz'>('surah');
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearchFocused, setIsSearchFocused] = useState(false);
+
+    useEffect(() => {
+        navigation.setOptions({
+            tabBarStyle: isSearchFocused ? { display: 'none' } : undefined,
+        });
+        return () => {
+            navigation.setOptions({ tabBarStyle: undefined });
+        };
+    }, [isSearchFocused, navigation]);
     const [lastRead, setLastRead] = useState<QuranLastRead | null>(null);
     const [spotlightVisible, setSpotlightVisible] = useState(false);
     const [resumeOverview, setResumeOverview] = useState<QuranResumeOverview>({
@@ -538,7 +547,7 @@ export default function QuranScreen() {
             </SafeAreaView>
 
             {/* Search Input Bar */}
-            <View ref={searchTargetRef} style={styles.searchSection}>
+            <View ref={searchTargetRef} collapsable={false} style={styles.searchSection}>
                 <View
                     style={[
                         styles.searchContainer,
@@ -575,7 +584,7 @@ export default function QuranScreen() {
 
             {/* Segmented Tabs: [ Surah ] and [ Juz ] (collapsed while searching or focused) */}
             {!isSearchFocused && searchQuery.trim().length === 0 && (
-            <View ref={tabsTargetRef} style={styles.tabContainer}>
+            <View ref={tabsTargetRef} collapsable={false} style={styles.tabContainer}>
                 <View
                     style={[
                         styles.tabBar,

@@ -22,7 +22,7 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 export const STORAGE_KEY_APP_WALKTHROUGH = 'hasSeenAppWalkthrough';
 export const STORAGE_KEY_WALKTHROUGH = 'hasSeenWalkthrough';
 
-export type SpotlightScreenKey = 'home' | 'quran' | 'qaza' | 'monthly';
+export type SpotlightScreenKey = 'home' | 'quran' | 'qaza' | 'monthly' | 'surah_reader';
 
 export interface WalkthroughTargetLayout {
     x?: number;
@@ -171,6 +171,26 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             targetKey: 'habits',
         },
     ],
+    surah_reader: [
+        {
+            id: 'reader_settings',
+            stepNumber: '1/2',
+            titleEn: 'Customize Script, Font & Colors',
+            titleUr: 'رسم الخط، فونٹ اور رنگ تبدیل کریں',
+            descEn: 'Tap the sliders icon to switch between Indo-Pak & Madani Uthmani scripts, resize text, or change reading colors.',
+            descUr: 'پاک و ہند یا مدنی رسم الخط، فونٹ کا سائز اور رنگ تبدیل کرنے کے لیے یہاں ٹیپ کریں۔',
+            targetKey: 'settings',
+        },
+        {
+            id: 'reader_bookmark',
+            stepNumber: '2/2',
+            titleEn: 'Save & Resume Bookmarks',
+            titleUr: 'بک مارکس محفوظ کریں',
+            descEn: 'Tap the bookmark icon or any verse to save your reading spot and jump back anytime.',
+            descUr: 'اپنی تلاوت کی جگہ محفوظ کرنے کے لیے بک مارک آئیکن یا کسی بھی آیت پر ٹیپ کریں۔',
+            targetKey: 'bookmark',
+        },
+    ],
 };
 
 export default function WalkthroughModal({
@@ -274,8 +294,8 @@ export default function WalkthroughModal({
                 }
             };
             executeMeasure();
-            setTimeout(executeMeasure, 60);
-            setTimeout(executeMeasure, 200);
+            setTimeout(executeMeasure, 100);
+            setTimeout(executeMeasure, 280);
         } else {
             setLiveLayout(null);
         }
@@ -412,24 +432,9 @@ export default function WalkthroughModal({
             statusBarTranslucent={true}
         >
             <View style={styles.modalFullContainer}>
-                {/* SVG Dimmed Overlay with Pixel-Accurate Transparent Cutout */}
+                {/* SVG Dimmed Overlay with Smooth Transparent Cutout (No Dotted Border) */}
                 <Svg width={SCREEN_WIDTH} height={SCREEN_HEIGHT} style={StyleSheet.absoluteFill} pointerEvents="none">
                     <Path d={cutoutPath} fill="rgba(0, 0, 0, 0.72)" fillRule="evenodd" />
-                    {/* Dashed Highlighting Frame Around Real Component */}
-                    {hasMeasuredTarget && (
-                        <Rect
-                            x={x}
-                            y={y}
-                            width={w}
-                            height={h}
-                            rx={r}
-                            ry={r}
-                            stroke="#FFFFFF"
-                            strokeWidth={2}
-                            strokeDasharray="6 4"
-                            fill="none"
-                        />
-                    )}
                 </Svg>
 
                 {/* Speech Bubble Tooltip Card with Pointer Arrow */}
