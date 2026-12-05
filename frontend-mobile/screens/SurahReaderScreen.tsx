@@ -300,10 +300,75 @@ export default function SurahReaderScreen() {
             : (isUrdu ? 'مکی' : 'Meccan');
         const versesLabel = isUrdu ? `${surah.verses} آیات` : `${surah.verses} Verses`;
         if (readSource === 'juz' && activeJuz) {
-            return `${surah.name} • ${revelation} • ${versesLabel}`;
+            return isUrdu
+                ? `${activeJuz.verses || ''} آیات • ${activeJuz.span}`
+                : `${activeJuz.verses || ''} Verses • ${activeJuz.span}`;
         }
         return `${revelation} • ${versesLabel}`;
     }, [surah, readSource, activeJuz, isUrdu]);
+
+    // Full Parah (Juz) sections from startSurah:startAyah to end of Juz
+    const juzSections = useMemo(() => {
+        if (readSource !== 'juz' || !activeJuz) return null;
+        const juzList = getJuzList();
+        const nextJuz = juzList.find((j) => j.n === activeJuz.n + 1) || null;
+        const endSurah = nextJuz ? nextJuz.startSurah : 114;
+        const endAyahBefore = nextJuz ? nextJuz.startAyah : 999;
+
+        const sections: {
+            surahId: number;
+            surahName: string;
+            surahArabic: string;
+            showBismillah: boolean;
+            ayahs: AyahItem[];
+        }[] = [];
+
+        for (let sId = activeJuz.startSurah; sId <= endSurah; sId++) {
+            const detail = getSurahDetail(sId);
+            if (!detail) continue;
+            const startA = sId === activeJuz.startSurah ? activeJuz.startAyah : 1;
+            const filtered = detail.ayahs.filter((a) => {
+                if (a.n < startA) return false;
+                if (nextJuz && sId === endSurah && a.n >= endAyahBefore) return false;
+                return true;
+            });
+            if (filtered.length > 0) {
+                sections.push({
+                    surahId: detail.id,
+                    surahName: detail.name,
+                    surahArabic: detail.arabic,
+                    showBismillah: detail.id !== 9 && detail.id !== 1 && startA === 1,
+                    ayahs: filtered,
+                });
+            }
+        }
+        return sections;
+    }, [readSource, activeJuz]);
+
+    const cardListData = useMemo(() => {
+        if (juzSections) {
+            const flat: (AyahItem & { _surahHeader?: { id: number; name: string; arabic: string; showBismillah: boolean } })[] = [];
+            juzSections.forEach((sec) => {
+                sec.ayahs.forEach((a, idx) => {
+                    flat.push({
+                        ...a,
+                        ...(idx === 0
+                            ? {
+                                  _surahHeader: {
+                                      id: sec.surahId,
+                                      name: sec.surahName,
+                                      arabic: sec.surahArabic,
+                                      showBismillah: sec.showBismillah,
+                                  },
+                              }
+                            : {}),
+                    });
+                });
+            });
+            return flat;
+        }
+        return surah ? surah.ayahs : [];
+    }, [juzSections, surah]);
 
     // Render Ayah in Card Mode
     const renderCardAyah = (item: AyahItem) => {
@@ -524,15 +589,96 @@ export default function SurahReaderScreen() {
         );
     };
 
-    const renderItem = ({ item }: { item: AyahItem }) => {
-        if (settings.viewMode === 'urdu_only') {
-            return renderUrduOnlyAyah(item);
-        }
-        return renderCardAyah(item);
+    const renderItem = ({ item }: { item: AyahItem & { _surahHeader?: { id: number; name: string; arabic: string; showBismillah: boolean } } }) => {
+        const content = settings.viewMode === 'urdu_only' ? renderUrduOnlyAyah(item) : renderCardAyah(item);
+        if (!item._surahHeader) return content;
+        const hdr = item._surahHeader;
+        return (
+            <View>
+                <View style={{ paddingVertical: 10, alignItems: 'center' }}>
+                    <Text style={{ fontSize: 16, color: colors.primary, fontFamily: fonts.bold }}>
+                        {`${hdr.id}. ${isUrdu ? hdr.arabic : hdr.name}`}
+                    </Text>
+                </View>
+                {hdr.showBismillah && (
+                    <View style={styles.bismillahInlineContainer}>
+                        <Text
+                            style={[
+                                styles.bismillahText,
+                                {
+                                    fontFamily: arabicFontFamily,
+                                    fontSize: settings.fontSize,
+                                    lineHeight: Math.round(settings.fontSize * 2.0),
+                                    color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.primary,
+                                },
+                            ]}
+                        >
+                            {normalizeQuranArabicText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ')}
+                        </Text>
+                    </View>
+                )}
+                {content}
+            </View>
+        );
     };
 
-    // Footer with sleek minimalist text-links for Previous / Next Surah
+    // Footer with sleek minimalist text-links for Previous / Next Surah or Parah (Juz)
     const renderFooter = () => {
+        if (readSource === 'juz' && activeJuz) {
+            const juzList = getJuzList();
+            const prevJuz = activeJuz.n > 1 ? juzList.find((j) => j.n === activeJuz.n - 1) : null;
+            const nextJuz = activeJuz.n < 30 ? juzList.find((j) => j.n === activeJuz.n + 1) : null;
+            return (
+                <View style={styles.footerContainer}>
+                    <View style={styles.surahNavRow}>
+                        {prevJuz ? (
+                            <TouchableOpacity
+                                style={styles.surahNavLink}
+                                activeOpacity={0.65}
+                                onPress={() =>
+                                    navigation.replace('SurahReader', {
+                                        surahNumber: prevJuz.startSurah,
+                                        initialVerse: prevJuz.startAyah,
+                                        source: 'juz',
+                                        juzNumber: prevJuz.n,
+                                    })
+                                }
+                                hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+                            >
+                                <Text style={[styles.surahNavLinkText, { color: colors.primary }]} numberOfLines={1}>
+                                    {`‹ Previous: Juz ${prevJuz.n}`}
+                                </Text>
+                            </TouchableOpacity>
+                        ) : (
+                            <View style={{ flex: 1 }} />
+                        )}
+
+                        {nextJuz ? (
+                            <TouchableOpacity
+                                style={[styles.surahNavLink, { alignItems: 'flex-end' }]}
+                                activeOpacity={0.65}
+                                onPress={() =>
+                                    navigation.replace('SurahReader', {
+                                        surahNumber: nextJuz.startSurah,
+                                        initialVerse: nextJuz.startAyah,
+                                        source: 'juz',
+                                        juzNumber: nextJuz.n,
+                                    })
+                                }
+                                hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+                            >
+                                <Text style={[styles.surahNavLinkText, { color: colors.primary, textAlign: 'right' }]} numberOfLines={1}>
+                                    {`Next: Juz ${nextJuz.n} ›`}
+                                </Text>
+                            </TouchableOpacity>
+                        ) : (
+                            <View style={{ flex: 1 }} />
+                        )}
+                    </View>
+                </View>
+            );
+        }
+
         if (!surah) return null;
         const allSurahs = getSurahList();
         const prevSurah = surah.id > 1 ? allSurahs[surah.id - 2] : null;
@@ -712,67 +858,94 @@ export default function SurahReaderScreen() {
                         </View>
                     )}
 
-                    {/* Seamless Full-Width Mushaf Flow with Subtle Baseline Dividers */}
-                    <View style={styles.mushafSeamlessContainer}>
-                        {surah.ayahs.map((item) => {
-                            const isBookmarked = isVerseBookmarked(item.n);
-                            return (
-                                <View
-                                    key={`mushaf-${surah.id}-${item.n}`}
-                                    style={[
-                                        styles.mushafLineRow,
-                                        {
-                                            borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 41, 30, 0.08)',
-                                        },
-                                    ]}
-                                >
+                    {/* Continuous Inline Mushaf Paragraph Flow (Full Juz or Single Surah) */}
+                    {(juzSections || [
+                        {
+                            surahId: surah.id,
+                            surahName: surah.name,
+                            surahArabic: surah.arabic,
+                            showBismillah: showBismillahBanner,
+                            ayahs: surah.ayahs,
+                        },
+                    ]).map((sec, secIdx) => (
+                        <View key={`mushaf-sec-${sec.surahId}-${secIdx}`} style={styles.mushafSeamlessContainer}>
+                            {juzSections && (
+                                <View style={{ paddingVertical: 10, alignItems: 'center' }}>
+                                    <Text style={{ fontSize: 16, color: colors.primary, fontFamily: fonts.bold }}>
+                                        {`${sec.surahId}. ${isUrdu ? sec.surahArabic : sec.surahName}`}
+                                    </Text>
+                                </View>
+                            )}
+                            {sec.showBismillah && !(secIdx === 0 && !juzSections) && (
+                                <View style={styles.bismillahInlineContainer}>
                                     <Text
                                         style={[
-                                            styles.continuousMushafText,
+                                            styles.bismillahText,
                                             {
                                                 fontFamily: arabicFontFamily,
                                                 fontSize: settings.fontSize,
-                                                lineHeight: Math.round(settings.fontSize * 2.25),
-                                                color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
-                                                textAlign: 'center',
-                                                writingDirection: 'rtl',
+                                                lineHeight: Math.round(settings.fontSize * 2.0),
+                                                color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.primary,
                                             },
                                         ]}
                                     >
-                                        <Text
-                                            style={[
-                                                isBookmarked && {
-                                                    color: colors.primary,
-                                                    fontWeight: '400',
-                                                },
-                                            ]}
-                                            onPress={() => handleToggleBookmark(item)}
-                                        >
-                                            {normalizeQuranArabicText(item.ar)}
-                                        </Text>
-                                        <AyahMarker
-                                            verseNumber={item.n}
-                                            arabicFontSize={settings.fontSize}
-                                            size={Math.round(settings.fontSize * 0.95)}
-                                            fontFamily={arabicFontFamily}
-                                            color={colors.primary}
-                                        />
+                                        {normalizeQuranArabicText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ')}
                                     </Text>
                                 </View>
-                            );
-                        })}
-                    </View>
+                            )}
+                            <Text
+                                style={[
+                                    styles.continuousMushafText,
+                                    {
+                                        fontFamily: arabicFontFamily,
+                                        fontSize: settings.fontSize,
+                                        lineHeight: Math.round(settings.fontSize * 2.25),
+                                        color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
+                                        textAlign: 'center',
+                                        writingDirection: 'rtl',
+                                    },
+                                ]}
+                            >
+                                {sec.ayahs.map((item) => {
+                                    const isBookmarked = isVerseBookmarked(item.n);
+                                    return (
+                                        <React.Fragment key={`mushaf-${sec.surahId}-${item.n}`}>
+                                            <Text
+                                                style={[
+                                                    isBookmarked && {
+                                                        color: colors.primary,
+                                                        fontWeight: '400',
+                                                    },
+                                                ]}
+                                                onPress={() => handleToggleBookmark(item)}
+                                            >
+                                                {normalizeQuranArabicText(item.ar)}
+                                            </Text>
+                                            <AyahMarker
+                                                verseNumber={item.n}
+                                                arabicFontSize={settings.fontSize}
+                                                size={Math.round(settings.fontSize * 0.95)}
+                                                fontFamily={arabicFontFamily}
+                                                color={colors.primary}
+                                            />
+                                            {' '}
+                                        </React.Fragment>
+                                    );
+                                })}
+                            </Text>
+                        </View>
+                    ))}
 
                     {renderFooter()}
                 </ScrollView>
             ) : (
                 <FlatList
                     ref={flatListRef}
-                    data={surah.ayahs}
-                    keyExtractor={(item) => `ayah-${surah.id}-${item.n}`}
+                    data={cardListData}
+                    keyExtractor={(item, idx) => `ayah-${surah.id}-${item.n}-${idx}`}
                     renderItem={renderItem}
                     ListHeaderComponent={
-                        showBismillahBanner ? (
+                        !juzSections && showBismillahBanner ? (
                             <View style={styles.bismillahInlineContainer}>
                                 <Text
                                     style={[
