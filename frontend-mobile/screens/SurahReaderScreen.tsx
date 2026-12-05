@@ -730,7 +730,7 @@ export default function SurahReaderScreen() {
                                     fontSize: settings.fontSize,
                                     lineHeight: Math.round(settings.fontSize * 2.3),
                                     color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
-                                    textAlign: 'right',
+                                    textAlign: 'center',
                                     writingDirection: 'rtl',
                                 },
                             ]}
@@ -1297,7 +1297,7 @@ const styles = StyleSheet.create({
     },
     continuousMushafText: {
         width: '100%',
-        textAlign: 'right',
+        textAlign: 'center',
         writingDirection: 'rtl',
         fontWeight: '400',
         letterSpacing: 0,
