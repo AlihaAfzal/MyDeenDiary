@@ -53,6 +53,9 @@ export interface NotificationItem {
     type: 'prayer' | 'azkar' | 'reminder' | 'system';
     read: boolean;
     isRead?: boolean;
+    prayerKey?: PrayerKey;
+    dateStr?: string;
+    resolutionStatus?: 'pending' | 'prayed' | 'missed';
 }
 
 export interface ReminderSetting {
@@ -160,6 +163,97 @@ export async function markAllNotificationsAsRead(email?: string): Promise<Notifi
         return updated;
     } catch {
         return [];
+    }
+}
+
+export async function logPendingPrayerPrompts(
+    dateStr: string,
+    prayers: { key: PrayerKey; nameEn: string; nameUr: string }[],
+    email?: string
+): Promise<void> {
+    try {
+        const existing = await loadNotifications(email);
+        const existingIds = new Set(existing.map((n) => n.id));
+        const newItems: NotificationItem[] = [];
+
+        prayers.forEach((p) => {
+            const id = `checkin_${dateStr}_${p.key}`;
+            if (!existingIds.has(id)) {
+                newItems.push({
+                    id,
+                    title: `Did you pray ${p.nameEn}?`,
+                    message: `Unmarked prayer from ${dateStr}. Tap Prayed or Missed to keep your record accurate.`,
+                    timestamp: new Date().toISOString(),
+                    type: 'prayer',
+                    read: false,
+                    isRead: false,
+                    prayerKey: p.key,
+                    dateStr,
+                    resolutionStatus: 'pending',
+                });
+            }
+        });
+
+        if (newItems.length > 0) {
+            await saveNotifications([...newItems, ...existing].slice(0, 50), email);
+        }
+    } catch {
+        // Non-blocking
+    }
+}
+
+export async function resolvePrayerPromptNotification(
+    notificationId: string,
+    status: 'prayed' | 'missed',
+    email?: string
+): Promise<NotificationItem[]> {
+    try {
+        const items = await loadNotifications(email);
+        const updated = items.map((item) =>
+            item.id === notificationId
+                ? {
+                      ...item,
+                      read: true,
+                      isRead: true,
+                      resolutionStatus: status,
+                      message:
+                          status === 'prayed'
+                              ? `Marked as Prayed (${item.dateStr || ''})`
+                              : `Marked as Missed & synced to Qaza (${item.dateStr || ''})`,
+                  }
+                : item
+        );
+        await saveNotifications(updated, email);
+        return updated;
+    } catch {
+        return [];
+    }
+}
+
+export async function markPendingPrayerPromptsResolvedForDate(
+    dateStr: string,
+    email?: string
+): Promise<void> {
+    try {
+        const items = await loadNotifications(email);
+        let changed = false;
+        const updated = items.map((item) => {
+            if (item.dateStr === dateStr && item.resolutionStatus === 'pending') {
+                changed = true;
+                return {
+                    ...item,
+                    read: true,
+                    isRead: true,
+                    resolutionStatus: 'prayed' as const,
+                };
+            }
+            return item;
+        });
+        if (changed) {
+            await saveNotifications(updated, email);
+        }
+    } catch {
+        // Non-blocking
     }
 }
 

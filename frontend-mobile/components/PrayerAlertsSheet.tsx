@@ -97,6 +97,7 @@ export default function PrayerAlertsSheet({
     const [alertModes, setAlertModes] = useState<Record<PrayerKey, PrayerNotificationAlertMode>>(DEFAULT_PRAYER_ALERT_MODES);
     const [loading, setLoading] = useState(true);
     const [isPlayingAdhan, setIsPlayingAdhan] = useState(false);
+    const [showAdvanced, setShowAdvanced] = useState(false);
 
     const loadModes = useCallback(async () => {
         try {
@@ -212,7 +213,74 @@ export default function PrayerAlertsSheet({
                 )}
             </View>
 
-            {/* Audio Preview Action Card */}
+            {/* 3 Clean Global Mode Cards (Default View) */}
+            <View style={{ gap: 8, marginBottom: 14 }}>
+                {[
+                    {
+                        id: 'adhan' as PrayerNotificationAlertMode,
+                        titleEn: 'Adhan Sound',
+                        titleUr: 'اذان کی آواز',
+                        descEn: 'Hear the call to prayer for all 5 daily prayers',
+                        descUr: 'پانچوں نمازوں پر اذان کی آواز سنیں',
+                        icon: 'volume-high-outline' as const,
+                    },
+                    {
+                        id: 'silent' as PrayerNotificationAlertMode,
+                        titleEn: 'Silent',
+                        titleUr: 'خاموش',
+                        descEn: 'Quiet visual notification banner without sound',
+                        descUr: 'بغیر آواز کے صرف خاموش نوٹیفکیشن بینر',
+                        icon: 'notifications-off-outline' as const,
+                    },
+                    {
+                        id: 'off' as PrayerNotificationAlertMode,
+                        titleEn: 'Off',
+                        titleUr: 'بند',
+                        descEn: 'Turn off prayer alert notifications',
+                        descUr: 'نماز کے نوٹیفکیشن الرٹس بند رکھیں',
+                        icon: 'close-circle-outline' as const,
+                    },
+                ].map((opt) => {
+                    const allMatch = Object.values(alertModes).every((m) => m === opt.id);
+                    return (
+                        <TouchableOpacity
+                            key={opt.id}
+                            style={[
+                                styles.prayerRowCard,
+                                {
+                                    backgroundColor: allMatch ? (isDark ? 'rgba(13, 92, 58, 0.22)' : '#F0FDF4') : (isDark ? '#17221B' : '#FFFFFF'),
+                                    borderColor: allMatch ? colors.primary : colors.border,
+                                    paddingVertical: 11,
+                                },
+                            ]}
+                            onPress={() => handleApplyAll(opt.id)}
+                            activeOpacity={0.75}
+                        >
+                            <View style={[styles.prayerInfoLeft, { flex: 1 }]}>
+                                <View style={[styles.prayerMiniIconBox, { backgroundColor: allMatch ? colors.primary : (isDark ? 'rgba(52, 211, 153, 0.1)' : 'rgba(13, 92, 58, 0.08)') }]}>
+                                    <Ionicons name={opt.icon} size={17} color={allMatch ? '#FFFFFF' : colors.primary} />
+                                </View>
+                                <View style={{ flex: 1, marginLeft: 10 }}>
+                                    <Text style={[styles.prayerRowName, { color: colors.text, fontFamily: allMatch ? fonts.bold : fonts.semiBold }, isUrdu && styles.prayerRowNameUrdu]}>
+                                        {isUrdu ? opt.titleUr : opt.titleEn}
+                                    </Text>
+                                    <Text style={{ fontSize: 11.5, color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 1 }} numberOfLines={1}>
+                                        {isUrdu ? opt.descUr : opt.descEn}
+                                    </Text>
+                                </View>
+                            </View>
+                            <Ionicons
+                                name={allMatch ? 'checkmark-circle' : 'ellipse-outline'}
+                                size={20}
+                                color={allMatch ? colors.primary : colors.secondaryText}
+                            />
+                        </TouchableOpacity>
+                    );
+                })}
+            </View>
+
+            {/* Audio Preview Action Card (Visible when Adhan is active) */}
+            {Object.values(alertModes).some((m) => m === 'adhan') && (
             <View style={[styles.previewSoundCard, { backgroundColor: isDark ? '#14241C' : '#F0F8F3', borderColor: isDark ? 'rgba(52, 211, 153, 0.25)' : 'rgba(13, 92, 58, 0.18)' }]}>
                 <View style={styles.previewLeft}>
                     <Ionicons
@@ -253,49 +321,46 @@ export default function PrayerAlertsSheet({
                     </Text>
                 </TouchableOpacity>
             </View>
-
-            {/* Apply to All Quick Action */}
-            <View style={styles.applyAllSection}>
-                <View style={styles.sectionTitleRow}>
-                    <Ionicons name="flash-outline" size={15} color={colors.primary} />
-                    <Text style={[styles.sectionHeading, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13.5 }]}>
-                        {isUrdu ? 'فوری انتخاب (تمام نمازوں پر لاگو کریں)' : 'Quick Apply to All Prayers'}
-                    </Text>
-                </View>
-
-                <View style={styles.applyAllPillsRow}>
-                    {ALERT_MODE_OPTIONS.map((opt) => (
-                        <TouchableOpacity
-                            key={opt.id}
-                            style={[
-                                styles.applyAllPill,
-                                {
-                                    backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
-                                    borderColor: colors.border,
-                                },
-                            ]}
-                            onPress={() => handleApplyAll(opt.id)}
-                            activeOpacity={0.7}
-                        >
-                            <Ionicons name={opt.icon} size={14} color={colors.primary} style={{ marginRight: 4 }} />
-                            <Text style={[styles.applyAllPillText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 11.5 }]}>
-                                {isUrdu ? opt.shortLabelUr : opt.shortLabelEn}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            </View>
+            )}
 
             <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
 
-            {/* Per-Prayer Individual Rows */}
-            <View style={styles.prayerListContainer}>
-                <View style={styles.sectionTitleRow}>
-                    <Ionicons name="list-outline" size={15} color={colors.primary} />
-                    <Text style={[styles.sectionHeading, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13.5 }]}>
-                        {isUrdu ? 'انفرادی نماز کے الرٹس' : 'Individual Prayer Alert Modes'}
-                    </Text>
+            {/* Collapsible Advanced Settings Toggle */}
+            <TouchableOpacity
+                style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: 10,
+                    paddingHorizontal: 4,
+                }}
+                onPress={() => {
+                    soundHapticService.triggerFeedback();
+                    setShowAdvanced((prev) => !prev);
+                }}
+                activeOpacity={0.7}
+            >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Ionicons name="options-outline" size={17} color={colors.primary} />
+                    <View>
+                        <Text style={[styles.sectionHeading, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13.5 }]}>
+                            {isUrdu ? 'ایڈوانسڈ سیٹنگز' : 'Advanced Settings'}
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: colors.secondaryText, fontFamily: fonts.regular }}>
+                            {isUrdu ? 'ہر نماز کے لیے الگ الرٹ ترتیب دیں' : 'Customize per prayer'}
+                        </Text>
+                    </View>
                 </View>
+                <Ionicons
+                    name={showAdvanced ? 'chevron-up' : 'chevron-down'}
+                    size={18}
+                    color={colors.secondaryText}
+                />
+            </TouchableOpacity>
+
+            {/* Per-Prayer Individual Rows (Hidden until Advanced Settings expanded) */}
+            {showAdvanced && (
+            <View style={[styles.prayerListContainer, { marginTop: 6 }]}>
 
                 {loading ? (
                     <View style={styles.loadingContainer}>
@@ -371,6 +436,7 @@ export default function PrayerAlertsSheet({
                     </View>
                 )}
             </View>
+            )}
 
             {/* Bottom Note */}
             <View style={styles.infoNoteRow}>

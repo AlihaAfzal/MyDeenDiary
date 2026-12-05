@@ -35,7 +35,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
 import { soundHapticService } from '../services/soundHapticsService';
 import { getDailyAyah } from '../data/dailyAyahs';
-import { getUnreadNotificationCount, registerNotificationReceivedListener } from '../services/notificationService';
+import {
+    getUnreadNotificationCount,
+    registerNotificationReceivedListener,
+    logPendingPrayerPrompts,
+    markPendingPrayerPromptsResolvedForDate,
+} from '../services/notificationService';
 import SideDrawer from '../components/SideDrawer';
 import WalkthroughModal from '../components/WalkthroughModal';
 import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
@@ -302,6 +307,9 @@ export default function DashboardScreen({ navigation, route }: any) {
             if (unmarked.length > 0) {
                 setYesterdayDateObj(yesterday);
                 setUnmarkedYesterdayPrayers(unmarked);
+                logPendingPrayerPrompts(yesterdayStr, unmarked, email || undefined).then(() => {
+                    getUnreadNotificationCount(email || undefined).then(setUnreadCount).catch(() => {});
+                }).catch(() => {});
                 setTimeout(() => {
                     setUnmarkedModalVisible(true);
                 }, 850);
@@ -1391,6 +1399,10 @@ export default function DashboardScreen({ navigation, route }: any) {
                 unmarkedPrayers={unmarkedYesterdayPrayers}
                 onClose={() => setUnmarkedModalVisible(false)}
                 onSaveSuccess={() => {
+                    const yStr = getLocalDateStr(yesterdayDateObj);
+                    markPendingPrayerPromptsResolvedForDate(yStr, userEmail || undefined).then(() => {
+                        getUnreadNotificationCount(userEmail || undefined).then(setUnreadCount).catch(() => {});
+                    }).catch(() => {});
                     loadUserData();
                 }}
             />

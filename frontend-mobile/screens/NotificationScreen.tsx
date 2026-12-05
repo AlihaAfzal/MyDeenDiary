@@ -25,12 +25,14 @@ import {
     saveReminderSettings,
     syncScheduledNotifications,
     markAllNotificationsAsRead,
+    resolvePrayerPromptNotification,
     cancelReminderNotification,
     registerNotificationReceivedListener,
 } from '../services/notificationService';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
+import { syncPrayerMissedStatusForDate, QazaPrayerKey } from '../services/qazaService';
 
 export default function NotificationScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
@@ -94,6 +96,22 @@ export default function NotificationScreen({ navigation }: any) {
                 },
             ]
         );
+    };
+
+    const handleResolvePrayerPrompt = async (item: NotificationItem, status: 'prayed' | 'missed') => {
+        soundHapticService.triggerFeedback();
+        if (item.prayerKey && item.dateStr) {
+            try {
+                await syncPrayerMissedStatusForDate(
+                    item.dateStr,
+                    item.prayerKey as QazaPrayerKey,
+                    status === 'prayed',
+                    userEmail || undefined
+                );
+            } catch {}
+        }
+        const updated = await resolvePrayerPromptNotification(item.id, status, userEmail || undefined);
+        setNotifications(updated);
     };
 
     const handleMarkAllRead = async () => {
@@ -430,6 +448,42 @@ export default function NotificationScreen({ navigation }: any) {
                                         <Text style={[styles.notifTimestamp, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                             {item.timestamp}
                                         </Text>
+                                        {item.prayerKey && item.dateStr && item.resolutionStatus === 'pending' && (
+                                            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                                                <TouchableOpacity
+                                                    style={{
+                                                        flex: 1,
+                                                        paddingVertical: 7,
+                                                        borderRadius: 10,
+                                                        backgroundColor: colors.primary,
+                                                        alignItems: 'center',
+                                                    }}
+                                                    onPress={() => handleResolvePrayerPrompt(item, 'prayed')}
+                                                    activeOpacity={0.8}
+                                                >
+                                                    <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontFamily: fonts.bold }}>
+                                                        {isUrdu ? 'ادا کی' : 'Prayed'}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                                <TouchableOpacity
+                                                    style={{
+                                                        flex: 1,
+                                                        paddingVertical: 7,
+                                                        borderRadius: 10,
+                                                        backgroundColor: isDark ? '#2A1D1D' : '#FEF2F2',
+                                                        borderWidth: 1,
+                                                        borderColor: isDark ? '#5C2B2B' : '#FECACA',
+                                                        alignItems: 'center',
+                                                    }}
+                                                    onPress={() => handleResolvePrayerPrompt(item, 'missed')}
+                                                    activeOpacity={0.8}
+                                                >
+                                                    <Text style={{ color: isDark ? '#F87171' : '#DC2626', fontSize: 12.5, fontFamily: fonts.bold }}>
+                                                        {isUrdu ? 'قضا ہوئی' : 'Missed'}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        )}
                                     </View>
                                 </TouchableOpacity>
                             ))
