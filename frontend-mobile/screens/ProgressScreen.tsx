@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
     View,
     Text,
@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle, G } from 'react-native-svg';
 import { API_BASE_URL } from './config';
+import WalkthroughModal from '../components/WalkthroughModal';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
@@ -60,6 +61,23 @@ const DEFAULT_QAZA: QazaState = {
 };
 
 export default function ProgressScreen({ navigation }: any) {
+    const [showSpotlight, setShowSpotlight] = useState(false);
+
+    useEffect(() => {
+        const checkSpotlight = async () => {
+            try {
+                const email = (await AsyncStorage.getItem('userEmail')) || '';
+                const emailKey = email.trim().toLowerCase() || 'guest';
+                const seen = await AsyncStorage.getItem(`hasSeenSpotlight_progress_${emailKey}`);
+                if (!seen) {
+                    setTimeout(() => setShowSpotlight(true), 450);
+                }
+            } catch {
+                // Ignore storage errors
+            }
+        };
+        checkSpotlight();
+    }, []);
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
 
@@ -717,6 +735,12 @@ export default function ProgressScreen({ navigation }: any) {
                     </View>
                 </ScrollView>
             )}
+
+            <WalkthroughModal
+                visible={showSpotlight}
+                screenKey="progress"
+                onClose={() => setShowSpotlight(false)}
+            />
         </View>
     );
 }

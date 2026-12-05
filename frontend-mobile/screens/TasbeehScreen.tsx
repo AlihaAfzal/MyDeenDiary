@@ -19,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect, Line } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import WalkthroughModal from '../components/WalkthroughModal';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
@@ -123,6 +124,23 @@ const VibrationIcon = ({ size = 22, color = '#0D5C3A', active = true }: { size?:
 );
 
 export default function TasbeehScreen({ navigation }: any) {
+    const [showSpotlight, setShowSpotlight] = useState(false);
+
+    useEffect(() => {
+        const checkSpotlight = async () => {
+            try {
+                const email = (await AsyncStorage.getItem('userEmail')) || '';
+                const emailKey = email.trim().toLowerCase() || 'guest';
+                const seen = await AsyncStorage.getItem(`hasSeenSpotlight_tasbeeh_${emailKey}`);
+                if (!seen) {
+                    setTimeout(() => setShowSpotlight(true), 450);
+                }
+            } catch {
+                // Ignore storage errors
+            }
+        };
+        checkSpotlight();
+    }, []);
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
     const { getArabicStyle } = useArabic();
@@ -1089,6 +1107,12 @@ export default function TasbeehScreen({ navigation }: any) {
                     </View>
                 </View>
             </Modal>
+
+            <WalkthroughModal
+                visible={showSpotlight}
+                screenKey="tasbeeh"
+                onClose={() => setShowSpotlight(false)}
+            />
         </View>
     );
 }

@@ -24,7 +24,7 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 export const STORAGE_KEY_APP_WALKTHROUGH = 'hasSeenAppWalkthrough';
 export const STORAGE_KEY_WALKTHROUGH = 'hasSeenWalkthrough';
 
-export type SpotlightScreenKey = 'home' | 'quran' | 'qaza' | 'monthly' | 'surah_reader';
+export type SpotlightScreenKey = 'home' | 'quran' | 'qaza' | 'monthly' | 'surah_reader' | 'progress' | 'azkar' | 'tasbeeh';
 
 export interface WalkthroughTargetLayout {
     x?: number;
@@ -191,6 +191,57 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             descEn: 'Tap the bookmark icon or any verse to save your reading spot and jump back anytime.',
             descUr: 'اپنی تلاوت کی جگہ محفوظ کرنے کے لیے بک مارک آئیکن یا کسی بھی آیت پر ٹیپ کریں۔',
             targetKey: 'bookmark',
+        },
+    ],
+    progress: [
+        {
+            id: 'progress_overview',
+            stepNumber: '1/2',
+            titleEn: 'Track Your Worship Trends',
+            titleUr: 'اپنی عبادات کا جائزہ لیں',
+            descEn: 'View your prayer consistency, Qaza completion progress, and weekly activity charts in one place.',
+            descUr: 'اپنی نمازوں کی پابندی، قضا کی تکمیل اور ہفتہ وار کارکردگی کے چارٹس یہاں دیکھیں۔',
+            targetKey: 'overview',
+        },
+        {
+            id: 'progress_charts',
+            stepNumber: '2/2',
+            titleEn: 'Switch Timeframes & Details',
+            titleUr: 'تفصیلات اور رپورٹس دیکھیں',
+            descEn: 'Explore breakdowns by prayer and timeframe to stay motivated and spot areas to improve.',
+            descUr: 'بہتری کے لیے ہر نماز اور وقت کے لحاظ سے تفصیلی رپورٹس دیکھیں۔',
+            targetKey: 'charts',
+        },
+    ],
+    azkar: [
+        {
+            id: 'azkar_categories',
+            stepNumber: '1/2',
+            titleEn: 'Daily Azkar & Surahs',
+            titleUr: 'روزانہ کے اذکار اور سورتیں',
+            descEn: 'Browse Morning, Evening, After-Prayer Azkar, and daily Surahs like Yaseen, Mulk, and Kahf.',
+            descUr: 'صبح و شام کے اذکار، نماز کے بعد کی دعائیں اور روزانہ کی سورتیں یہاں پڑھیں۔',
+            targetKey: 'categories',
+        },
+        {
+            id: 'azkar_counter',
+            stepNumber: '2/2',
+            titleEn: 'Tap to Count & Read',
+            titleUr: 'تسبیح اور تلاوت کریں',
+            descEn: 'Open any card to read Arabic with translation and track your daily repetitions effortlessly.',
+            descUr: 'عربی متن، ترجمہ اور تعداد گننے کے لیے کسی بھی کارڈ پر ٹیپ کریں۔',
+            targetKey: 'counter',
+        },
+    ],
+    tasbeeh: [
+        {
+            id: 'tasbeeh_counter',
+            stepNumber: '1/1',
+            titleEn: 'Digital Tasbih Counter',
+            titleUr: 'ڈیجیٹل تسبیح کاؤنٹر',
+            descEn: 'Tap anywhere on the counter ring to count your dhikr, switch presets, or reset when finished.',
+            descUr: 'ذکر گننے کے لیے کاؤنٹر پر ٹیپ کریں، تسبیح تبدیل کریں یا مکمل ہونے پر ری سیٹ کریں۔',
+            targetKey: 'counter',
         },
     ],
 };

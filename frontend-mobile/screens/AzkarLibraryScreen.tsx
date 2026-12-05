@@ -21,6 +21,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { azkarCollections } from '../data/azkarData';
 import { DAILY_SURAHS, DailySurahItem, UrduTranslationEdition } from '../data/dailySurahsData';
+import WalkthroughModal from '../components/WalkthroughModal';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
@@ -45,6 +46,23 @@ export interface CustomDuaItem {
 }
 
 export default function AzkarLibraryScreen({ navigation, route }: any) {
+    const [showSpotlight, setShowSpotlight] = useState(false);
+
+    useEffect(() => {
+        const checkSpotlight = async () => {
+            try {
+                const email = (await AsyncStorage.getItem('userEmail')) || '';
+                const emailKey = email.trim().toLowerCase() || 'guest';
+                const seen = await AsyncStorage.getItem(`hasSeenSpotlight_azkar_${emailKey}`);
+                if (!seen) {
+                    setTimeout(() => setShowSpotlight(true), 450);
+                }
+            } catch {
+                // Ignore storage errors
+            }
+        };
+        checkSpotlight();
+    }, []);
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
     const { getArabicStyle, getUrduStyle, fontFamily, arabicFont, arabicFontSize, setArabicFontSize, arabicColor } = useArabic();
@@ -1382,6 +1400,12 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                     </View>
                 </SafeAreaView>
             </Modal>
+
+            <WalkthroughModal
+                visible={showSpotlight}
+                screenKey="azkar"
+                onClose={() => setShowSpotlight(false)}
+            />
         </View>
     );
 }

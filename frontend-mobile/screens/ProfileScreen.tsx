@@ -1764,8 +1764,19 @@ export default function ProfileScreen({ navigation }: any) {
                         {/* App Walkthrough Guide */}
                         <TouchableOpacity
                             style={styles.settingRow}
-                            onPress={() => {
+                            onPress={async () => {
                                 soundHapticService.triggerFeedback();
+                                try {
+                                    const email = (await AsyncStorage.getItem('userEmail')) || '';
+                                    const emailKey = email.trim().toLowerCase() || 'guest';
+                                    const screens = ['home', 'quran', 'qaza', 'monthly', 'surah_reader', 'progress', 'azkar', 'tasbeeh'];
+                                    await AsyncStorage.multiRemove([
+                                        ...screens.map((s) => `hasSeenSpotlight_${s}_${emailKey}`),
+                                        'hasSeenSpotlight_surah_reader',
+                                    ]);
+                                } catch {
+                                    // Non-blocking fallback
+                                }
                                 navigation.navigate('Tracker', { startWalkthrough: true });
                             }}
                             activeOpacity={0.7}
