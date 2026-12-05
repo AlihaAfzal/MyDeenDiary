@@ -16,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getTodayPrayersStorageKey, getMonthlyMatrixStorageKey } from '../services/trackingService';
 import {
     NotificationItem,
     ReminderSetting,
@@ -108,6 +109,36 @@ export default function NotificationScreen({ navigation }: any) {
                     status === 'prayed',
                     userEmail || undefined
                 );
+
+                // Sync daily prayer tracking & Monthly Log matrix for that specific date
+                const isPrayed = status === 'prayed';
+                const dailyKey = getTodayPrayersStorageKey(userEmail, item.dateStr);
+                const dailyRaw = await AsyncStorage.getItem(dailyKey);
+                const dailyMap = dailyRaw ? JSON.parse(dailyRaw) : {};
+                dailyMap[item.prayerKey] = isPrayed;
+                await AsyncStorage.setItem(dailyKey, JSON.stringify(dailyMap));
+
+                const parts = item.dateStr.split('-');
+                if (parts.length === 3) {
+                    const year = Number(parts[0]);
+                    const month = Number(parts[1]) - 1;
+                    const day = Number(parts[2]);
+                    const specificKey = `${getMonthlyMatrixStorageKey(userEmail)}_${year}_${month}`;
+                    const matrixRaw = await AsyncStorage.getItem(specificKey);
+                    if (matrixRaw) {
+                        const matrix = JSON.parse(matrixRaw);
+                        if (matrix && typeof matrix === 'object') {
+                            if (!matrix[item.dateStr] || typeof matrix[item.dateStr] !== 'object') {
+                                matrix[item.dateStr] = {};
+                            }
+                            matrix[item.dateStr][item.prayerKey] = isPrayed;
+                            if (matrix[day] && typeof matrix[day] === 'object') {
+                                matrix[day][item.prayerKey] = isPrayed;
+                            }
+                            await AsyncStorage.setItem(specificKey, JSON.stringify(matrix));
+                        }
+                    }
+                }
             } catch {}
         }
         const updated = await resolvePrayerPromptNotification(item.id, status, userEmail || undefined);
