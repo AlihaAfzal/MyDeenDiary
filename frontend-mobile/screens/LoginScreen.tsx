@@ -7,6 +7,9 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     Alert,
+    KeyboardAvoidingView,
+    ScrollView,
+    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -106,6 +109,12 @@ export default function LoginScreen({ navigation }: any) {
         <View style={styles.fullBackground}>
             <StatusBar style="dark" />
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+                <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+                    <ScrollView
+                        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingBottom: 24 }}
+                        keyboardShouldPersistTaps="handled"
+                        showsVerticalScrollIndicator={false}
+                    >
                 <View style={styles.headerBlock}>
                     <Text style={styles.brandTitle}>My Deen Diary</Text>
                     <Text style={styles.title}>Welcome Back</Text>
@@ -182,6 +191,8 @@ export default function LoginScreen({ navigation }: any) {
                         </TouchableOpacity>
                     </View>
                 </View>
+                    </ScrollView>
+                </KeyboardAvoidingView>
             </SafeAreaView>
         </View>
     );

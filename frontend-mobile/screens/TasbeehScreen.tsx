@@ -314,6 +314,11 @@ export default function TasbeehScreen({ navigation }: any) {
 
         // Feedback triggers via configured preset (Wood bead sound / Soft tap / Haptic vibration)
         soundHapticService.playTasbeehFeedback();
+        if (hapticsEnabled) {
+            try {
+                Vibration.vibrate(18);
+            } catch {}
+        }
 
         // Numeric target completion check
         if (target !== null && target > 0 && next >= target && count < target) {

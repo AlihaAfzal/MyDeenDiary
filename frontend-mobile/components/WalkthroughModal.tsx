@@ -332,14 +332,23 @@ export default function WalkthroughModal({
                     try {
                         ref.current.measureInWindow((x: number, y: number, width: number, height: number) => {
                             if (width > 0 && height > 0) {
+                                const { width: winWidth, height: winHeight } = Dimensions.get('window');
                                 const statusBarOffset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
-                                setLiveLayout({
-                                    left: Math.round(x),
-                                    top: Math.round(y + statusBarOffset),
-                                    width: Math.round(width),
-                                    height: Math.round(height),
-                                    borderRadius: 16,
-                                });
+                                const clampedLeft = Math.max(4, Math.min(Math.round(x), winWidth - 20));
+                                const clampedTop = Math.max(4, Math.min(Math.round(y + statusBarOffset), winHeight - 20));
+                                const clampedWidth = Math.min(Math.round(width), winWidth - clampedLeft - 4);
+                                const clampedHeight = Math.min(Math.round(height), winHeight - clampedTop - 4);
+                                if (clampedWidth > 8 && clampedHeight > 8) {
+                                    setLiveLayout({
+                                        left: clampedLeft,
+                                        top: clampedTop,
+                                        width: clampedWidth,
+                                        height: clampedHeight,
+                                        borderRadius: 16,
+                                    });
+                                } else {
+                                    setLiveLayout(null);
+                                }
                             }
                         });
                     } catch {
