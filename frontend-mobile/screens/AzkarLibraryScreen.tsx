@@ -827,61 +827,19 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                         </View>
 
                         {/* PAGE 2: DAILY SURAHS */}
+                        {/* PAGE 2: DAILY SURAHS */}
                         <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
                             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                                {/* Translation Switcher Pill */}
-                                <View style={[styles.translationSwitchCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                                    <View style={styles.translationSwitchHeader}>
-                                        <Ionicons name="language-outline" size={18} color={colors.primary} style={{ marginRight: 6 }} />
-                                        <Text style={[styles.translationSwitchTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                            {isUrdu ? 'اردو ترجمہ کا انتخاب:' : 'Urdu Translation Edition:'}
-                                        </Text>
-                                    </View>
-                                    <View style={styles.translationSegment}>
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.editionBtn,
-                                                urduEdition === 'jalandhari' && [styles.editionBtnActive, { backgroundColor: colors.primary }],
-                                            ]}
-                                            onPress={() => {
-                                                soundHapticService.triggerFeedback();
-                                                setUrduEdition('jalandhari');
-                                            }}
-                                            activeOpacity={0.8}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.editionBtnText,
-                                                    { color: urduEdition === 'jalandhari' ? '#FFFFFF' : colors.secondaryText, fontFamily: fonts.semiBold },
-                                                    isUrdu && { fontSize: 13.5 },
-                                                ]}
-                                            >
-                                                {isUrdu ? 'فتح محمد جالندھری' : 'F. M. Jalandhari'}
-                                            </Text>
-                                        </TouchableOpacity>
-
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.editionBtn,
-                                                urduEdition === 'kanzuliman' && [styles.editionBtnActive, { backgroundColor: colors.primary }],
-                                            ]}
-                                            onPress={() => {
-                                                soundHapticService.triggerFeedback();
-                                                setUrduEdition('kanzuliman');
-                                            }}
-                                            activeOpacity={0.8}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.editionBtnText,
-                                                    { color: urduEdition === 'kanzuliman' ? '#FFFFFF' : colors.secondaryText, fontFamily: fonts.semiBold },
-                                                    isUrdu && { fontSize: 13.5 },
-                                                ]}
-                                            >
-                                                {isUrdu ? 'کنز الایمان' : 'Kanzul Iman'}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    </View>
+                                {/* Clean Section Header Matching Main Quran Module */}
+                                <View style={{ marginBottom: 12, paddingHorizontal: 2 }}>
+                                    <Text style={[styles.surahCardName, { fontSize: 17, color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 19 }]}>
+                                        {isUrdu ? 'روزانہ کی مسنون سورتیں' : 'Daily Sunnah Surahs'}
+                                    </Text>
+                                    <Text style={[styles.surahCardTitleSub, { color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 3 }, isUrdu && { fontSize: 13.5 }]}>
+                                        {isUrdu
+                                            ? 'قرآن ریڈر میں مکمل رسم الخط اور ترجمے کے ساتھ تلاوت کریں'
+                                            : 'Opens in the unified Quran Reader with your saved script and settings'}
+                                    </Text>
                                 </View>
 
                                 {/* Surahs List Cards */}
@@ -892,17 +850,20 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             key={surah.id}
                                             style={[
                                                 styles.surahCard,
-                                                { backgroundColor: colors.surface, borderColor: colors.border },
-                                                isKahf && isFriday && { borderColor: '#F59E0B', borderWidth: 1.8 },
+                                                {
+                                                    backgroundColor: colors.surface,
+                                                    borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.06)',
+                                                },
+                                                isKahf && isFriday && { borderColor: '#DFB15B', borderWidth: 1.5 },
                                             ]}
                                             onPress={() => {
                                                 soundHapticService.triggerFeedback();
-                                                setSelectedSurah(surah);
+                                                navigation.navigate('SurahReader', { surahNumber: surah.surahNumber });
                                             }}
                                             activeOpacity={0.8}
                                         >
                                             <View style={styles.surahCardTop}>
-                                                <View style={[styles.surahNumberBadge, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
+                                                <View style={[styles.surahNumberBadge, { backgroundColor: isDark ? '#143323' : '#EBF6F0', borderColor: isDark ? colors.primary : 'rgba(13, 92, 58, 0.25)' }]}>
                                                     <Text style={[styles.surahNumberText, { color: colors.primary, fontFamily: fonts.bold }]}>
                                                         {surah.surahNumber}
                                                     </Text>
@@ -920,10 +881,10 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
 
                                             {/* Friday Badge for Surah Al-Kahf */}
                                             {isKahf && (
-                                                <View style={[styles.fridayBadge, { backgroundColor: isFriday ? 'rgba(245, 158, 11, 0.15)' : (isDark ? 'rgba(255,255,255,0.06)' : '#F3F4F6') }]}>
-                                                    <Ionicons name="calendar-outline" size={14} color={isFriday ? '#D97706' : colors.primary} style={{ marginRight: 6 }} />
-                                                    <Text style={[styles.fridayBadgeText, { color: isFriday ? '#D97706' : colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13 }]}>
-                                                        {isUrdu ? 'جمعۃ المبارک کی مسنون تلاوت (نور کی بشارت)' : 'Blessed Friday Sunnah Recitation (Illuminating Light)'}
+                                                <View style={[styles.fridayBadge, { backgroundColor: isFriday ? 'rgba(223, 177, 91, 0.16)' : (isDark ? 'rgba(255,255,255,0.06)' : '#F5F7F5') }]}>
+                                                    <Ionicons name="calendar-outline" size={14} color={isFriday ? '#B08832' : colors.primary} style={{ marginRight: 6 }} />
+                                                    <Text style={[styles.fridayBadgeText, { color: isFriday ? '#B08832' : colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13 }]}>
+                                                        {isUrdu ? 'جمعۃ المبارک کی مسنون تلاوت (نور کی بشارت)' : 'Blessed Friday Sunnah Recitation'}
                                                     </Text>
                                                 </View>
                                             )}
