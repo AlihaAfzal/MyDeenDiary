@@ -111,7 +111,7 @@ export default function LoginScreen({ navigation }: any) {
             <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
                 <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
                     <ScrollView
-                        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingBottom: 24 }}
+                        contentContainerStyle={{ flexGrow: 1, paddingTop: 20, paddingBottom: 48 }}
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
                     >
