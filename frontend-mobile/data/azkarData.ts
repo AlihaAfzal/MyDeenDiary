@@ -189,7 +189,7 @@ export const azkarCollections: Record<string, CategoryInfo> = {
             },
             {
                 id: "s_tasbeeh_33",
-                arabic: "سُبْحَانَ اللَّهِ (33x) ، الْحَمْدُ لِلَّهِ (33x) ، اللَّهُ أَكْبَرُ (33x)\n\nتَمَامَ الْمِائَةِ: لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِیکَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+                arabic: "سُبْحَانَ اللَّهِ (33x) ، الْحَمْدُ لِلَّهِ (33x) ، اللَّهُ أَكْبَرُ (33x)\n\nتَمَامَ الْمِائَةِ: لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
                 transliteration: "Subhanallah (33x), Alhamdulillah (33x), Allahu Akbar (33x), and complete 100 with 'La ilaha illallah...'",
                 english: "Glory be to Allah (33x), Praise be to Allah (33x), Allah is the Greatest (33x), completed with the declaration of Tawhid.",
                 urdu: "سبحان اللہ (۳۳ مرتبہ)، الحمد للہ (۳۳ مرتبہ)، اللہ اکبر (۳۳ مرتبہ) اور سو کا شمار اس کلمہ توحید سے پورا کریں۔ سمندر کے جھاگ جتنے گناہ بھی معاف کر دیے جاتے ہیں۔",
