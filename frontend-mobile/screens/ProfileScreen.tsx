@@ -28,6 +28,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
 import { soundHapticService, SoundPreset } from '../services/soundHapticsService';
+import { clearGuestQazaData } from '../services/qazaService';
 import {
     loadReminderSettings,
     syncScheduledNotifications,
@@ -684,6 +685,7 @@ export default function ProfileScreen({ navigation }: any) {
                     style: 'destructive',
                     onPress: async () => {
                         await clearSessionOnSignOut();
+                        await clearGuestQazaData();
                         setEmail('');
                         setName('');
                         setProfileImage(null);

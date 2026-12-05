@@ -54,6 +54,24 @@ export const getCoveredQazaKey = (email?: string | null) => `userCoveredQaza_${g
 export const getLegacyQazaCountsKey = (email?: string | null) => `userQazaCounts_${getEmailKey(email)}`;
 export const getQazaHistoryKey = (email?: string | null) => `userQazaHistory_${getEmailKey(email)}`;
 export const getExemptDatesKey = (email?: string | null) => `userExemptDates_${getEmailKey(email)}`;
+
+/**
+ * Clear all guest Qaza keys to prevent stale test/guest data from leaking across sessions.
+ */
+export async function clearGuestQazaData(): Promise<void> {
+    try {
+        await AsyncStorage.multiRemove([
+            'userHistoricalQaza_guest',
+            'userAppMissedQaza_guest',
+            'userCoveredQaza_guest',
+            'userQazaHistory_guest',
+            'userQazaCounts_guest',
+            'userExemptDates_guest',
+        ]);
+    } catch {
+        // Non-blocking
+    }
+}
 export const getExemptSettingsKey = (email?: string | null) => `enableExemptDays_${getEmailKey(email)}`;
 
 /**

@@ -1158,49 +1158,6 @@ export default function QazaScreen({ navigation }: any) {
                         </View>
                     </View>
 
-                    {/* Week Glance Card (Last 7 Days Activity Dots) */}
-                    <View style={[styles.weekGlanceCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
-                        <View style={styles.weekGlanceHeaderRow}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                <Ionicons name="calendar-outline" size={16} color={colors.primary} />
-                                <Text style={[styles.weekGlanceTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                    {isUrdu ? 'گزشتہ ۷ دنوں کی کارکردگی' : 'Last 7 Days Activity'}
-                                </Text>
-                            </View>
-                            <Text style={[styles.weekGlanceSub, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 14 }]}>
-                                +{weeklyMadeUp} {isUrdu ? 'ادا' : 'Fulfilled'}
-                            </Text>
-                        </View>
-
-                        <View style={styles.weekDotsRow}>
-                            {weekGlanceDays.map((item) => (
-                                <View key={item.dateStr} style={styles.weekDotCol}>
-                                    <Text style={[styles.weekDayLabel, { color: item.isToday ? colors.primary : colors.secondaryText, fontFamily: item.isToday ? fonts.bold : fonts.medium }]}>
-                                        {item.label}
-                                    </Text>
-                                    <View
-                                        style={[
-                                            styles.weekDotCircle,
-                                            item.hasActivity
-                                                ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                                                : { backgroundColor: isDark ? '#1C2621' : '#F3F4F6', borderColor: colors.border },
-                                            item.isToday && { borderWidth: 2, borderColor: colors.goldDark },
-                                        ]}
-                                    >
-                                        {item.hasActivity ? (
-                                            <Ionicons name="checkmark" size={13} color="#FFFFFF" />
-                                        ) : (
-                                            <View style={[styles.weekDotEmpty, { backgroundColor: isDark ? '#2D3D35' : '#D1D5DB' }]} />
-                                        )}
-                                    </View>
-                                    <Text style={[styles.weekDayNum, { color: item.hasActivity ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold }]}>
-                                        {item.hasActivity ? `+${item.count}` : item.dayNum}
-                                    </Text>
-                                </View>
-                            ))}
-                        </View>
-                    </View>
-
                     {/* View Full Progress Button */}
                     <TouchableOpacity
                         ref={syncTargetRef}
