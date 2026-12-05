@@ -485,6 +485,10 @@ export default function WalkthroughModal({
 
     const cardBgColor = isDark ? '#16251E' : '#FFFFFF';
     const cardBorderColor = isDark ? 'rgba(52, 211, 153, 0.25)' : 'rgba(13, 92, 58, 0.12)';
+    const cardLeft = (SCREEN_WIDTH - tooltipWidth) / 2;
+    const arrowLeft = hasMeasuredTarget
+        ? Math.max(16, Math.min(Math.round(x + w / 2 - cardLeft - 10), tooltipWidth - 36))
+        : (tooltipWidth - 20) / 2;
 
     return (
         <Modal
@@ -512,8 +516,8 @@ export default function WalkthroughModal({
                     ]}
                 >
                     {/* Upward Pointer Arrow (When tooltip is BELOW target) */}
-                    {isBelow && (
-                        <View style={styles.arrowUpContainer}>
+                    {hasMeasuredTarget && isBelow && (
+                        <View style={[styles.arrowUpContainer, { alignSelf: 'flex-start', marginLeft: arrowLeft }]}>
                             <Svg width={20} height={10} viewBox="0 0 20 10">
                                 <Polygon points="0,10 10,0 20,10" fill={cardBgColor} />
                             </Svg>
@@ -611,8 +615,8 @@ export default function WalkthroughModal({
                     </View>
 
                     {/* Downward Pointer Arrow (When tooltip is ABOVE target) */}
-                    {!isBelow && (
-                        <View style={styles.arrowDownContainer}>
+                    {hasMeasuredTarget && !isBelow && (
+                        <View style={[styles.arrowDownContainer, { alignSelf: 'flex-start', marginLeft: arrowLeft }]}>
                             <Svg width={20} height={10} viewBox="0 0 20 10">
                                 <Polygon points="0,0 20,0 10,10" fill={cardBgColor} />
                             </Svg>
