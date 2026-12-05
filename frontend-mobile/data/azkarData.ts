@@ -36,7 +36,7 @@ export const azkarCollections: Record<string, CategoryInfo> = {
             },
             {
                 id: "m_muawwidhat",
-                arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nقُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ\n\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ\n\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nقُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَٰهِ النَّاسِ ۝ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ",
+                arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nقُلْ هُوَ اللَّهُ أَحَدٌ • اللَّهُ الصَّمَدُ • لَمْ يَلِدْ وَلَمْ يُولَدْ • وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ\n\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ • مِن شَرِّ مَا خَلَقَ • وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ • وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ • وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ\n\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nقُلْ أَعُوذُ بِرَبِّ النَّاسِ • مَلِكِ النَّاسِ • إِلَٰهِ النَّاسِ • مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ • الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ • مِنَ الْجِنَّةِ وَالنَّاسِ",
                 transliteration: "Surah Al-Ikhlas, Surah Al-Falaq, and Surah An-Nas (Recite each 3 times).",
                 english: "Say: He is Allah, the One... Say: I seek refuge in the Lord of daybreak... Say: I seek refuge in the Lord of mankind...",
                 urdu: "سورۃ الاخلاص، سورۃ الفلق اور سورۃ الناس تین تین مرتبہ تلاوت کریں۔ ہر قسم کے شر اور بلا سے حفاظت کیلئے کافی ہیں۔",
@@ -117,7 +117,7 @@ export const azkarCollections: Record<string, CategoryInfo> = {
             },
             {
                 id: "e_muawwidhat",
-                arabic: "سُورَةُ الإِخْلَاصِ ۝ سُورَةُ الفَلَقِ ۝ سُورَةُ النَّاسِ",
+                arabic: "سُورَةُ الإِخْلَاصِ • سُورَةُ الفَلَقِ • سُورَةُ النَّاسِ",
                 transliteration: "Surah Al-Ikhlas, Surah Al-Falaq, and Surah An-Nas (Recite each 3 times).",
                 english: "The 3 Quls recited 3 times in the evening.",
                 urdu: "شام کے وقت تینوں قل (سورۃ الاخلاص، سورۃ الفلق اور سورۃ الناس) تین تین مرتبہ پڑھیں۔",
@@ -189,7 +189,7 @@ export const azkarCollections: Record<string, CategoryInfo> = {
             },
             {
                 id: "s_tasbeeh_33",
-                arabic: "سُبْحَانَ اللَّهِ (٣٣x) ، الْحَمْدُ لِلَّهِ (٣٣x) ، اللَّهُ أَكْبَرُ (٣٣x)\n\nتَمَامَ الْمِائَةِ: لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِیکَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+                arabic: "سُبْحَانَ اللَّهِ (33x) ، الْحَمْدُ لِلَّهِ (33x) ، اللَّهُ أَكْبَرُ (33x)\n\nتَمَامَ الْمِائَةِ: لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِیکَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
                 transliteration: "Subhanallah (33x), Alhamdulillah (33x), Allahu Akbar (33x), and complete 100 with 'La ilaha illallah...'",
                 english: "Glory be to Allah (33x), Praise be to Allah (33x), Allah is the Greatest (33x), completed with the declaration of Tawhid.",
                 urdu: "سبحان اللہ (۳۳ مرتبہ)، الحمد للہ (۳۳ مرتبہ)، اللہ اکبر (۳۳ مرتبہ) اور سو کا شمار اس کلمہ توحید سے پورا کریں۔ سمندر کے جھاگ جتنے گناہ بھی معاف کر دیے جاتے ہیں۔",
@@ -216,7 +216,7 @@ export const azkarCollections: Record<string, CategoryInfo> = {
         items: [
             {
                 id: "sl_muawwidhat_blow",
-                arabic: "سُورَةُ الإِخْلَاصِ ۝ سُورَةُ الفَلَقِ ۝ سُورَةُ النَّاسِ",
+                arabic: "سُورَةُ الإِخْلَاصِ • سُورَةُ الفَلَقِ • سُورَةُ النَّاسِ",
                 transliteration: "Cupping hands, reciting 3 Quls, blowing into hands and wiping over the entire body (Repeat 3 times).",
                 english: "Recite Surah Al-Ikhlas, Al-Falaq, and An-Nas into cupped palms and wipe all reachable body parts starting from the head and face.",
                 urdu: "دونوں ہاتھوں کو جوڑ کر تینوں قل پڑھیں اور پھونک مار کر چہرے اور سر سے شروع کر کے پورے جسم پر ہاتھ پھیریں (۳ مرتبہ کریں)۔",
@@ -234,7 +234,7 @@ export const azkarCollections: Record<string, CategoryInfo> = {
             },
             {
                 id: "sl_tasbeeh_fatima",
-                arabic: "سُبْحَانَ اللَّهِ (٣٣x) ، الْحَمْدُ لِلَّهِ (٣٣x) ، اللَّهُ أَكْبَرُ (٣٤x)",
+                arabic: "سُبْحَانَ اللَّهِ (33x) ، الْحَمْدُ لِلَّهِ (33x) ، اللَّهُ أَكْبَرُ (34x)",
                 transliteration: "Subhanallah (33x), Alhamdulillah (33x), Allahu Akbar (34x).",
                 english: "Recite Subhanallah 33 times, Alhamdulillah 33 times, and Allahu Akbar 34 times before sleeping.",
                 urdu: "تسبیح فاطمہ: سونے سے قبل ۳۳ مرتبہ سبحان اللہ، ۳۳ مرتبہ الحمد للہ اور ۳۴ مرتبہ اللہ اکبر پڑھیں۔ تھکاوٹ دور کرنے اور برکت کیلئے خادم سے بہتر ہے۔",
