@@ -49,6 +49,7 @@ export default function QuranScreen() {
 
     const [activeTab, setActiveTab] = useState<'surah' | 'juz'>('surah');
     const [searchQuery, setSearchQuery] = useState('');
+    const [isSearchFocused, setIsSearchFocused] = useState(false);
     const [lastRead, setLastRead] = useState<QuranLastRead | null>(null);
     const [spotlightVisible, setSpotlightVisible] = useState(false);
     const [resumeOverview, setResumeOverview] = useState<QuranResumeOverview>({
@@ -558,6 +559,8 @@ export default function QuranScreen() {
                         placeholderTextColor={colors.secondaryText}
                         value={searchQuery}
                         onChangeText={setSearchQuery}
+                        onFocus={() => setIsSearchFocused(true)}
+                        onBlur={() => setIsSearchFocused(false)}
                         autoCapitalize="none"
                         autoCorrect={false}
                         clearButtonMode="while-editing"
@@ -570,8 +573,8 @@ export default function QuranScreen() {
                 </View>
             </View>
 
-            {/* Segmented Tabs: [ Surah ] and [ Juz ] (collapsed while searching) */}
-            {searchQuery.trim().length === 0 && (
+            {/* Segmented Tabs: [ Surah ] and [ Juz ] (collapsed while searching or focused) */}
+            {!isSearchFocused && searchQuery.trim().length === 0 && (
             <View ref={tabsTargetRef} style={styles.tabContainer}>
                 <View
                     style={[

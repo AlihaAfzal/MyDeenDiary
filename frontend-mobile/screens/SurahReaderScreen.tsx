@@ -839,6 +839,26 @@ export default function SurahReaderScreen() {
                     contentContainerStyle={styles.mushafScrollContent}
                     showsVerticalScrollIndicator={false}
                 >
+                    {/* Subtle Surah Header Banner */}
+                    {!juzSections && (
+                        <View
+                            style={{
+                                alignItems: 'center',
+                                paddingVertical: 10,
+                                marginBottom: 4,
+                                borderBottomWidth: 1,
+                                borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,41,30,0.08)',
+                            }}
+                        >
+                            <Text style={{ fontSize: 18, color: colors.primary, fontFamily: fonts.bold }}>
+                                {`${surah.id}. ${isUrdu ? surah.arabic : surah.name}`}
+                            </Text>
+                            <Text style={{ fontSize: 12, color: colors.secondaryText, fontFamily: fonts.medium, marginTop: 2 }}>
+                                {headerSubtitleText}
+                            </Text>
+                        </View>
+                    )}
+
                     {/* Centered Inline Bismillah */}
                     {showBismillahBanner && (
                         <View style={styles.bismillahInlineContainer}>
@@ -870,7 +890,17 @@ export default function SurahReaderScreen() {
                     ]).map((sec, secIdx) => (
                         <View key={`mushaf-sec-${sec.surahId}-${secIdx}`} style={styles.mushafSeamlessContainer}>
                             {juzSections && (
-                                <View style={{ paddingVertical: 10, alignItems: 'center' }}>
+                                <View
+                                    style={{
+                                        paddingVertical: 10,
+                                        marginTop: secIdx > 0 ? 14 : 0,
+                                        marginBottom: 4,
+                                        alignItems: 'center',
+                                        borderTopWidth: secIdx > 0 ? 1 : 0,
+                                        borderBottomWidth: 1,
+                                        borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,41,30,0.08)',
+                                    }}
+                                >
                                     <Text style={{ fontSize: 16, color: colors.primary, fontFamily: fonts.bold }}>
                                         {`${sec.surahId}. ${isUrdu ? sec.surahArabic : sec.surahName}`}
                                     </Text>

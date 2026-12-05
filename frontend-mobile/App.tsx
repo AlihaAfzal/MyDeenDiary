@@ -124,6 +124,7 @@ function TabNavigator() {
             id="HomeTabs"
             screenOptions={({ route }) => ({
                 headerShown: false,
+                tabBarHideOnKeyboard: true,
                 animation: 'shift',
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.secondaryText,
