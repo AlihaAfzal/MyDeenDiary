@@ -7,6 +7,8 @@ import {
     TouchableOpacity,
     Dimensions,
     Animated,
+    Platform,
+    StatusBar,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Rect, Polygon } from 'react-native-svg';
@@ -279,9 +281,10 @@ export default function WalkthroughModal({
                     try {
                         ref.current.measureInWindow((x: number, y: number, width: number, height: number) => {
                             if (width > 0 && height > 0) {
+                                const statusBarOffset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
                                 setLiveLayout({
                                     left: Math.round(x),
-                                    top: Math.round(y),
+                                    top: Math.round(y + statusBarOffset),
                                     width: Math.round(width),
                                     height: Math.round(height),
                                     borderRadius: 16,
