@@ -22,6 +22,7 @@
     "@react-navigation/stack": "^7.10.23",
     "adhan": "^4.4.6",
     "expo": "^58.0.0",
+    "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.11",
     "expo-dev-client": "~58.0.18",
     "expo-font": "~58.0.11",

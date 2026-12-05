@@ -21,11 +21,6 @@
         "foregroundImage": "./assets/logo.png",
         "backgroundColor": "#F9F8F4"
       },
-      "splash": {
-        "image": "./assets/logo.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#F9F8F4"
-      },
       "package": "com.alihaafzal.mydeendiary"
     },
     "extra": {
@@ -65,7 +60,8 @@
           "savePhotosPermission": "Allow My Deen Diary to save your monthly prayer summary to your gallery.",
           "isAccessMediaLocationEnabled": false
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }
