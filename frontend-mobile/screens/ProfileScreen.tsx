@@ -1753,7 +1753,7 @@ export default function ProfileScreen({ navigation }: any) {
                                     {isUrdu ? 'ایپ کا تعارف دیکھیں' : 'View App Intro'}
                                 </Text>
                                 <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]} numberOfLines={1}>
-                                    {isUrdu ? 'تعارفی اسکرینز اور بنیادی رہنمائی' : 'Review 5-step onboarding screens'}
+                                    {isUrdu ? 'تعارفی اسکرینز اور بنیادی رہنمائی' : 'Take a quick tour of the app'}
                                 </Text>
                             </View>
                             <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
