@@ -650,10 +650,6 @@ export default function OnboardingScreen({ navigation, route }: any) {
                             />
                         </View>
 
-                        <Text style={[styles.bismillahHeader, { color: colors.primary, fontFamily: 'NooreHira', includeFontPadding: false }]}>
-                            بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
-                        </Text>
-
                         <Text style={[styles.slideTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && styles.slideTitleUrdu, urduTextAdjust]}>
                             {isUrdu ? 'مائی دین ڈائری میں خوش آمدید' : 'Welcome to My Deen Diary'}
                         </Text>
