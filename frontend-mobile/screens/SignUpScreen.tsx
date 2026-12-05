@@ -68,7 +68,12 @@ export default function SignUpScreen({ navigation }: any) {
                 body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
             });
 
-            const data = await response.json();
+            let data: any = {};
+            try {
+                data = await response.json();
+            } catch {
+                // Non-JSON response (e.g., Render waking up with 502/503 HTML)
+            }
 
             if (response.ok) {
                 // Update profile name
@@ -115,10 +120,13 @@ export default function SignUpScreen({ navigation }: any) {
                 setErrorMessage(errorMsg);
                 Alert.alert('Registration Blocked', errorMsg);
             }
-        } catch (error) {
+        } catch (error: any) {
+            const isTimeout = error?.message?.includes('Network timeout');
             const timeoutErrorMsg = API_BASE_URL.includes('onrender.com')
-                ? `Unable to connect to backend server (${API_BASE_URL}). If using Render free tier, please allow ~30 seconds for initial server spin up.`
-                : 'Unable to connect to backend server. Ensure backend is running and phone is connected to the same Wi-Fi network (192.168.88.55:8000).';
+                ? isTimeout
+                    ? 'The server is taking longer than expected to wake up. Please wait a few seconds and try again.'
+                    : 'Unable to reach the server. Please check your internet connection and try again.'
+                : `Unable to connect to backend server (${API_BASE_URL}). Please check your connection and try again.`;
             setErrorMessage(timeoutErrorMsg);
             Alert.alert('Connection Error', timeoutErrorMsg);
         } finally {

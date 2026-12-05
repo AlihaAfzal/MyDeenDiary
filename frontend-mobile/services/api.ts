@@ -12,12 +12,12 @@ export const API_BASE_URL =
     RENDER_BACKEND_URL ||
     'https://mydeendiary.onrender.com';
 
-// Extended timeout (25s) for cloud backends (handles Render free tier cold-starts)
+// Extended timeout (45s) for cloud backends (handles Render free tier cold-starts)
 const isCloudBackend =
     API_BASE_URL.includes('onrender.com') ||
     API_BASE_URL.startsWith('https://');
 
-export const NETWORK_TIMEOUT_MS = isCloudBackend ? 25000 : 8000;
+export const NETWORK_TIMEOUT_MS = isCloudBackend ? 45000 : 8000;
 
 export interface FetchOptions extends RequestInit {
     timeout?: number;
@@ -26,7 +26,7 @@ export interface FetchOptions extends RequestInit {
 /**
  * Strict fetch wrapper with timeout.
  * - Local Wi-Fi: 8s timeout to fail fast on incorrect subnet.
- * - Render / Cloud: 25s timeout to gracefully allow Render free tier instances to spin up.
+ * - Render / Cloud: 45s timeout to gracefully allow Render free tier instances to spin up.
  */
 export async function fetchWithTimeout(
     url: string,
