@@ -13,6 +13,7 @@ import {
     NativeSyntheticEvent,
     NativeScrollEvent,
     Dimensions,
+    KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -21,7 +22,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { azkarCollections } from '../data/azkarData';
 import { DAILY_SURAHS, DailySurahItem, UrduTranslationEdition } from '../data/dailySurahsData';
-import WalkthroughModal from '../components/WalkthroughModal';
+import ClockTimePicker, { createClockTime, formatClockTime, parseClockTime } from '../components/ClockTimePicker';
+import AyahMarker from '../components/AyahMarker';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
@@ -30,6 +33,14 @@ import { scheduleCustomDuaReminder, cancelCustomDuaReminder } from '../services/
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const TAB_KEYS: ('azkar' | 'surahs' | 'custom')[] = ['azkar', 'surahs', 'custom'];
+
+const MORNING_SURAH_TITLES = [
+    { en: 'Al-Ikhlas', ur: 'سورۃ الاخلاص' },
+    { en: 'Al-Falaq', ur: 'سورۃ الفلق' },
+    { en: 'An-Nas', ur: 'سورۃ الناس' },
+];
+
+type RecitationDetail = 'transliteration' | 'translation' | 'reference';
 
 export interface CustomDuaItem {
     id: string;
@@ -46,23 +57,6 @@ export interface CustomDuaItem {
 }
 
 export default function AzkarLibraryScreen({ navigation, route }: any) {
-    const [showSpotlight, setShowSpotlight] = useState(false);
-
-    useEffect(() => {
-        const checkSpotlight = async () => {
-            try {
-                const email = (await AsyncStorage.getItem('userEmail')) || '';
-                const emailKey = email.trim().toLowerCase() || 'guest';
-                const seen = await AsyncStorage.getItem(`hasSeenSpotlight_azkar_${emailKey}`);
-                if (!seen) {
-                    setTimeout(() => setShowSpotlight(true), 450);
-                }
-            } catch {
-                // Ignore storage errors
-            }
-        };
-        checkSpotlight();
-    }, []);
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
     const { getArabicStyle, getUrduStyle, fontFamily, arabicFont, arabicFontSize, setArabicFontSize, arabicColor } = useArabic();
@@ -89,6 +83,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
         initialCategory === 'morning' || initialCategory === 'evening' ? initialCategory : null
     );
     const [counterState, setCounterState] = useState<Record<string, number>>({});
+    const [expandedDetails, setExpandedDetails] = useState<Partial<Record<string, RecitationDetail>>>({});
 
     // Daily Surahs States
     const [selectedSurah, setSelectedSurah] = useState<DailySurahItem | null>(null);
@@ -97,6 +92,12 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
     const [surahSettingsModalVisible, setSurahSettingsModalVisible] = useState<boolean>(false);
     const mushafScrollRef = useRef<any>(null);
     const [hasResumedBookmark, setHasResumedBookmark] = useState<boolean>(false);
+
+    const firstAzkarItemRef = useRef<React.ComponentRef<typeof View>>(null);
+    const azkarSpotlightKey = selectedCategoryKey
+        ? `azkar_category_${selectedCategoryKey}`
+        : selectedSurah ? null : 'azkar';
+    const azkarSpotlight = useFirstWalkthrough(azkarSpotlightKey);
 
     // Handle deep-linking via route params (from Home Azkar "Read Now" or Notifications)
     const applyRouteParams = useCallback(() => {
@@ -242,7 +243,8 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
     const [newMeaning, setNewMeaning] = useState('');
     const [newTarget, setNewTarget] = useState('33');
     const [newReminderEnabled, setNewReminderEnabled] = useState(false);
-    const [newReminderTime, setNewReminderTime] = useState('09:00'); // HH:MM 24h
+    const [newReminderTime, setNewReminderTime] = useState(() => createClockTime(9, 0));
+    const selectedReminderTime = parseClockTime(newReminderTime);
     const [userEmail, setUserEmail] = useState<string>('guest');
 
     const getCustomDuasKey = (email: string) => `userCustomDuas_${email || 'guest'}`;
@@ -366,9 +368,8 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
         }
 
         const targetParsed = parseInt(newTarget.trim(), 10) || 33;
-        const [hStr, mStr] = newReminderTime.split(':');
-        const hour = parseInt(hStr, 10) || 9;
-        const minute = parseInt(mStr, 10) || 0;
+        if (newReminderEnabled && !selectedReminderTime) return;
+        const { hour, minute } = selectedReminderTime ?? { hour: 9, minute: 0 };
 
         soundHapticService.triggerFeedback();
 
@@ -402,6 +403,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
         setNewMeaning('');
         setNewTarget('33');
         setNewReminderEnabled(false);
+        setNewReminderTime(createClockTime(9, 0));
         setCustomModalVisible(false);
     };
 
@@ -531,61 +533,127 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                         </View>
 
                         {/* List of items */}
-                        {((azkarCollections as any)[selectedCategoryKey]?.items || []).map((item: any) => {
+                        {(azkarCollections[selectedCategoryKey]?.items ?? []).map((item, index) => {
                             const current = counterState[item.id] || 0;
                             const isDone = current >= item.repeat;
+                            const isMorningSurahCard = item.id === 'm_muawwidhat';
+                            const detailRows: { id: RecitationDetail; label: string; text: string }[] = [
+                                { id: 'transliteration', label: isUrdu ? 'تلفظ' : 'Transliteration', text: item.transliteration },
+                                { id: 'translation', label: isUrdu ? 'ترجمہ' : 'Translation', text: isUrdu ? item.urdu : item.english },
+                                { id: 'reference', label: isUrdu ? 'حوالہ' : 'Reference', text: item.reference },
+                            ];
+                            const counterProgress = isUrdu
+                                ? `${item.repeat} میں سے ${current}`
+                                : `${current} of ${item.repeat}`;
 
                             return (
                                 <View
                                     key={item.id}
+                                    ref={index === 0 ? firstAzkarItemRef : undefined}
+                                    collapsable={index !== 0}
                                     style={[
                                         styles.dhikrCard,
                                         { backgroundColor: colors.surface, borderColor: colors.border },
                                         isUrdu && { paddingVertical: 10 },
-                                        isDone && { borderColor: colors.primary, backgroundColor: colors.primaryLight },
                                     ]}
                                 >
-                                    <Text style={[styles.arabicScript, getArabicStyle()]}>{item.arabic}</Text>
-                                    <Text style={[styles.translitScript, { color: colors.goldDark, fontFamily: fonts.medium, includeFontPadding: false }]}>
-                                        {item.transliteration}
-                                    </Text>
-                                    <Text
-                                        style={[
-                                            styles.englishScript,
-                                            { color: colors.text, fontFamily: fonts.regular, includeFontPadding: false },
-                                            isUrdu && getUrduStyle({ isMultiLine: true, tightPadding: true }),
-                                        ]}
-                                    >
-                                        {isUrdu ? item.urdu : `"${item.english}"`}
-                                    </Text>
-
-                                    <View style={[styles.footerRow, { borderTopColor: colors.borderLight }]}>
-                                        <View style={[styles.refPill, { backgroundColor: colors.background }]}>
-                                            <Text style={[styles.refPillText, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                                {item.reference}
+                                    {isMorningSurahCard ? (
+                                        <>
+                                            <Text style={[styles.recitationNote, { color: colors.secondaryText, fontFamily: fonts.medium }, isUrdu && { textAlign: 'right' }]}>
+                                                {isUrdu ? 'ہر سورت تین بار پڑھیں۔' : 'Recite each surah three times.'}
                                             </Text>
-                                        </View>
+                                            {item.arabic.split('\n\n').map((section, sectionIndex) => {
+                                                const [bismillah, verseText] = section.split('\n');
+                                                const title = MORNING_SURAH_TITLES[sectionIndex];
+                                                return (
+                                                    <View
+                                                        key={title.en}
+                                                        style={sectionIndex > 0 && [styles.recitationSection, { borderTopColor: colors.borderLight }]}
+                                                    >
+                                                        <Text
+                                                            accessibilityRole="header"
+                                                            style={[styles.surahSectionTitle, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { textAlign: 'right' }]}
+                                                        >
+                                                            {isUrdu ? title.ur : title.en}
+                                                        </Text>
+                                                        <Text style={[styles.arabicScript, getArabicStyle()]}>
+                                                            {bismillah}
+                                                            {'\n'}
+                                                            {verseText.split(/\s*\u2022\s*/).map((verse, verseIndex) => (
+                                                                <React.Fragment key={verseIndex}>
+                                                                    {verseIndex > 0 ? ' ' : ''}
+                                                                    {verse}
+                                                                    <AyahMarker
+                                                                        verseNumber={verseIndex + 1}
+                                                                        arabicFontSize={arabicFontSize}
+                                                                        fontFamily={arabicFont}
+                                                                        color={colors.primary}
+                                                                    />
+                                                                </React.Fragment>
+                                                            ))}
+                                                        </Text>
+                                                    </View>
+                                                );
+                                            })}
+                                        </>
+                                    ) : (
+                                        <Text style={[styles.arabicScript, getArabicStyle()]}>{item.arabic}</Text>
+                                    )}
 
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.tapCounterBtn,
-                                                { backgroundColor: colors.primary },
-                                                isDone && { backgroundColor: colors.primaryLight, borderWidth: 1, borderColor: colors.primary },
-                                            ]}
-                                            onPress={() => handleIncrement(item.id, item.repeat)}
-                                            activeOpacity={0.75}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.tapCounterText,
-                                                    { color: '#FFFFFF', fontFamily: fonts.bold },
-                                                    isDone && { color: colors.primary },
-                                                ]}
-                                            >
-                                                {current} / {item.repeat}
-                                            </Text>
-                                        </TouchableOpacity>
+                                    <View style={[styles.recitationDetails, { borderColor: colors.borderLight }]}>
+                                        {detailRows.map(detail => {
+                                            const expanded = expandedDetails[item.id] === detail.id;
+                                            return (
+                                                <View key={detail.id}>
+                                                    <TouchableOpacity
+                                                        style={styles.detailHeading}
+                                                        onPress={() => setExpandedDetails(previous => ({
+                                                            ...previous,
+                                                            [item.id]: previous[item.id] === detail.id ? undefined : detail.id,
+                                                        }))}
+                                                        accessibilityRole="button"
+                                                        accessibilityState={{ expanded }}
+                                                        activeOpacity={0.75}
+                                                    >
+                                                        <Text style={[styles.detailLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                                            {detail.label}
+                                                        </Text>
+                                                        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={15} color={colors.secondaryText} />
+                                                    </TouchableOpacity>
+                                                    {expanded && (
+                                                        <Text style={[
+                                                            styles.detailBody,
+                                                            { color: colors.secondaryText, fontFamily: fonts.regular },
+                                                            isUrdu && detail.id === 'translation' && getUrduStyle({ isMultiLine: true, tightPadding: true }),
+                                                        ]}>
+                                                            {detail.text}
+                                                        </Text>
+                                                    )}
+                                                </View>
+                                            );
+                                        })}
                                     </View>
+
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.tapCounterBtn,
+                                            { backgroundColor: isDone ? colors.background : colors.primary },
+                                        ]}
+                                        onPress={() => handleIncrement(item.id, item.repeat)}
+                                        accessibilityRole="button"
+                                        accessibilityHint={isDone ? (isUrdu ? 'دوبارہ شروع کریں' : 'Start again') : undefined}
+                                        activeOpacity={0.75}
+                                    >
+                                        <Ionicons
+                                            name={isDone ? 'checkmark-circle-outline' : 'add-circle-outline'}
+                                            size={18}
+                                            color={isDone ? colors.primary : '#FFFFFF'}
+                                        />
+                                        <Text style={[styles.tapCounterText, { color: isDone ? colors.primary : '#FFFFFF', fontFamily: fonts.bold }]}>
+                                            {isDone ? (isUrdu ? 'مکمل' : 'Complete') : (isUrdu ? 'گننے کے لیے دبائیں' : 'Tap to count')} · {counterProgress}
+                                        </Text>
+                                        {isDone && <Ionicons name="refresh-outline" size={15} color={colors.secondaryText} />}
+                                    </TouchableOpacity>
                                 </View>
                             );
                         })}
@@ -982,7 +1050,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                                             <View style={styles.customReminderPill}>
                                                                 <Ionicons name="alarm-outline" size={12} color="#F59E0B" style={{ marginRight: 4 }} />
                                                                 <Text style={[styles.customReminderPillText, { fontFamily: fonts.medium }]}>
-                                                                    {isUrdu ? 'روزانہ یاددہانی:' : 'Daily:'} {String(dua.reminderHour || 9).padStart(2, '0')}:{String(dua.reminderMinute || 0).padStart(2, '0')}
+                                                                    {isUrdu ? 'روزانہ یاددہانی:' : 'Daily:'} {formatClockTime(dua.reminderHour ?? 9, dua.reminderMinute ?? 0)}
                                                                 </Text>
                                                             </View>
                                                         )}
@@ -1278,8 +1346,8 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                 ADD CUSTOM DUA MODAL
                ========================================================================= */}
             <Modal visible={customModalVisible} transparent={true} animationType="slide" onRequestClose={() => setCustomModalVisible(false)}>
-                <SafeAreaView style={styles.modalOverlay}>
-                    <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <KeyboardAvoidingView behavior="padding" style={styles.modalOverlay}>
+                    <SafeAreaView edges={['bottom']} style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <View style={styles.modalHeader}>
                             <View style={{ flex: 1 }}>
                                 <Text style={[styles.modalTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 19 }]}>
@@ -1294,7 +1362,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                             </TouchableOpacity>
                         </View>
 
-                        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+                        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
                             {/* Title Input */}
                             <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 14 }]}>
                                 {isUrdu ? 'دعا کا عنوان *' : 'Dua Title *'}
@@ -1369,26 +1437,15 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                 />
                             </View>
 
-                            {/* Reminder Time Input if Enabled */}
-                            {newReminderEnabled && (
-                                <View style={{ marginTop: 10 }}>
-                                    <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 14 }]}>
-                                        {isUrdu ? 'یاددہانی کا وقت (HH:MM 24-hour format)' : 'Reminder Time (24h format, e.g. 09:30 or 21:00)'}
-                                    </Text>
-                                    <TextInput
-                                        style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }]}
-                                        placeholder="09:00"
-                                        placeholderTextColor={colors.textPlaceholder}
-                                        value={newReminderTime}
-                                        onChangeText={setNewReminderTime}
-                                    />
-                                </View>
+                            {customModalVisible && newReminderEnabled && (
+                                <ClockTimePicker value={newReminderTime} onChange={setNewReminderTime} />
                             )}
 
                             {/* Save Button */}
                             <TouchableOpacity
-                                style={[styles.saveDuaBtn, { backgroundColor: colors.primary }]}
+                                style={[styles.saveDuaBtn, { backgroundColor: colors.primary, opacity: newReminderEnabled && !selectedReminderTime ? 0.5 : 1 }]}
                                 onPress={handleSaveNewCustomDua}
+                                disabled={newReminderEnabled && !selectedReminderTime}
                                 activeOpacity={0.85}
                             >
                                 <Ionicons name="checkmark-done" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
@@ -1397,14 +1454,15 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                 </Text>
                             </TouchableOpacity>
                         </ScrollView>
-                    </View>
-                </SafeAreaView>
+                    </SafeAreaView>
+                </KeyboardAvoidingView>
             </Modal>
 
             <WalkthroughModal
-                visible={showSpotlight}
-                screenKey="azkar"
-                onClose={() => setShowSpotlight(false)}
+                {...azkarSpotlight}
+                screenKey={selectedCategoryKey ? 'azkar_category' : 'azkar'}
+                visitKey={azkarSpotlightKey ?? undefined}
+                targetRefs={{ firstItem: firstAzkarItemRef }}
             />
         </View>
     );
@@ -1544,41 +1602,39 @@ const styles = StyleSheet.create({
         lineHeight: 40,
         marginBottom: 10,
     },
-    translitScript: {
-        fontSize: 12,
-        marginBottom: 6,
-        lineHeight: 17,
+    recitationNote: { fontSize: 13, marginBottom: 12 },
+    recitationSection: {
+        marginTop: 10,
+        paddingTop: 14,
+        borderTopWidth: StyleSheet.hairlineWidth,
     },
-    englishScript: {
-        fontSize: 12,
-        lineHeight: 18,
-        marginBottom: 12,
+    surahSectionTitle: { fontSize: 14, marginBottom: 8 },
+    recitationDetails: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        paddingVertical: 3,
+        marginTop: 6,
     },
-    footerRow: {
+    detailHeading: {
+        minHeight: 42,
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
-        borderTopWidth: 1,
-        paddingTop: 10,
-        gap: 8,
+        justifyContent: 'space-between',
     },
-    refPill: {
-        paddingVertical: 4,
-        paddingHorizontal: 8,
-        borderRadius: 6,
-        flex: 1,
-    },
-    refPillText: {
-        fontSize: 10,
-    },
+    detailLabel: { fontSize: 13 },
+    detailBody: { fontSize: 13, lineHeight: 21, paddingBottom: 10 },
     tapCounterBtn: {
-        paddingVertical: 6,
-        paddingHorizontal: 14,
-        borderRadius: 20,
+        minHeight: 48,
+        marginTop: 14,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 7,
     },
-    tapCounterText: {
-        fontSize: 11,
-    },
+    tapCounterText: { fontSize: 13, textAlign: 'center', flexShrink: 1 },
     // Surah Tab Styles
     translationSwitchCard: {
         padding: 12,

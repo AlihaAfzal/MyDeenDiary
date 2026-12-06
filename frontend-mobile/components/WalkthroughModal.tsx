@@ -1,30 +1,31 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
     View,
     Text,
     StyleSheet,
     Modal,
     TouchableOpacity,
-    Dimensions,
-    Animated,
-    Platform,
-    StatusBar,
+    PixelRatio,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Path, Rect, Polygon } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../context/ThemeContext';
+import { useFocusEffect } from '@react-navigation/native';
+import Svg, { Path, Polygon } from 'react-native-svg';
 import { useLanguage } from '../context/LanguageContext';
 import { useWalkthrough } from '../context/WalkthroughContext';
 import { soundHapticService } from '../services/soundHapticsService';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const CARD_MARGIN = 18;
+const DASHBOARD_HIGHLIGHT_PADDING_X = 8;
+const CARD_BACKGROUND = '#1A2622';
+const CARD_TEXT = '#FFFFFF';
+const CARD_SECONDARY_TEXT = '#C9D8D1';
+const SCRIM_COLOR = 'rgba(0, 0, 0, 0.72)';
+const ARROW_HALF_WIDTH = 10;
+const ARROW_HEIGHT = 10;
 
-export const STORAGE_KEY_APP_WALKTHROUGH = 'hasSeenAppWalkthrough';
-export const STORAGE_KEY_WALKTHROUGH = 'hasSeenWalkthrough';
-
-export type SpotlightScreenKey = 'home' | 'quran' | 'qaza' | 'monthly' | 'surah_reader' | 'progress' | 'azkar' | 'tasbeeh';
+export type SpotlightScreenKey = 'home' | 'quran' | 'qaza' | 'monthly' | 'surah_reader' | 'progress' | 'azkar' | 'azkar_category' | 'letters' | 'qibla' | 'tasbeeh';
 
 export interface WalkthroughTargetLayout {
     x?: number;
@@ -40,6 +41,7 @@ export interface WalkthroughModalProps {
     visible: boolean;
     onClose: () => void;
     screenKey?: SpotlightScreenKey;
+    visitKey?: string;
     targets?: Record<string, WalkthroughTargetLayout>;
     targetRefs?: Record<string, React.RefObject<any>>;
     onStepChange?: (stepIndex: number) => void;
@@ -52,7 +54,7 @@ interface SpotlightStep {
     titleUr: string;
     descEn: string;
     descUr: string;
-    targetKey: string;
+    targetKey?: string;
 }
 
 // 2-3 focused steps per main tab with accurate descriptions
@@ -101,8 +103,8 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             stepNumber: '2/3',
             titleEn: 'Surah & Juz Reading Flow',
             titleUr: 'سورتوں اور پاروں کی ترتیب',
-            descEn: 'Switch between complete 114 Surahs or 30 Juz, and jump straight to your saved bookmarks.',
-            descUr: 'سورتوں اور پاروں کے درمیان آسانی سے سوئچ کریں اور بُک مارکس دیکھیں۔',
+            descEn: 'Use these tabs to browse all 114 surahs or all 30 juz.',
+            descUr: 'ان ٹیبز سے ۱۱۴ سورتیں یا ۳۰ پارے دیکھیں۔',
             targetKey: 'resume',
         },
         {
@@ -110,8 +112,8 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             stepNumber: '3/3',
             titleEn: 'Clean Surah Reader',
             titleUr: 'آسان اور پرسکون مطالعہ',
-            descEn: 'Tap any Surah to read with verified translations, audio recitation, and clear Arabic script.',
-            descUr: 'آسان ترجمہ، تلاوت اور واضح عربی خط کے ساتھ پڑھنے کے لیے کسی بھی سورۃ پر ٹیپ کریں۔',
+            descEn: 'Open a surah or juz to read in Arabic and switch between Card and Mushaf views.',
+            descUr: 'عربی متن پڑھنے اور کارڈ یا مصحف انداز منتخب کرنے کے لیے سورت یا پارہ کھولیں۔',
             targetKey: 'reader',
         },
     ],
@@ -215,22 +217,45 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
     ],
     azkar: [
         {
-            id: 'azkar_categories',
-            stepNumber: '1/2',
-            titleEn: 'Daily Azkar & Surahs',
-            titleUr: 'روزانہ کے اذکار اور سورتیں',
-            descEn: 'Browse Morning, Evening, After-Prayer Azkar, and daily Surahs like Yaseen, Mulk, and Kahf.',
-            descUr: 'صبح و شام کے اذکار، نماز کے بعد کی دعائیں اور روزانہ کی سورتیں یہاں پڑھیں۔',
-            targetKey: 'categories',
+            id: 'azkar_overview',
+            stepNumber: '1/1',
+            titleEn: 'Dua and Azkar',
+            titleUr: 'دعائیں اور اذکار',
+            descEn: 'Explore Morning, Evening, and After-Prayer Azkar, read daily Surahs, or add your own duas.',
+            descUr: 'صبح، شام اور نماز کے بعد کے اذکار دیکھیں، روزانہ کی سورتیں پڑھیں یا اپنی دعائیں شامل کریں۔',
         },
+    ],
+    azkar_category: [
         {
             id: 'azkar_counter',
-            stepNumber: '2/2',
-            titleEn: 'Tap to Count & Read',
-            titleUr: 'تسبیح اور تلاوت کریں',
-            descEn: 'Open any card to read Arabic with translation and track your daily repetitions effortlessly.',
-            descUr: 'عربی متن، ترجمہ اور تعداد گننے کے لیے کسی بھی کارڈ پر ٹیپ کریں۔',
-            targetKey: 'counter',
+            stepNumber: '1/1',
+            titleEn: 'Tap to Count',
+            titleUr: 'گنتی کے لیے ٹیپ کریں',
+            descEn: 'After each recitation, tap the counter on the item to record one repetition. The number beside it is the recitation goal.',
+            descUr: 'ہر بار پڑھنے کے بعد اس ذکر کے کاؤنٹر پر ٹیپ کریں۔ ساتھ والا عدد بتاتا ہے کہ اسے کتنی بار پڑھنا ہے۔',
+            targetKey: 'firstItem',
+        },
+    ],
+    letters: [
+        {
+            id: 'letters_write',
+            stepNumber: '1/1',
+            titleEn: 'Letters to Allah',
+            titleUr: 'اللہ کے حضور خطوط',
+            descEn: 'Tap the compose button to write a letter about a dua, a worry, or something you are grateful for. Try a prompt if you need help getting started.',
+            descUr: 'دعا، فکر یا شکر کے کسی موضوع پر خط لکھنے کے لیے قلم کے بٹن پر ٹیپ کریں۔ آغاز کے لیے کوئی تجویز منتخب کر سکتے ہیں۔',
+            targetKey: 'compose',
+        },
+    ],
+    qibla: [
+        {
+            id: 'qibla_compass',
+            stepNumber: '1/1',
+            titleEn: 'Find the Qibla',
+            titleUr: 'قبلہ تلاش کریں',
+            descEn: 'Hold your phone flat and turn until the compass shows you are aligned. Use your current location or choose a city from the header.',
+            descUr: 'فون کو سیدھا اور ہموار رکھیں اور رخ بدلیں یہاں تک کہ قطب نما قبلے کی سمت دکھائے۔ اپنا موجودہ مقام استعمال کریں یا اوپر سے شہر منتخب کریں۔',
+            targetKey: 'compass',
         },
     ],
     tasbeeh: [
@@ -246,150 +271,152 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
     ],
 };
 
-export default function WalkthroughModal({
-    visible,
+function getSpotlightStorageKey(visitKey: string, email: string | null) {
+    const emailKey = email?.trim().toLowerCase() || 'guest';
+    return `hasSeenSpotlight_${visitKey}_${emailKey}`;
+}
+
+export function useFirstWalkthrough(visitKey: string | null) {
+    const [visibleKey, setVisibleKey] = useState<string | null>(null);
+
+    useFocusEffect(useCallback(() => {
+        if (!visitKey) return;
+
+        let active = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        setVisibleKey(null);
+
+        const checkSeen = async () => {
+            const email = await AsyncStorage.getItem('userEmail');
+            const seen = await AsyncStorage.getItem(getSpotlightStorageKey(visitKey, email));
+            if (active && !seen) {
+                timer = setTimeout(() => setVisibleKey(visitKey), 350);
+            }
+        };
+        void checkSeen().catch(() => {});
+        return () => {
+            active = false;
+            clearTimeout(timer);
+            setVisibleKey(null);
+        };
+    }, [visitKey]));
+
+    return {
+        visible: visitKey !== null && visibleKey === visitKey,
+        onClose: () => setVisibleKey(null),
+    };
+}
+
+export default function WalkthroughModal(props: WalkthroughModalProps) {
+    if (!props.visible) return null;
+    return <WalkthroughContent key={props.visitKey ?? props.screenKey ?? 'home'} {...props} />;
+}
+
+function WalkthroughContent({
     onClose,
     screenKey = 'home',
+    visitKey = screenKey,
     targets,
     targetRefs,
     onStepChange,
 }: WalkthroughModalProps) {
     const insets = useSafeAreaInsets();
-    const { colors, isDark } = useTheme();
     const { isUrdu, fonts } = useLanguage();
-    const [currentStep, setCurrentStep] = useState(0);
-    const [liveLayout, setLiveLayout] = useState<WalkthroughTargetLayout | null>(null);
     const { getTargetRef } = useWalkthrough();
 
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    const translateYAnim = useRef(new Animated.Value(6)).current;
+    const rootRef = useRef<React.ComponentRef<typeof View>>(null);
+    const [viewport, setViewport] = useState({ width: 0, height: 0 });
+    const [cardLayout, setCardLayout] = useState<{ stepId: string; width: number; height: number } | null>(null);
+    const [currentStep, setCurrentStep] = useState(0);
+    const [measurement, setMeasurement] = useState<{
+        stepId: string;
+        layout: WalkthroughTargetLayout | null;
+    } | null>(null);
 
-    const steps = SCREEN_STEPS[screenKey] || SCREEN_STEPS.home;
-    const step = steps[currentStep] || steps[0];
+    const steps = SCREEN_STEPS[screenKey];
+    const step = steps[currentStep];
+    const targetKey = step.targetKey;
+    const scrollsOnStepChange = Boolean(onStepChange);
+    const targetRef = targetKey ? targetRefs?.[targetKey] ||
+        getTargetRef(`${screenKey}_${targetKey}`) ||
+        getTargetRef(targetKey) : undefined;
 
-    // Reset when modal opens
     useEffect(() => {
-        if (visible) {
-            setCurrentStep(0);
-            measureTarget(0);
-            fadeAnim.setValue(0);
-            translateYAnim.setValue(6);
-            Animated.parallel([
-                Animated.timing(fadeAnim, {
-                    toValue: 1,
-                    duration: 220,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(translateYAnim, {
-                    toValue: 0,
-                    duration: 220,
-                    useNativeDriver: true,
-                }),
-            ]).start();
+        onStepChange?.(currentStep);
+    }, [currentStep, onStepChange]);
 
-            if (onStepChange) {
-                onStepChange(0);
-            }
-        } else {
-            setLiveLayout(null);
-        }
-    }, [visible, screenKey]);
-
-    // Measure live layout on step change
     useEffect(() => {
-        if (visible) {
-            measureTarget(currentStep);
-            fadeAnim.setValue(0);
-            translateYAnim.setValue(6);
-            Animated.parallel([
-                Animated.timing(fadeAnim, {
-                    toValue: 1,
-                    duration: 180,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(translateYAnim, {
-                    toValue: 0,
-                    duration: 180,
-                    useNativeDriver: true,
-                }),
-            ]).start();
+        if (!targetRef || viewport.width <= 0 || viewport.height <= 0) return;
 
-            if (onStepChange) {
-                onStepChange(currentStep);
+        let active = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const finishMeasurement = (layout: WalkthroughTargetLayout | null, retry: boolean) => {
+            if (!active) return;
+            if (!layout && retry) {
+                timer = setTimeout(() => measureTarget(false), 120);
+                return;
             }
-        }
-    }, [currentStep]);
+            active = false;
+            clearTimeout(fallbackTimer);
+            setMeasurement({ stepId: step.id, layout });
+        };
 
-    const measureTarget = (stepIndex: number) => {
-        const targetStep = steps[stepIndex] || steps[0];
-        const ref =
-            targetRefs?.[targetStep.targetKey] ||
-            getTargetRef(`${screenKey}_${targetStep.targetKey}`) ||
-            getTargetRef(targetStep.targetKey);
-        if (ref?.current && typeof ref.current.measureInWindow === 'function') {
-            const executeMeasure = () => {
-                if (ref?.current && typeof ref.current.measureInWindow === 'function') {
-                    try {
-                        ref.current.measureInWindow((x: number, y: number, width: number, height: number) => {
-                            if (width > 0 && height > 0) {
-                                const { width: winWidth, height: winHeight } = Dimensions.get('window');
-                                const statusBarOffset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
-                                const clampedLeft = Math.max(4, Math.min(Math.round(x), winWidth - 20));
-                                const clampedTop = Math.max(4, Math.min(Math.round(y + statusBarOffset), winHeight - 20));
-                                const clampedWidth = Math.min(Math.round(width), winWidth - clampedLeft - 4);
-                                const clampedHeight = Math.min(Math.round(height), winHeight - clampedTop - 4);
-                                if (clampedWidth > 8 && clampedHeight > 8) {
-                                    setLiveLayout({
-                                        left: clampedLeft,
-                                        top: clampedTop,
-                                        width: clampedWidth,
-                                        height: clampedHeight,
-                                        borderRadius: 16,
-                                    });
-                                } else {
-                                    setLiveLayout(null);
-                                }
-                            }
-                        });
-                    } catch {
-                        // Non-blocking fallback
-                    }
-                }
-            };
-            executeMeasure();
-            setTimeout(executeMeasure, 100);
-            setTimeout(executeMeasure, 280);
+        const measureTarget = (retry: boolean) => {
+            const root = rootRef.current;
+            const target = targetRef.current;
+            if (!root || typeof target?.measureInWindow !== 'function') {
+                finishMeasurement(null, retry);
+                return;
+            }
+
+            root.measureInWindow((rootX, rootY) => {
+                if (!active) return;
+
+                target.measureInWindow((x: number, y: number, width: number, height: number) => {
+                    const valid = [rootX, rootY, x, y, width, height].every(Number.isFinite)
+                        && width > 0 && height > 0;
+                    finishMeasurement(valid ? { x: x - rootX, y: y - rootY, width, height } : null, retry);
+                });
+            });
+        };
+
+        // Screens with a step callback can scroll the target before it is measured.
+        const scrollDelay = scrollsOnStepChange ? 350 : 0;
+        const fallbackTimer = setTimeout(() => finishMeasurement(null, false), scrollDelay + 500);
+        if (scrollDelay) {
+            timer = setTimeout(() => measureTarget(true), scrollDelay);
         } else {
-            setLiveLayout(null);
+            measureTarget(true);
         }
+        return () => {
+            active = false;
+            clearTimeout(timer);
+            clearTimeout(fallbackTimer);
+        };
+    }, [step.id, targetRef, viewport.width, viewport.height, scrollsOnStepChange]);
+
+    const seenWrite = useRef<Promise<void> | null>(null);
+    const markAsSeen = () => {
+        if (!seenWrite.current) {
+            seenWrite.current = AsyncStorage.getItem('userEmail')
+                .then(email => AsyncStorage.setItem(getSpotlightStorageKey(visitKey, email), 'true'))
+                .catch(() => { seenWrite.current = null; });
+        }
+        return seenWrite.current;
     };
 
     const handleFinish = async () => {
         soundHapticService.triggerFeedback();
-        try {
-            const email = (await AsyncStorage.getItem('userEmail')) || '';
-            const cleanEmail = email.trim().toLowerCase();
-            const emailKey = cleanEmail || 'guest';
-
-            await AsyncStorage.setItem(`hasSeenSpotlight_${screenKey}_${emailKey}`, 'true');
-            if (screenKey === 'home') {
-                await AsyncStorage.setItem(`hasSeenAppWalkthrough_${emailKey}`, 'true');
-                await AsyncStorage.setItem(STORAGE_KEY_APP_WALKTHROUGH, 'true');
-                await AsyncStorage.setItem(STORAGE_KEY_WALKTHROUGH, 'true');
-                await AsyncStorage.removeItem('shouldShowWalkthrough');
-            }
-        } catch {
-            // Non-blocking fallback
-        }
-        setCurrentStep(0);
+        await markAsSeen();
         onClose();
     };
 
     const handleNext = () => {
         soundHapticService.triggerFeedback();
         if (currentStep < steps.length - 1) {
-            const nextIdx = currentStep + 1;
-            setCurrentStep(nextIdx);
+            setMeasurement(null);
+            setCurrentStep(currentStep + 1);
         } else {
             handleFinish();
         }
@@ -398,146 +425,136 @@ export default function WalkthroughModal({
     const handlePrev = () => {
         soundHapticService.triggerFeedback();
         if (currentStep > 0) {
+            setMeasurement(null);
             setCurrentStep(currentStep - 1);
         }
     };
 
-    if (!visible) return null;
-
-    // Compute pixel-accurate target rectangle from live ref measurement (no rigid coordinates)
-    const getTargetCoordinates = (): WalkthroughTargetLayout | null => {
-        if (liveLayout && liveLayout.width && liveLayout.height) {
-            return liveLayout;
-        }
-        const passedTarget = targets?.[step.targetKey];
-        if (passedTarget && passedTarget.width && passedTarget.height) {
-            return {
-                left: passedTarget.x ?? passedTarget.left ?? 16,
-                top: passedTarget.y ?? passedTarget.top ?? 100,
-                width: passedTarget.width,
-                height: passedTarget.height,
-                borderRadius: passedTarget.borderRadius ?? 16,
-            };
-        }
-        return null;
-    };
-
-    const target = getTargetCoordinates();
-    const hasMeasuredTarget = Boolean(target && target.width && target.height);
-    const r = target?.borderRadius || 16;
-    const padding = 6;
+    const target = (measurement?.stepId === step.id ? measurement.layout : null)
+        ?? (targetKey ? targets?.[targetKey] : undefined);
+    const targetX = target?.x ?? target?.left;
+    const targetY = target?.y ?? target?.top;
     const targetWidth = target?.width ?? 0;
     const targetHeight = target?.height ?? 0;
-    const x = hasMeasuredTarget ? Math.max(6, Math.min(SCREEN_WIDTH - targetWidth - 6, (target?.left ?? 16) - padding)) : 0;
-    const y = hasMeasuredTarget ? Math.max(0, (target?.top ?? 0) - padding) : 0;
-    const w = hasMeasuredTarget ? Math.min(SCREEN_WIDTH - 12, targetWidth + padding * 2) : 0;
-    const h = hasMeasuredTarget ? targetHeight + padding * 2 : 0;
+    const { width, height } = viewport;
+    const round = PixelRatio.roundToNearestPixel;
+    const targetLeft = Math.max(0, round(targetX ?? 0));
+    const targetRight = Math.min(width, round((targetX ?? 0) + targetWidth));
+    const top = Math.max(0, round(targetY ?? 0));
+    const bottom = Math.min(height, round((targetY ?? 0) + targetHeight));
+    const hasTarget = targetX !== undefined && targetY !== undefined && targetRight > targetLeft && bottom > top;
+    const highlightPaddingX = hasTarget && screenKey === 'home' ? DASHBOARD_HIGHLIGHT_PADDING_X : 0;
+    const left = Math.max(0, targetLeft - highlightPaddingX);
+    const right = Math.min(width, targetRight + highlightPaddingX);
+    const targetCenter = targetX === undefined ? width / 2 : targetX + targetWidth / 2;
+    const arrowX = Math.max(targetLeft, Math.min(targetCenter, targetRight));
 
-    // SVG evenodd cutout path (or full-screen dim when using centered fallback tooltip)
-    const cutoutPath = hasMeasuredTarget
-        ? `
-        M 0 0
-        H ${SCREEN_WIDTH}
-        V ${SCREEN_HEIGHT}
-        H 0
-        Z
-        M ${x + r} ${y}
-        H ${x + w - r}
-        A ${r} ${r} 0 0 1 ${x + w} ${y + r}
-        V ${y + h - r}
-        A ${r} ${r} 0 0 1 ${x + w - r} ${y + h}
-        H ${x + r}
-        A ${r} ${r} 0 0 1 ${x} ${y + h - r}
-        V ${y + r}
-        A ${r} ${r} 0 0 1 ${x + r} ${y}
-        Z
-    `
-        : `
-        M 0 0
-        H ${SCREEN_WIDTH}
-        V ${SCREEN_HEIGHT}
-        H 0
-        Z
-    `;
+    const cardWidth = Math.max(0, Math.min(width - CARD_MARGIN * 2, 350));
+    const centeredLeft = (width - cardWidth) / 2;
+    const minCardLeft = Math.max(0, arrowX - cardWidth + ARROW_HALF_WIDTH);
+    const maxCardLeft = Math.min(width - cardWidth, arrowX - ARROW_HALF_WIDTH);
+    const anchoredLeft = Math.min(width - cardWidth, Math.max(minCardLeft, Math.min(centeredLeft, maxCardLeft)));
+    const cardHeight = cardLayout?.stepId === step.id && Math.abs(cardLayout.width - cardWidth) <= 1
+        ? cardLayout.height
+        : 0;
+    const safeTop = insets.top + 12;
+    const safeBottom = height - insets.bottom - 12;
+    const spaceAbove = top - safeTop;
+    const spaceBelow = safeBottom - bottom;
+    const requiredSpace = cardHeight + ARROW_HEIGHT + 4;
+    const isBelow = spaceBelow >= requiredSpace || (spaceAbove < requiredSpace && spaceBelow >= spaceAbove);
+    const preferredTop = isBelow ? bottom + ARROW_HEIGHT + 4 : top - requiredSpace;
+    const cardTop = Math.max(safeTop, Math.min(preferredTop, safeBottom - cardHeight));
 
-    // Tooltip Speech Bubble Placement (anchored to target, or cleanly centered fallback)
-    const tooltipWidth = Math.min(SCREEN_WIDTH - 36, 350);
-    const bottomSafe = Math.max(insets.bottom, 16);
-    const isBelow = hasMeasuredTarget && y + h + 180 < SCREEN_HEIGHT - bottomSafe - 20;
-
-    const tooltipPlacement = !hasMeasuredTarget
-        ? {
-              top: Math.round((SCREEN_HEIGHT - 210) / 2),
-              width: tooltipWidth,
-              left: (SCREEN_WIDTH - tooltipWidth) / 2,
-          }
-        : isBelow
-        ? {
-              top: y + h + 14,
-              width: tooltipWidth,
-              left: (SCREEN_WIDTH - tooltipWidth) / 2,
-          }
-        : {
-              bottom: SCREEN_HEIGHT - y + 14,
-              width: tooltipWidth,
-              left: (SCREEN_WIDTH - tooltipWidth) / 2,
-          };
-
-    const cardBgColor = isDark ? '#16251E' : '#FFFFFF';
-    const cardBorderColor = isDark ? 'rgba(52, 211, 153, 0.25)' : 'rgba(13, 92, 58, 0.12)';
-    const cardLeft = (SCREEN_WIDTH - tooltipWidth) / 2;
-    const arrowLeft = hasMeasuredTarget
-        ? Math.max(16, Math.min(Math.round(x + w / 2 - cardLeft - 10), tooltipWidth - 36))
-        : (tooltipWidth - 20) / 2;
+    const highlightWidth = right - left;
+    const highlightHeight = bottom - top;
+    const radius = Math.max(0, Math.min(target?.borderRadius ?? 14, highlightWidth / 2, highlightHeight / 2));
+    // Each path fills one corner of the opening.
+    const cornerPaths = [
+        `M 0 ${radius} V 0 H ${radius} A ${radius} ${radius} 0 0 0 0 ${radius} Z`,
+        `M ${highlightWidth - radius} 0 H ${highlightWidth} V ${radius} A ${radius} ${radius} 0 0 0 ${highlightWidth - radius} 0 Z`,
+        `M ${highlightWidth} ${highlightHeight - radius} V ${highlightHeight} H ${highlightWidth - radius} A ${radius} ${radius} 0 0 0 ${highlightWidth} ${highlightHeight - radius} Z`,
+        `M ${radius} ${highlightHeight} H 0 V ${highlightHeight - radius} A ${radius} ${radius} 0 0 0 ${radius} ${highlightHeight} Z`,
+    ];
+    const waitingForPlacement = (targetRef && measurement?.stepId !== step.id) || (hasTarget && cardHeight <= 0);
+    const tooltipPlacement = hasTarget && cardHeight > 0 ? {
+        position: 'absolute' as const,
+        top: cardTop,
+        left: anchoredLeft,
+    } : undefined;
 
     return (
         <Modal
-            visible={visible}
+            visible
             transparent
             animationType="fade"
+            onShow={() => { void markAsSeen(); }}
             onRequestClose={handleFinish}
-            statusBarTranslucent={true}
+            statusBarTranslucent
+            navigationBarTranslucent
         >
-            <View style={styles.modalFullContainer}>
-                {/* SVG Dimmed Overlay with Smooth Transparent Cutout (No Dotted Border) */}
-                <Svg width={SCREEN_WIDTH} height={SCREEN_HEIGHT} style={StyleSheet.absoluteFill} pointerEvents="none">
-                    <Path d={cutoutPath} fill="rgba(0, 0, 0, 0.72)" fillRule="evenodd" />
-                </Svg>
+            <View
+                ref={rootRef}
+                collapsable={false}
+                style={styles.modalFullContainer}
+                onLayout={({ nativeEvent: { layout } }) => {
+                    setViewport({ width: layout.width, height: layout.height });
+                }}
+            >
+                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                    {hasTarget ? (
+                        <>
+                            <View style={[styles.scrim, { top: 0, left: 0, right: 0, height: top }]} />
+                            <View style={[styles.scrim, { top: bottom, left: 0, right: 0, bottom: 0 }]} />
+                            <View style={[styles.scrim, { top, left: 0, width: left, height: bottom - top }]} />
+                            <View style={[styles.scrim, { top, left: right, right: 0, height: bottom - top }]} />
+                            {radius > 0 && (
+                                <Svg width={highlightWidth} height={highlightHeight} style={{ position: 'absolute', left, top }}>
+                                    {cornerPaths.map((path, index) => <Path key={index} d={path} fill={SCRIM_COLOR} />)}
+                                </Svg>
+                            )}
+                        </>
+                    ) : (
+                        <View style={[StyleSheet.absoluteFill, styles.scrim]} />
+                    )}
+                </View>
 
-                {/* Speech Bubble Tooltip Card with Pointer Arrow */}
-                <Animated.View
-                    style={[
-                        styles.tooltipBubbleWrapper,
-                        tooltipPlacement,
-                        {
-                            opacity: fadeAnim,
-                            transform: [{ translateY: translateYAnim }],
-                        },
-                    ]}
+                <View
+                    key={step.id}
+                    pointerEvents={waitingForPlacement ? 'none' : 'auto'}
+                    style={[{ width: cardWidth, opacity: !width || waitingForPlacement ? 0 : 1 }, tooltipPlacement]}
+                    onLayout={({ nativeEvent: { layout } }) => {
+                        if (layout.width > 0) {
+                            setCardLayout({ stepId: step.id, width: layout.width, height: layout.height });
+                        }
+                    }}
                 >
-                    {/* Upward Pointer Arrow (When tooltip is BELOW target) */}
-                    {hasMeasuredTarget && isBelow && (
-                        <View style={[styles.arrowUpContainer, { alignSelf: 'flex-start', marginLeft: arrowLeft }]}>
-                            <Svg width={20} height={10} viewBox="0 0 20 10">
-                                <Polygon points="0,10 10,0 20,10" fill={cardBgColor} />
-                            </Svg>
-                        </View>
+                    {tooltipPlacement && (
+                        <Svg
+                            pointerEvents="none"
+                            width={ARROW_HALF_WIDTH * 2}
+                            height={ARROW_HEIGHT}
+                            style={[
+                                styles.arrow,
+                                { left: arrowX - anchoredLeft - ARROW_HALF_WIDTH },
+                                isBelow ? { top: 1 - ARROW_HEIGHT } : { bottom: 1 - ARROW_HEIGHT },
+                            ]}
+                        >
+                            <Polygon
+                                points={isBelow
+                                    ? `0,${ARROW_HEIGHT} ${ARROW_HALF_WIDTH},0 ${ARROW_HALF_WIDTH * 2},${ARROW_HEIGHT}`
+                                    : `0,0 ${ARROW_HALF_WIDTH},${ARROW_HEIGHT} ${ARROW_HALF_WIDTH * 2},0`}
+                                fill={CARD_BACKGROUND}
+                            />
+                        </Svg>
                     )}
 
                     {/* Speech Bubble Card Container */}
-                    <View
-                        style={[
-                            styles.speechBubbleCard,
-                            {
-                                backgroundColor: cardBgColor,
-                                borderColor: cardBorderColor,
-                            },
-                        ]}
-                    >
+                    <View style={styles.speechBubbleCard}>
                         {/* Header Row: Step Pill and Skip Tour */}
                         <View style={styles.cardHeaderRow}>
-                            <View style={[styles.stepBadgePill, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : 'rgba(13, 92, 58, 0.08)' }]}>
-                                <Text style={[styles.stepBadgeText, { color: isDark ? '#34D399' : '#0D5C3A', fontFamily: fonts.bold }]}>
+                            <View style={styles.stepBadgePill}>
+                                <Text style={[styles.stepBadgeText, { color: CARD_TEXT, fontFamily: fonts.bold }]}>
                                     {step.stepNumber}
                                 </Text>
                             </View>
@@ -548,7 +565,7 @@ export default function WalkthroughModal({
                                 activeOpacity={0.7}
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             >
-                                <Text style={[styles.skipText, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                <Text style={[styles.skipText, { color: CARD_SECONDARY_TEXT, fontFamily: fonts.medium }]}>
                                     {isUrdu ? 'چھوڑیں' : 'Skip'}
                                 </Text>
                             </TouchableOpacity>
@@ -558,7 +575,7 @@ export default function WalkthroughModal({
                         <Text
                             style={[
                                 styles.cardTitleText,
-                                { color: colors.text, fontFamily: fonts.bold },
+                                { color: CARD_TEXT, fontFamily: fonts.bold },
                                 isUrdu && { textAlign: 'right', fontSize: 17 },
                             ]}
                         >
@@ -569,7 +586,7 @@ export default function WalkthroughModal({
                         <Text
                             style={[
                                 styles.cardDescText,
-                                { color: colors.secondaryText, fontFamily: fonts.regular },
+                                { color: CARD_SECONDARY_TEXT, fontFamily: fonts.regular },
                                 isUrdu && { textAlign: 'right', fontSize: 13, lineHeight: 20 },
                             ]}
                         >
@@ -580,12 +597,12 @@ export default function WalkthroughModal({
                         <View style={styles.cardActionsRow}>
                             {currentStep > 0 ? (
                                 <TouchableOpacity
-                                    style={[styles.backButton, { borderColor: isDark ? '#223629' : '#E5E7EB' }]}
+                                    style={styles.backButton}
                                     onPress={handlePrev}
                                     activeOpacity={0.7}
                                 >
-                                    <Ionicons name="arrow-back" size={15} color={colors.text} />
-                                    <Text style={[styles.backButtonText, { color: colors.text, fontFamily: fonts.medium }]}>
+                                    <Ionicons name="arrow-back" size={15} color={CARD_TEXT} />
+                                    <Text style={[styles.backButtonText, { color: CARD_TEXT, fontFamily: fonts.medium }]}>
                                         {isUrdu ? 'پیچھے' : 'Back'}
                                     </Text>
                                 </TouchableOpacity>
@@ -594,7 +611,7 @@ export default function WalkthroughModal({
                             )}
 
                             <TouchableOpacity
-                                style={[styles.nextButton, { backgroundColor: '#0D5C3A' }]}
+                                style={styles.nextButton}
                                 onPress={handleNext}
                                 activeOpacity={0.88}
                             >
@@ -613,16 +630,7 @@ export default function WalkthroughModal({
                             </TouchableOpacity>
                         </View>
                     </View>
-
-                    {/* Downward Pointer Arrow (When tooltip is ABOVE target) */}
-                    {hasMeasuredTarget && !isBelow && (
-                        <View style={[styles.arrowDownContainer, { alignSelf: 'flex-start', marginLeft: arrowLeft }]}>
-                            <Svg width={20} height={10} viewBox="0 0 20 10">
-                                <Polygon points="0,0 20,0 10,10" fill={cardBgColor} />
-                            </Svg>
-                        </View>
-                    )}
-                </Animated.View>
+                </View>
             </View>
         </Modal>
     );
@@ -635,24 +643,20 @@ export default function WalkthroughModal({
 const styles = StyleSheet.create({
     modalFullContainer: {
         flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
-    tooltipBubbleWrapper: {
+    scrim: {
         position: 'absolute',
-        zIndex: 999,
+        backgroundColor: SCRIM_COLOR,
     },
-    arrowUpContainer: {
-        alignItems: 'center',
-        marginBottom: -1,
-        zIndex: 2,
-    },
-    arrowDownContainer: {
-        alignItems: 'center',
-        marginTop: -1,
-        zIndex: 2,
+    arrow: {
+        position: 'absolute',
+        zIndex: 1,
     },
     speechBubbleCard: {
+        backgroundColor: CARD_BACKGROUND,
         borderRadius: 16,
-        borderWidth: 1,
         paddingHorizontal: 18,
         paddingTop: 14,
         paddingBottom: 14,
@@ -669,6 +673,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     stepBadgePill: {
+        backgroundColor: '#344940',
         paddingHorizontal: 9,
         paddingVertical: 3,
         borderRadius: 10,
@@ -702,6 +707,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
     },
     backButton: {
+        borderColor: '#637D71',
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,
@@ -715,6 +721,7 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
     },
     nextButton: {
+        backgroundColor: '#21543C',
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 16,

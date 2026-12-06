@@ -117,23 +117,6 @@ const SURAH_LOADERS: Record<number, () => SurahDetail> = {
     114: () => require('../assets/Quran/surahs/114.json'),
 };
 
-const COMBINING_MARKS = '[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]';
-const ARABIC_LETTERS = '[\\u0620-\\u064A\\u066E-\\u06D3\\u06D5\\u0640\\u200D]';
-const MEDIAL_YAA_REGEX = new RegExp(
-    `([\\u0649\\u06CC])(?=${COMBINING_MARKS}*${ARABIC_LETTERS})`,
-    'g'
-);
-
-/**
- * Normalizes medial and initial Arabic Yaa characters (\u0649 Alef Maksura and \u06CC Farsi Yeh)
- * to dual-joining Arabic Yeh (\u064A) whenever followed by an Arabic letter,
- * while preserving true word-final Alif Maksura (\u0649) at the end of words like مُوسَىٰ.
- */
-export function normalizeQuranArabicText(text: string): string {
-    if (!text) return text;
-    return text.replace(MEDIAL_YAA_REGEX, '\u064A');
-}
-
 const surahCache = new Map<number, SurahDetail>();
 
 export function getSurahDetailFromLoader(surahNumber: number): SurahDetail | null {
@@ -143,16 +126,9 @@ export function getSurahDetailFromLoader(surahNumber: number): SurahDetail | nul
     const loader = SURAH_LOADERS[surahNumber];
     if (!loader) return null;
     try {
-        const raw = loader();
-        const normalizedDetail: SurahDetail = {
-            ...raw,
-            ayahs: raw.ayahs.map((ayah) => ({
-                ...ayah,
-                ar: normalizeQuranArabicText(ayah.ar),
-            })),
-        };
-        surahCache.set(surahNumber, normalizedDetail);
-        return normalizedDetail;
+        const detail = loader();
+        surahCache.set(surahNumber, detail);
+        return detail;
     } catch {
         return null;
     }

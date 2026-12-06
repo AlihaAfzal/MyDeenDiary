@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
     View,
     Text,
@@ -10,8 +10,8 @@ import {
     Alert,
     ActivityIndicator,
     KeyboardAvoidingView,
-    Platform,
 } from 'react-native';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -109,6 +109,9 @@ export const formatLetterDateTime = (isoDateStr: string, isUrdu = false): string
 
 export default function ReflectionDiaryScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
+    const journal = isDark
+        ? { canvas: '#141B17', paper: '#1C2520', ink: '#ECF2E9', muted: '#B0BEB2', line: '#39463D', accent: '#B4D6BD', tint: '#29382F', button: '#C3DEC9', onButton: '#192C21' }
+        : { canvas: '#F7F6F1', paper: '#FFFFFF', ink: '#212D26', muted: '#56645B', line: '#DDDFD6', accent: '#28583E', tint: '#EBF0E9', button: '#28583E', onButton: '#FFFFFF' };
     const { t, fonts, isUrdu } = useLanguage();
 
     const [entries, setEntries] = useState<ReflectionEntry[]>([]);
@@ -122,12 +125,18 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const [entryDate, setEntryDate] = useState<string>('');
     const [selectedMood, setSelectedMood] = useState<LetterMood | undefined>(undefined);
     const [saving, setSaving] = useState<boolean>(false);
+    const [expandedComposerSection, setExpandedComposerSection] = useState<'mood' | 'prompts' | null>(null);
+    const composerMood = MOOD_OPTIONS.find(mood => mood.id === selectedMood);
+    const diaryPage = isDark ? '#28241F' : '#FFF5E8';
+    const pageRule = isDark ? '#775A57' : '#E7BEB4';
 
     // Modal state for Reading Full Letter
     const [readingEntry, setReadingEntry] = useState<ReflectionEntry | null>(null);
 
     // Search query
     const [searchQuery, setSearchQuery] = useState<string>('');
+    const composeRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
+    const lettersSpotlight = useFirstWalkthrough(modalVisible || readingEntry ? null : 'letters');
 
     const getStorageKey = (email: string) => `userReflections_${email || 'guest'}`;
 
@@ -219,6 +228,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         setEntryDate(todayStr);
         setEntryText(presetPrompt || '');
         setSelectedMood(undefined);
+        setExpandedComposerSection(null);
         setModalVisible(true);
     };
 
@@ -229,6 +239,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         setEntryText(entry.text);
         setSelectedMood(entry.mood);
         setReadingEntry(null);
+        setExpandedComposerSection(null);
         setModalVisible(true);
     };
 
@@ -381,8 +392,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 style={[
                     styles.entryCard,
                     {
-                        backgroundColor: isDark ? '#1A231E' : '#FCFAF7',
-                        borderColor: isDark ? '#2E3B33' : '#E8E3D8',
+                        backgroundColor: journal.paper,
+                        borderColor: journal.line,
                     },
                 ]}
             >
@@ -390,13 +401,12 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 <View style={styles.entryHeaderRow}>
                     <View style={{ flex: 1, marginRight: 8 }}>
                         <View style={styles.dateTimeRow}>
-                            <Ionicons name="time-outline" size={13} color={colors.primary} style={{ marginRight: 4 }} />
-                            <Text style={[styles.entryDateText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                            <Text style={[styles.entryDateText, { color: journal.accent, fontFamily: fonts.semiBold }]}>
                                 {formattedStamp}
                             </Text>
                         </View>
                         {hijriDisplay ? (
-                            <Text style={[styles.entryHijriText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                            <Text style={[styles.entryHijriText, { color: journal.muted, fontFamily: fonts.regular }]}>
                                 {hijriDisplay}
                             </Text>
                         ) : null}
@@ -404,15 +414,17 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
                     <View style={styles.entryActionsRow}>
                         <TouchableOpacity
-                            style={[styles.actionBtn, { backgroundColor: isDark ? '#233028' : '#F2EFEB' }]}
+                            style={[styles.actionBtn, { backgroundColor: journal.tint }]}
                             onPress={() => handleOpenEditModal(entry)}
+                            accessibilityLabel={isUrdu ? 'خط میں ترمیم کریں' : 'Edit letter'}
                             activeOpacity={0.7}
                         >
-                            <Ionicons name="create-outline" size={15} color={colors.text} />
+                            <Ionicons name="create-outline" size={15} color={journal.ink} />
                         </TouchableOpacity>
                         <TouchableOpacity
-                            style={[styles.actionBtn, { backgroundColor: isDark ? '#2D1B1B' : '#FEE2E2', marginLeft: 6 }]}
+                            style={[styles.actionBtn, { backgroundColor: journal.tint, marginLeft: 6 }]}
                             onPress={() => handleDeleteEntry(entry.id)}
+                            accessibilityLabel={isUrdu ? 'خط حذف کریں' : 'Delete letter'}
                             activeOpacity={0.7}
                         >
                             <Ionicons name="trash-outline" size={15} color={colors.danger} />
@@ -423,9 +435,9 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 {/* Mood Tag Badge */}
                 {moodObj ? (
                     <View style={styles.moodBadgeWrap}>
-                        <View style={[styles.moodBadgePill, { backgroundColor: isDark ? '#22332A' : '#EAF5EE', borderColor: moodObj.color }]}>
+                        <View style={[styles.moodBadgePill, { backgroundColor: journal.tint, borderColor: journal.line }]}>
                             <Ionicons name={moodObj.icon} size={12} color={moodObj.color} style={{ marginRight: 4 }} />
-                            <Text style={[styles.moodBadgeText, { color: moodObj.color, fontFamily: fonts.medium }]}>
+                            <Text style={[styles.moodBadgeText, { color: journal.ink, fontFamily: fonts.medium }]}>
                                 {isUrdu ? moodObj.labelUr : moodObj.labelEn}
                             </Text>
                         </View>
@@ -437,11 +449,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                     style={[
                         styles.entryBodyText,
                         {
-                            color: colors.text,
+                            color: journal.ink,
                             fontFamily: fonts.regular,
                             includeFontPadding: false,
                         },
-                        isUrdu && { fontSize: 16, lineHeight: 26, textAlign: 'right' },
+                        isUrdu && { fontSize: 16, lineHeight: 26, textAlign: 'right', writingDirection: 'rtl' },
                     ]}
                     numberOfLines={3}
                 >
@@ -457,20 +469,20 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                     }}
                     activeOpacity={0.7}
                 >
-                    <Text style={[styles.readFullLinkText, { color: colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13 }]}>
-                        {isUrdu ? 'مکمل خط پڑھیں ›' : 'Read Full Letter ›'}
+                    <Text style={[styles.readFullLinkText, { color: journal.accent, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13 }]}>
+                        {isUrdu ? 'خط پڑھیں' : 'Read letter'}
                     </Text>
+                    <Ionicons name={isUrdu ? "arrow-back" : "arrow-forward"} size={14} color={journal.accent} />
                 </TouchableOpacity>
             </View>
         );
     };
 
     return (
-        <View style={[styles.fullContainer, { backgroundColor: colors.background }]}>
+        <View style={[styles.fullContainer, { backgroundColor: journal.canvas }]}>
             <StatusBar style="light" />
 
-            {/* Top Navigation Bar */}
-            <SafeAreaView style={[styles.safeHeader, { backgroundColor: colors.primary }]} edges={['top']}>
+            <SafeAreaView style={{ backgroundColor: colors.primary }} edges={['top']}>
                 <View style={styles.headerBar}>
                     <TouchableOpacity
                         style={styles.backButton}
@@ -478,29 +490,26 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             soundHapticService.triggerFeedback();
                             navigation.goBack();
                         }}
+                        accessibilityRole="button"
+                        accessibilityLabel={isUrdu ? 'واپس جائیں' : 'Go back'}
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+                        <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
                     </TouchableOpacity>
-
-                    <View style={{ flex: 1, alignItems: 'center' }}>
-                        <Text
-                            style={[
-                                styles.headerTitle,
-                                { fontFamily: fonts.bold, includeFontPadding: false },
-                                isUrdu && { fontSize: 20 },
-                            ]}
-                        >
+                    <View style={styles.headerCopy}>
+                        <Text accessibilityRole="header" style={[styles.headerTitle, { fontFamily: fonts.bold }]}>
                             {isUrdu ? 'اللہ کے حضور خطوط' : 'Letters to Allah'}
                         </Text>
                         <Text style={[styles.headerSubtitle, { fontFamily: fonts.regular }]}>
-                            {isUrdu ? 'دلی مناجات اور خالص شکرگزاری' : 'Private Spiritual Reflection'}
+                            {isUrdu ? 'ذاتی ڈائری' : 'Private journal'}
                         </Text>
                     </View>
-
                     <TouchableOpacity
+                        ref={composeRef}
                         style={styles.addHeaderBtn}
                         onPress={() => handleOpenAddModal()}
+                        accessibilityRole="button"
+                        accessibilityLabel={isUrdu ? 'نیا خط لکھیں' : 'Write a letter'}
                         activeOpacity={0.8}
                     >
                         <Ionicons name="create-outline" size={20} color="#FFFFFF" />
@@ -509,10 +518,9 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             </SafeAreaView>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                {/* Horizontal Inspiration Prompt Chips */}
                 <View style={styles.promptsSection}>
-                    <Text style={[styles.promptsHeading, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                        {isUrdu ? 'دلی مناجات کے اشارے' : 'Inspiration Prompts'}
+                    <Text style={[styles.promptsHeading, { color: journal.ink, fontFamily: fonts.semiBold }, isUrdu && styles.urduAlignment]}>
+                        {isUrdu ? 'دلی مناجات کے اشارے' : 'Writing prompts'}
                     </Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.promptsRow}>
                         {LETTER_PROMPTS.map((p) => (
@@ -521,15 +529,14 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 style={[
                                     styles.promptChip,
                                     {
-                                        backgroundColor: isDark ? '#1C2621' : '#F5F2EB',
-                                        borderColor: isDark ? '#2F3F36' : '#DDD8CB',
+                                        backgroundColor: journal.canvas,
+                                        borderColor: journal.line,
                                     },
                                 ]}
                                 onPress={() => handleOpenAddModal(isUrdu ? p.starterUr : p.starterEn)}
                                 activeOpacity={0.75}
                             >
-                                <Ionicons name="pencil-outline" size={13} color={colors.primary} style={{ marginRight: 5 }} />
-                                <Text style={[styles.promptChipText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 13 }]}>
+                                <Text style={[styles.promptChipText, { color: journal.ink, fontFamily: fonts.medium }, isUrdu && { fontSize: 13 }]}>
                                     {isUrdu ? p.chipUr : p.chipEn}
                                 </Text>
                             </TouchableOpacity>
@@ -543,30 +550,30 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         style={[
                             styles.searchBox,
                             {
-                                backgroundColor: isDark ? '#1C2621' : '#FCFAF7',
-                                borderColor: colors.border,
+                                backgroundColor: journal.paper,
+                                borderColor: journal.line,
                             },
                         ]}
                     >
-                        <Ionicons name="search-outline" size={18} color={colors.secondaryText} style={{ marginRight: 8 }} />
+                        <Ionicons name="search-outline" size={18} color={journal.muted} style={{ marginRight: 8 }} />
                         <TextInput
                             style={[
                                 styles.searchInput,
                                 {
-                                    color: colors.text,
+                                    color: journal.ink,
                                     fontFamily: fonts.regular,
                                     includeFontPadding: false,
                                 },
                                 isUrdu && { textAlign: 'right' },
                             ]}
                             placeholder={isUrdu ? 'خطوط اور جذبات میں تلاش کریں...' : 'Search letters, reflections, or moods...'}
-                            placeholderTextColor={colors.textPlaceholder}
+                            placeholderTextColor={journal.muted}
                             value={searchQuery}
                             onChangeText={setSearchQuery}
                         />
                         {searchQuery.length > 0 && (
-                            <TouchableOpacity onPress={() => setSearchQuery('')}>
-                                <Ionicons name="close-circle" size={16} color={colors.secondaryText} />
+                            <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityLabel={isUrdu ? 'تلاش صاف کریں' : 'Clear search'}>
+                                <Ionicons name="close-circle" size={16} color={journal.muted} />
                             </TouchableOpacity>
                         )}
                     </View>
@@ -574,58 +581,42 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
                 {loading ? (
                     <View style={styles.centerContainer}>
-                        <ActivityIndicator size="large" color={colors.primary} />
+                        <ActivityIndicator size="large" color={journal.accent} />
                     </View>
                 ) : filteredEntries.length === 0 ? (
-                    <View style={styles.emptyContainer}>
-                        <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? '#1F2C26' : '#EAF5EE' }]}>
-                            <Ionicons name="mail-outline" size={44} color={colors.primary} />
+                    <View style={[styles.emptyContainer, { backgroundColor: journal.paper, borderColor: journal.line }]}>
+                        <View style={[styles.emptyIconCircle, { backgroundColor: journal.tint }]}>
+                            <Ionicons name={searchQuery.trim() ? 'search-outline' : 'mail-outline'} size={25} color={journal.accent} />
                         </View>
-                        <Text
-                            style={[
-                                styles.emptyTitle,
-                                { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
-                                isUrdu && { fontSize: 20 },
-                            ]}
-                        >
-                            {isUrdu ? 'ابھی کوئی خط درج نہیں ہے' : 'No Letters Written Yet'}
+                        <Text style={[styles.emptyTitle, { color: journal.ink, fontFamily: fonts.bold }]}>
+                            {searchQuery.trim()
+                                ? (isUrdu ? 'کوئی خط نہیں ملا' : 'No matching letters')
+                                : (isUrdu ? 'اپنا پہلا خط لکھیں' : 'Write your first letter')}
                         </Text>
-                        <Text
-                            style={[
-                                styles.emptySubtitle,
-                                { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false },
-                                isUrdu && { fontSize: 15, lineHeight: 22 },
-                            ]}
-                        >
-                            {isUrdu
-                                ? 'اللہ کے حضور اپنے دلی جذبات، دعائیں، شکرگزاری اور کیفیات کو ایک پرسکون اور نجی خط کی صورت میں قلمبند فرمائیں۔'
-                                : 'Pour your heart out in private letters to Allah. Track your emotions, document your gratitude, and preserve intimate spiritual moments.'}
+                        <Text style={[styles.emptySubtitle, { color: journal.muted, fontFamily: fonts.regular }]}>
+                            {searchQuery.trim()
+                                ? (isUrdu ? 'کوئی اور لفظ یا تاریخ تلاش کریں۔' : 'Try another word, mood, or date.')
+                                : (isUrdu ? 'کسی دعا، شکر کے لمحے یا دل کی بات سے آغاز کریں۔' : 'Start with a dua, a moment of gratitude, or something on your mind.')}
                         </Text>
-
                         <TouchableOpacity
-                            style={[styles.primaryAddBtn, { backgroundColor: colors.primary }]}
-                            onPress={() => handleOpenAddModal()}
+                            style={[styles.primaryAddBtn, { backgroundColor: journal.button }]}
+                            onPress={searchQuery.trim() ? () => setSearchQuery('') : () => handleOpenAddModal()}
                             activeOpacity={0.85}
                         >
-                            <Ionicons name="pencil" size={17} color="#FFFFFF" style={{ marginRight: 8 }} />
-                            <Text
-                                style={[
-                                    styles.primaryAddBtnText,
-                                    { fontFamily: fonts.bold, includeFontPadding: false },
-                                    isUrdu && { fontSize: 16 },
-                                ]}
-                            >
-                                {isUrdu ? 'پہلا خط تحریر کریں' : 'Write Your First Letter'}
+                            <Text style={[styles.primaryAddBtnText, { color: journal.onButton, fontFamily: fonts.semiBold }]}>
+                                {searchQuery.trim()
+                                    ? (isUrdu ? 'تلاش صاف کریں' : 'Clear search')
+                                    : (isUrdu ? 'خط لکھیں' : 'Write a letter')}
                             </Text>
                         </TouchableOpacity>
                     </View>
                 ) : (
                     <View style={styles.lettersListWrap}>
                         <View style={styles.listHeaderRow}>
-                            <Text style={[styles.listHeaderTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { fontSize: 16 }]}>
-                                {isUrdu ? 'محفوظ شدہ خطوط کی تاریخ' : 'Past Letters'}
+                            <Text style={[styles.listHeaderTitle, { color: journal.ink, fontFamily: fonts.bold }, isUrdu && { fontSize: 16 }]}>
+                                {isUrdu ? 'محفوظ شدہ خطوط کی تاریخ' : 'Past letters'}
                             </Text>
-                            <Text style={[styles.listHeaderCount, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                            <Text style={[styles.listHeaderCount, { color: journal.muted, fontFamily: fonts.medium }]}>
                                 {filteredEntries.length} {isUrdu ? 'خطوط' : filteredEntries.length === 1 ? 'letter' : 'letters'}
                             </Text>
                         </View>
@@ -635,190 +626,143 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 )}
             </ScrollView>
 
-            {/* Write / Edit Letter Modal */}
+            <WalkthroughModal
+                {...lettersSpotlight}
+                screenKey="letters"
+                targetRefs={{ compose: composeRef }}
+            />
+
             <Modal
                 visible={modalVisible}
-                transparent={true}
                 animationType="slide"
+                presentationStyle="fullScreen"
                 onRequestClose={() => setModalVisible(false)}
             >
-                <KeyboardAvoidingView
-                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                    style={styles.modalOverlay}
-                >
-                    <View
-                        style={[
-                            styles.modalCard,
-                            {
-                                backgroundColor: isDark ? '#1C2621' : '#FCFAF7',
-                                borderColor: isDark ? '#2E3B33' : '#E8E3D8',
-                            },
-                        ]}
-                    >
-                        {/* Modal Header */}
-                        <View style={[styles.modalHeaderRow, { borderBottomColor: isDark ? '#2E3B33' : '#E8E3D8' }]}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <Ionicons name="mail-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
-                                <Text
-                                    style={[
-                                        styles.modalTitle,
-                                        { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
-                                        isUrdu && { fontSize: 18 },
-                                    ]}
-                                >
-                                    {editingEntry
-                                        ? isUrdu
-                                            ? 'خط میں ترمیم کریں'
-                                            : 'Edit Letter to Allah'
-                                        : isUrdu
-                                        ? 'اللہ کے حضور خط'
-                                        : 'Letter to Allah'}
-                                </Text>
-                            </View>
-
-                            <TouchableOpacity onPress={() => setModalVisible(false)} activeOpacity={0.7} style={styles.closeBtn}>
-                                <Ionicons name="close" size={22} color={colors.secondaryText} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 440 }}>
-                            {/* Date Hint */}
-                            <Text style={[styles.modalDateHint, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                {formatLetterDateTime(new Date().toISOString(), isUrdu)}
-                            </Text>
-
-                            {/* Prompts Bar inside Modal */}
-                            <Text style={[styles.modalFieldLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                {isUrdu ? 'فوری آغاز کے لیے منتخب کریں:' : 'Tap to insert starter prompt:'}
-                            </Text>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-                                {LETTER_PROMPTS.map((p) => (
-                                    <TouchableOpacity
-                                        key={p.id}
-                                        style={[
-                                            styles.modalPromptPill,
-                                            {
-                                                backgroundColor: isDark ? '#24332B' : '#F3EFE7',
-                                                borderColor: isDark ? '#33473D' : '#DDD8CB',
-                                            },
-                                        ]}
-                                        onPress={() => handlePromptChipPress(isUrdu ? p.starterUr : p.starterEn)}
-                                    >
-                                        <Text style={[styles.modalPromptPillText, { color: colors.primary, fontFamily: fonts.medium }]}>
-                                            + {isUrdu ? p.chipUr : p.chipEn}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-
-                            {/* Mood Tag Selector */}
-                            <Text style={[styles.modalFieldLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                {isUrdu ? 'دلی کیفیت اور کیفیتِ قلب:' : 'Current Emotional State (Mood):'}
-                            </Text>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
-                                {MOOD_OPTIONS.map((m) => {
-                                    const isSelected = selectedMood === m.id;
-                                    return (
-                                        <TouchableOpacity
-                                            key={m.id}
-                                            style={[
-                                                styles.moodSelectorPill,
-                                                {
-                                                    borderColor: isSelected ? m.color : isDark ? '#2E3B33' : '#DDD8CB',
-                                                    backgroundColor: isSelected
-                                                        ? isDark
-                                                            ? '#22382C'
-                                                            : '#EAF5EE'
-                                                        : isDark
-                                                        ? '#1F2A24'
-                                                        : '#F9F7F3',
-                                                },
-                                            ]}
-                                            onPress={() => {
-                                                soundHapticService.triggerFeedback();
-                                                setSelectedMood(isSelected ? undefined : m.id);
-                                            }}
-                                            activeOpacity={0.75}
-                                        >
-                                            <Ionicons
-                                                name={m.icon}
-                                                size={14}
-                                                color={isSelected ? m.color : colors.secondaryText}
-                                                style={{ marginRight: 5 }}
-                                            />
-                                            <Text
-                                                style={[
-                                                    styles.moodSelectorText,
-                                                    {
-                                                        color: isSelected ? m.color : colors.text,
-                                                        fontFamily: isSelected ? fonts.bold : fonts.regular,
-                                                    },
-                                                    isUrdu && { fontSize: 13 },
-                                                ]}
-                                            >
-                                                {isUrdu ? m.labelUr : m.labelEn}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </ScrollView>
-
-                            {/* Multiline Letter Text Area */}
-                            <TextInput
-                                style={[
-                                    styles.modalTextInput,
-                                    {
-                                        backgroundColor: isDark ? '#141D18' : '#FFFFFF',
-                                        borderColor: isDark ? '#2E3B33' : '#E8E3D8',
-                                        color: colors.text,
-                                        fontFamily: fonts.regular,
-                                    },
-                                    isUrdu && { textAlign: 'right', fontSize: 16, lineHeight: 28 },
-                                ]}
-                                placeholder={
-                                    isUrdu
-                                        ? 'اللہ کے حضور اپنے دلی جذبات، دعائیں، شکر گزاری اور کیفیات تحریر فرمائیں...'
-                                        : 'Dear Allah, today my heart carries...'
-                                }
-                                placeholderTextColor={colors.textPlaceholder}
-                                multiline
-                                numberOfLines={8}
-                                value={entryText}
-                                onChangeText={setEntryText}
-                            />
-                        </ScrollView>
-
-                        {/* Modal Action Buttons */}
-                        <View style={styles.modalBtnRow}>
+                <KeyboardAvoidingView behavior="padding" style={[styles.fullContainer, { backgroundColor: journal.canvas }]}>
+                    <SafeAreaView edges={['top']} style={{ backgroundColor: colors.primary }}>
+                        <View style={styles.headerBar}>
                             <TouchableOpacity
-                                style={[styles.cancelBtn, { borderColor: colors.border }]}
+                                style={styles.backButton}
                                 onPress={() => setModalVisible(false)}
-                                activeOpacity={0.7}
+                                accessibilityRole="button"
+                                accessibilityLabel={isUrdu ? 'واپس جائیں' : 'Go back'}
                             >
-                                <Text style={[styles.cancelBtnText, { color: colors.secondaryText, fontFamily: fonts.semiBold }]}>
-                                    {isUrdu ? 'منسوخ' : 'Cancel'}
-                                </Text>
+                                <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
                             </TouchableOpacity>
-
+                            <Text accessibilityRole="header" style={[styles.headerTitle, { fontFamily: fonts.bold, flex: 1 }]}>
+                                {editingEntry
+                                    ? (isUrdu ? 'خط میں ترمیم کریں' : 'Edit letter')
+                                    : (isUrdu ? 'نیا خط' : 'New letter')}
+                            </Text>
                             <TouchableOpacity
-                                style={[styles.submitBtn, { backgroundColor: colors.primary }]}
+                                style={styles.composerSave}
                                 onPress={handleSaveEntry}
                                 disabled={saving}
-                                activeOpacity={0.85}
+                                accessibilityRole="button"
                             >
                                 {saving ? (
                                     <ActivityIndicator size="small" color="#FFFFFF" />
                                 ) : (
-                                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                        <Ionicons name="save-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                                        <Text style={[styles.submitBtnText, { fontFamily: fonts.bold }]}>
-                                            {isUrdu ? 'خط محفوظ کریں' : 'Save Letter'}
-                                        </Text>
-                                    </View>
+                                    <Text style={[styles.composerSaveText, { fontFamily: fonts.bold }]}>
+                                        {isUrdu ? 'محفوظ کریں' : 'Save'}
+                                    </Text>
                                 )}
                             </TouchableOpacity>
                         </View>
-                    </View>
+                    </SafeAreaView>
+
+                    <SafeAreaView edges={['bottom']} style={styles.fullContainer}>
+                        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.composerContent}>
+                            <View style={[styles.diaryPage, { backgroundColor: diaryPage, borderColor: journal.line }]}>
+                                <View
+                                    pointerEvents="none"
+                                    style={[styles.diaryMargin, isUrdu ? { right: 14 } : { left: 14 }, { backgroundColor: pageRule }]}
+                                />
+                                <Text style={[styles.composerDate, { color: journal.muted, fontFamily: fonts.medium }, isUrdu && styles.urduAlignment]}>
+                                    {formatLetterDateTime(editingEntry?.updatedAt || new Date().toISOString(), isUrdu)}
+                                </Text>
+                                <TextInput
+                                    accessibilityLabel={isUrdu ? 'خط تحریر کریں' : 'Write your letter'}
+                                    style={[
+                                        styles.diaryInput,
+                                        { color: journal.ink, fontFamily: fonts.regular },
+                                        isUrdu && { textAlign: 'right', writingDirection: 'rtl', lineHeight: 30 },
+                                    ]}
+                                    placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
+                                    placeholderTextColor={journal.muted}
+                                    multiline
+                                    scrollEnabled={false}
+                                    value={entryText}
+                                    onChangeText={setEntryText}
+                                />
+                            </View>
+
+                            <View style={[styles.composerOptions, { backgroundColor: journal.paper, borderColor: journal.line }]}>
+                                {(['mood', 'prompts'] as const).map(section => {
+                                    const expanded = expandedComposerSection === section;
+                                    const moodSection = section === 'mood';
+                                    const label = moodSection ? (isUrdu ? 'دل کی کیفیت' : 'How I feel')
+                                        : (isUrdu ? 'لکھنے کی تجاویز' : 'Writing prompts');
+                                    return (
+                                        <View key={section} style={!moodSection && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: journal.line }}>
+                                            <TouchableOpacity
+                                                accessibilityRole="button"
+                                                accessibilityState={{ expanded }}
+                                                onPress={() => setExpandedComposerSection(expanded ? null : section)}
+                                                style={styles.composerOptionRow}
+                                            >
+                                                <Text style={[styles.composerOptionLabel, { color: journal.ink, fontFamily: fonts.semiBold }]}>{label}</Text>
+                                                {moodSection && composerMood && (
+                                                    <Text style={[styles.composerOptionValue, { color: journal.muted, fontFamily: fonts.medium }]}>
+                                                        {isUrdu ? composerMood.labelUr : composerMood.labelEn}
+                                                    </Text>
+                                                )}
+                                                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={17} color={journal.accent} />
+                                            </TouchableOpacity>
+                                            {expanded && (
+                                                <View style={styles.composerChoices}>
+                                                    {moodSection ? MOOD_OPTIONS.map(mood => {
+                                                        const selected = selectedMood === mood.id;
+                                                        return (
+                                                            <TouchableOpacity
+                                                                key={mood.id}
+                                                                accessibilityRole="button"
+                                                                accessibilityState={{ selected }}
+                                                                onPress={() => {
+                                                                    soundHapticService.triggerFeedback();
+                                                                    setSelectedMood(selected ? undefined : mood.id);
+                                                                    setExpandedComposerSection(null);
+                                                                }}
+                                                                style={[styles.composerChoice, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}
+                                                            >
+                                                                <Ionicons name={mood.icon} size={14} color={journal.accent} />
+                                                                <Text style={[styles.composerOptionValue, { color: journal.ink, fontFamily: fonts.medium }]}>
+                                                                    {isUrdu ? mood.labelUr : mood.labelEn}
+                                                                </Text>
+                                                            </TouchableOpacity>
+                                                        );
+                                                    }) : LETTER_PROMPTS.map(prompt => (
+                                                        <TouchableOpacity
+                                                            key={prompt.id}
+                                                            style={[styles.composerChoice, { backgroundColor: journal.canvas, borderColor: journal.line }]}
+                                                            onPress={() => {
+                                                                handlePromptChipPress(isUrdu ? prompt.starterUr : prompt.starterEn);
+                                                                setExpandedComposerSection(null);
+                                                            }}
+                                                        >
+                                                            <Text style={[styles.composerOptionValue, { color: journal.ink, fontFamily: fonts.medium }]}>
+                                                                {isUrdu ? prompt.chipUr : prompt.chipEn}
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                    ))}
+                                                </View>
+                                            )}
+                                        </View>
+                                    );
+                                })}
+                            </View>
+                        </ScrollView>
+                    </SafeAreaView>
                 </KeyboardAvoidingView>
             </Modal>
 
@@ -834,20 +778,20 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         style={[
                             styles.modalCard,
                             {
-                                backgroundColor: isDark ? '#1C2621' : '#FCFAF7',
-                                borderColor: isDark ? '#2E3B33' : '#E8E3D8',
+                                backgroundColor: journal.paper,
+                                borderColor: journal.line,
                                 maxHeight: '85%',
                             },
                         ]}
                     >
                         {/* Reading Header */}
-                        <View style={[styles.modalHeaderRow, { borderBottomColor: isDark ? '#2E3B33' : '#E8E3D8' }]}>
+                        <View style={[styles.modalHeaderRow, { borderBottomColor: journal.line }]}>
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <Ionicons name="book-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
+                                <Ionicons name="book-outline" size={20} color={journal.accent} style={{ marginRight: 8 }} />
                                 <Text
                                     style={[
                                         styles.modalTitle,
-                                        { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false },
+                                        { color: journal.ink, fontFamily: fonts.bold, includeFontPadding: false },
                                         isUrdu && { fontSize: 18 },
                                     ]}
                                 >
@@ -856,17 +800,17 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             </View>
 
                             <TouchableOpacity onPress={() => setReadingEntry(null)} activeOpacity={0.7} style={styles.closeBtn}>
-                                <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                <Ionicons name="close" size={22} color={journal.muted} />
                             </TouchableOpacity>
                         </View>
 
                         {readingEntry && (
                             <ScrollView showsVerticalScrollIndicator={false} style={{ marginVertical: 10 }}>
                                 <View style={{ marginBottom: 12 }}>
-                                    <Text style={[styles.entryDateText, { color: colors.primary, fontFamily: fonts.bold }]}>
+                                    <Text style={[styles.entryDateText, { color: journal.accent, fontFamily: fonts.bold }]}>
                                         {formatLetterDateTime(readingEntry.updatedAt || readingEntry.date, isUrdu)}
                                     </Text>
-                                    <Text style={[styles.entryHijriText, { color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 2 }]}>
+                                    <Text style={[styles.entryHijriText, { color: journal.muted, fontFamily: fonts.regular, marginTop: 2 }]}>
                                         {readingEntry.hijriDate || getHijriDateString(readingEntry.updatedAt || readingEntry.date, isUrdu)}
                                     </Text>
                                 </View>
@@ -877,9 +821,9 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                             const mObj = MOOD_OPTIONS.find((m) => m.id === readingEntry.mood);
                                             if (!mObj) return null;
                                             return (
-                                                <View style={[styles.moodBadgePill, { backgroundColor: isDark ? '#22332A' : '#EAF5EE', borderColor: mObj.color, alignSelf: 'flex-start' }]}>
+                                                <View style={[styles.moodBadgePill, { backgroundColor: journal.tint, borderColor: journal.line, alignSelf: 'flex-start' }]}>
                                                     <Ionicons name={mObj.icon} size={13} color={mObj.color} style={{ marginRight: 5 }} />
-                                                    <Text style={[styles.moodBadgeText, { color: mObj.color, fontFamily: fonts.semiBold }]}>
+                                                    <Text style={[styles.moodBadgeText, { color: journal.ink, fontFamily: fonts.semiBold }]}>
                                                         {isUrdu ? mObj.labelUr : mObj.labelEn}
                                                     </Text>
                                                 </View>
@@ -888,11 +832,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     </View>
                                 )}
 
-                                <View style={[styles.fullLetterPaper, { backgroundColor: isDark ? '#141D18' : '#FFFFFF', borderColor: isDark ? '#2E3B33' : '#E8E3D8' }]}>
+                                <View style={[styles.fullLetterPaper, { backgroundColor: journal.canvas, borderColor: journal.line }]}>
                                     <Text
                                         style={[
                                             styles.fullLetterBodyText,
-                                            { color: colors.text, fontFamily: fonts.regular },
+                                            { color: journal.ink, fontFamily: fonts.regular },
                                             isUrdu && { fontSize: 17, lineHeight: 30, textAlign: 'right' },
                                         ]}
                                     >
@@ -907,13 +851,13 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             {readingEntry && (
                                 <>
                                     <TouchableOpacity
-                                        style={[styles.cancelBtn, { borderColor: colors.primary, flex: 1, marginRight: 6 }]}
+                                        style={[styles.cancelBtn, { borderColor: journal.accent, flex: 1, marginRight: 6 }]}
                                         onPress={() => handleOpenEditModal(readingEntry)}
                                         activeOpacity={0.7}
                                     >
                                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-                                            <Ionicons name="create-outline" size={15} color={colors.primary} style={{ marginRight: 5 }} />
-                                            <Text style={[styles.cancelBtnText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                                            <Ionicons name="create-outline" size={15} color={journal.accent} style={{ marginRight: 5 }} />
+                                            <Text style={[styles.cancelBtnText, { color: journal.accent, fontFamily: fonts.semiBold }]}>
                                                 {isUrdu ? 'ترمیم کریں' : 'Edit'}
                                             </Text>
                                         </View>
@@ -935,11 +879,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             )}
 
                             <TouchableOpacity
-                                style={[styles.submitBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                                style={[styles.submitBtn, { backgroundColor: journal.button, flex: 1 }]}
                                 onPress={() => setReadingEntry(null)}
                                 activeOpacity={0.85}
                             >
-                                <Text style={[styles.submitBtnText, { fontFamily: fonts.bold }]}>
+                                <Text style={[styles.submitBtnText, { color: journal.onButton, fontFamily: fonts.bold }]}>
                                     {isUrdu ? 'بند کریں' : 'Close'}
                                 </Text>
                             </TouchableOpacity>
@@ -955,57 +899,35 @@ const styles = StyleSheet.create({
     fullContainer: {
         flex: 1,
     },
-    safeHeader: {
-        elevation: 4,
-        shadowColor: '#000',
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-    },
     headerBar: {
-        height: 60,
+        minHeight: 60,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        gap: 8,
         paddingHorizontal: 16,
+        paddingVertical: 8,
     },
-    backButton: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    headerTitle: {
-        fontSize: 18,
-        color: '#FFFFFF',
-    },
-    headerSubtitle: {
-        fontSize: 11.5,
-        color: 'rgba(255, 255, 255, 0.8)',
-        marginTop: 1,
-    },
+    backButton: { width: 42, height: 42, justifyContent: 'center', alignItems: 'center' },
+    headerCopy: { flex: 1, alignItems: 'center' },
+    headerTitle: { color: '#FFFFFF', fontSize: 18, textAlign: 'center' },
+    headerSubtitle: { color: '#E7F3EB', fontSize: 12, textAlign: 'center', marginTop: 2 },
+    urduAlignment: { textAlign: 'right' },
     addHeaderBtn: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        width: 42,
+        height: 42,
+        borderRadius: 12,
+        backgroundColor: 'rgba(255, 255, 255, 0.18)',
         justifyContent: 'center',
         alignItems: 'center',
     },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 16,
-        paddingBottom: 40,
-    },
+    scrollContent: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40 },
     promptsSection: {
         marginBottom: 16,
     },
     promptsHeading: {
-        fontSize: 12,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-        marginBottom: 8,
-        marginLeft: 2,
+        fontSize: 14,
+        marginBottom: 9,
     },
     promptsRow: {
         gap: 8,
@@ -1015,8 +937,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 20,
+        minHeight: 40,
+        borderRadius: 10,
         borderWidth: 1,
     },
     promptChipText: {
@@ -1043,19 +965,22 @@ const styles = StyleSheet.create({
     },
     emptyContainer: {
         alignItems: 'center',
-        paddingVertical: 48,
-        paddingHorizontal: 24,
+        paddingVertical: 34,
+        paddingHorizontal: 22,
+        borderRadius: 16,
+        borderWidth: StyleSheet.hairlineWidth,
     },
     emptyIconCircle: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
+        width: 48,
+        height: 48,
+        borderRadius: 13,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 18,
     },
     emptyTitle: {
-        fontSize: 19,
+        fontSize: 23,
+        textAlign: 'center',
         marginBottom: 8,
     },
     emptySubtitle: {
@@ -1069,12 +994,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 20,
         paddingVertical: 12,
-        borderRadius: 12,
-        elevation: 2,
+        borderRadius: 10,
     },
     primaryAddBtnText: {
-        color: '#FFFFFF',
-        fontSize: 15,
+        fontSize: 13,
     },
     lettersListWrap: {
         marginBottom: 20,
@@ -1087,7 +1010,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 2,
     },
     listHeaderTitle: {
-        fontSize: 15,
+        fontSize: 22,
     },
     listHeaderCount: {
         fontSize: 12.5,
@@ -1097,11 +1020,6 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         padding: 16,
         marginBottom: 12,
-        elevation: 3,
-        shadowColor: '#0F291E',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.06,
-        shadowRadius: 8,
     },
     entryHeaderRow: {
         flexDirection: 'row',
@@ -1125,9 +1043,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     actionBtn: {
-        width: 30,
-        height: 30,
-        borderRadius: 15,
+        width: 42,
+        height: 42,
+        borderRadius: 11,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -1147,11 +1065,15 @@ const styles = StyleSheet.create({
         fontSize: 11.5,
     },
     entryBodyText: {
-        fontSize: 14.5,
-        lineHeight: 22,
+        fontSize: 15,
+        lineHeight: 25,
     },
     readFullLink: {
-        marginTop: 10,
+        marginTop: 8,
+        minHeight: 40,
+        gap: 6,
+        flexDirection: 'row',
+        alignItems: 'center',
         alignSelf: 'flex-start',
     },
     readFullLinkText: {
@@ -1166,9 +1088,8 @@ const styles = StyleSheet.create({
     modalCard: {
         borderWidth: 1,
         borderRadius: 18,
-        padding: 18,
-        maxHeight: '88%',
-        elevation: 10,
+        padding: 20,
+        maxHeight: '90%',
     },
     modalHeaderRow: {
         flexDirection: 'row',
@@ -1179,49 +1100,46 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     modalTitle: {
-        fontSize: 17,
+        fontSize: 22,
     },
     closeBtn: {
         padding: 4,
     },
-    modalDateHint: {
-        fontSize: 12,
-        marginBottom: 10,
-    },
-    modalFieldLabel: {
-        fontSize: 12,
-        marginBottom: 6,
-    },
-    modalPromptPill: {
+    composerSave: {
+        minHeight: 42,
+        minWidth: 58,
         paddingHorizontal: 10,
-        paddingVertical: 5,
+        borderRadius: 10,
+        backgroundColor: 'rgba(255, 255, 255, 0.18)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    composerSaveText: { color: '#FFFFFF', fontSize: 14 },
+    composerContent: { padding: 16, paddingBottom: 24, gap: 14 },
+    diaryPage: {
+        minHeight: 290,
+        paddingVertical: 18,
+        paddingHorizontal: 25,
+        borderWidth: StyleSheet.hairlineWidth,
         borderRadius: 14,
-        borderWidth: 1,
-        marginRight: 6,
+        overflow: 'hidden',
     },
-    modalPromptPillText: {
-        fontSize: 11.5,
-    },
-    moodSelectorPill: {
+    diaryMargin: { position: 'absolute', width: StyleSheet.hairlineWidth, top: 0, bottom: 0 },
+    composerDate: { fontSize: 12, marginBottom: 10 },
+    diaryInput: { flexGrow: 1, minHeight: 220, padding: 0, fontSize: 16, lineHeight: 27, textAlignVertical: 'top' },
+    composerOptions: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12 },
+    composerOptionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 },
+    composerOptionLabel: { flex: 1, fontSize: 14 },
+    composerOptionValue: { fontSize: 13 },
+    composerChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14, paddingBottom: 12 },
+    composerChoice: {
+        minHeight: 38,
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 6,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: 9,
         paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 16,
-        borderWidth: 1,
-        marginRight: 6,
-    },
-    moodSelectorText: {
-        fontSize: 12,
-    },
-    modalTextInput: {
-        borderWidth: 1,
-        borderRadius: 12,
-        padding: 14,
-        fontSize: 14.5,
-        minHeight: 150,
-        textAlignVertical: 'top',
-        marginBottom: 16,
     },
     modalBtnRow: {
         flexDirection: 'row',
@@ -1256,6 +1174,6 @@ const styles = StyleSheet.create({
     },
     fullLetterBodyText: {
         fontSize: 15,
-        lineHeight: 24,
+        lineHeight: 28,
     },
 });

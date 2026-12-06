@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -7,6 +7,7 @@ import {
     TouchableOpacity,
     ScrollView,
     Dimensions,
+    Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -16,7 +17,7 @@ import { soundHapticService } from '../services/soundHapticsService';
 import {
     getLocalDateStr,
     getEmailKey,
-    getMonthlyMatrixStorageKey,
+    saveDatedPrayerProgress,
 } from '../services/trackingService';
 import {
     recordAppMissedPrayersForDate,
@@ -84,6 +85,7 @@ export default function UnmarkedPrayersResolutionModal({
     }, [unmarkedPrayers]);
 
     const [saving, setSaving] = useState(false);
+    const saveInProgress = useRef(false);
 
     if (!visible || unmarkedPrayers.length === 0) {
         return null;
@@ -122,6 +124,7 @@ export default function UnmarkedPrayersResolutionModal({
     };
 
     const handleDismiss = async () => {
+        if (saveInProgress.current) return;
         soundHapticService.triggerFeedback();
         const yesterdayStr = getLocalDateStr(yesterdayDate);
         await AsyncStorage.setItem(`dismissedUnmarkedReview_${yesterdayStr}`, 'true').catch(() => {});
@@ -129,37 +132,15 @@ export default function UnmarkedPrayersResolutionModal({
     };
 
     const handleSaveReview = async () => {
+        if (saveInProgress.current) return;
+        saveInProgress.current = true;
         soundHapticService.triggerFeedback();
         setSaving(true);
         try {
             const userEmail = (await AsyncStorage.getItem('userEmail')) || 'guest';
             const emailKey = getEmailKey(userEmail);
             const yesterdayDateStr = getLocalDateStr(yesterdayDate);
-            const yesterdayDay = yesterdayDate.getDate();
-
-            // 1. Update Daily Prayer storage for yesterday
-            const prayersStorageKey = `todayPrayers_${emailKey}_${yesterdayDateStr}`;
-            let dailyPrayers: Record<string, boolean> = {};
-            const rawDaily = await AsyncStorage.getItem(prayersStorageKey);
-            if (rawDaily) {
-                try {
-                    dailyPrayers = JSON.parse(rawDaily);
-                } catch {
-                    dailyPrayers = {};
-                }
-            }
-
-            // 2. Update Monthly Matrix storage
-            const matrixKey = getMonthlyMatrixStorageKey(userEmail);
-            let matrix: Record<string, boolean> = {};
-            const rawMatrix = await AsyncStorage.getItem(matrixKey);
-            if (rawMatrix) {
-                try {
-                    matrix = JSON.parse(rawMatrix);
-                } catch {
-                    matrix = {};
-                }
-            }
+            const dailyPrayers: Record<string, boolean> = {};
 
             // 3. Load Qaza state and history in case of missed prayers
             const qazaCountsKey = `userQazaCounts_${userEmail || 'guest'}`;
@@ -208,21 +189,17 @@ export default function UnmarkedPrayersResolutionModal({
                 const isCompleted = choice === 'prayed';
                 const isExempt = choice === 'exempt';
 
-                // Daily & Matrix flags
                 dailyPrayers[p.key] = isCompleted;
 
                 if (isCompleted) {
-                    matrix[`${p.key}_${yesterdayDay}`] = true;
                     apiUpdates[p.key] = true;
+                    apiUpdates[`${p.key}_review_missed`] = false;
                 } else if (isExempt) {
                     exemptKeys.push(p.key as QazaPrayerKey);
-                    // Distinct marker in matrix for monthly log and streak preservation
-                    matrix[`${p.key}_${yesterdayDay}`] = true;
-                    matrix[`${p.key}_exempt_${yesterdayDay}`] = true;
                 } else {
                     missedKeys.push(p.key as QazaPrayerKey);
-                    matrix[`${p.key}_${yesterdayDay}`] = false;
                     apiUpdates[p.key] = false;
+                    apiUpdates[`${p.key}_review_missed`] = true;
                     hasNewMissed = true;
                     newHistoryRecords.push({
                         id: `qaza_missed_${Date.now()}_${p.key}`,
@@ -245,16 +222,7 @@ export default function UnmarkedPrayersResolutionModal({
                 await recordExemptPrayersForDate(yesterdayDateStr, exemptKeys, userEmail);
             }
 
-            // Save Daily & Matrix
-            await AsyncStorage.setItem(prayersStorageKey, JSON.stringify(dailyPrayers));
-            await AsyncStorage.setItem(matrixKey, JSON.stringify(matrix));
-            const yesterdayMonthKey = `${yesterdayDate.getFullYear()}_${yesterdayDate.getMonth()}`;
-            const specificMonthKey = `userMonthlyMatrix_${emailKey}_${yesterdayMonthKey}`;
-            await AsyncStorage.setItem(specificMonthKey, JSON.stringify(matrix)).catch(() => {});
-            if (userEmail === 'guest') {
-                await AsyncStorage.setItem('userMonthlyMatrix_guest', JSON.stringify(matrix)).catch(() => {});
-                await AsyncStorage.setItem(`userMonthlyMatrix_guest_${yesterdayMonthKey}`, JSON.stringify(matrix)).catch(() => {});
-            }
+            await saveDatedPrayerProgress(yesterdayDateStr, dailyPrayers, userEmail, exemptKeys);
 
             // Save Qaza history and resolved trackers
             if (hasNewMissed) {
@@ -268,12 +236,12 @@ export default function UnmarkedPrayersResolutionModal({
             // Cloud sync if available
             try {
                 const token = await AsyncStorage.getItem('userToken');
-                if (token && userEmail !== 'guest') {
+                if (getEmailKey(userEmail) !== 'guest' && Object.keys(apiUpdates).length > 0) {
                     fetch(`${API_BASE_URL}/save-progress`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
-                            Authorization: `Bearer ${token}`,
+                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
                         },
                         body: JSON.stringify({
                             email: userEmail,
@@ -287,8 +255,12 @@ export default function UnmarkedPrayersResolutionModal({
             onSaveSuccess?.();
             onClose();
         } catch {
-            onClose();
+            Alert.alert(
+                isUrdu ? 'جائزہ محفوظ نہیں ہو سکا' : 'Could not save prayer review',
+                isUrdu ? 'دوبارہ کوشش کریں۔' : 'Please try again.'
+            );
         } finally {
+            saveInProgress.current = false;
             setSaving(false);
         }
     };

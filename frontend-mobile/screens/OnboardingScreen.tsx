@@ -503,7 +503,6 @@ export default function OnboardingScreen({ navigation, route }: any) {
                 isha: selectedAlertMode,
             });
 
-            await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
         } catch {
             // Non-blocking fallback
         }

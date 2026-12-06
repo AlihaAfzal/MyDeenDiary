@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
     View,
     Text,
+    type TextProps,
     StyleSheet,
     FlatList,
     TouchableOpacity,
@@ -13,11 +14,13 @@ import {
     Dimensions,
     ActivityIndicator,
     Platform,
+    BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import Svg, { Path } from 'react-native-svg';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -33,6 +36,7 @@ import {
     getJuzList,
     JuzItem,
     getQuranSettings,
+    saveQuranReadingMode,
     saveQuranSettings,
     saveLastReadPosition,
     getLastReadPosition,
@@ -46,11 +50,10 @@ import {
     QuranTextStyle,
     DEFAULT_QURAN_SETTINGS,
     QuranBookmarkItem,
-    normalizeQuranArabicText,
+    QURAN_BISMILLAH,
 } from '../services/quranDataService';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import AyahMarker, { toEasternArabic } from '../components/AyahMarker';
-import WalkthroughModal from '../components/WalkthroughModal';
+import AyahMarker from '../components/AyahMarker';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -62,9 +65,114 @@ const COLOR_PRESETS = [
     { label: 'Night White', value: '#FFFFFF', hex: '#E2E8F0' },
 ];
 
+const PAPER = {
+    background: '#FFFFFF',
+    ink: '#1F2925',
+    muted: '#55645E',
+    accent: '#0D5C3A',
+    line: '#DCE6E0',
+    label: '#F1F5F3',
+    selectedLabel: '#E6F2EA',
+};
+
+function paperTextColor(preference: string | undefined, fallback: string) {
+    const color = preference?.toLowerCase();
+    return !color || color === 'default' || color === '#ffffff' || color === '#fff' ? fallback : preference;
+}
+
+function RuledArabicText({ children, style }: Pick<TextProps, 'children' | 'style'>) {
+    const [bounds, setBounds] = useState({ width: 0, height: 0 });
+    const [rulePositions, setRulePositions] = useState<number[]>([]);
+    const rulePath = rulePositions.map(position =>
+        `M 0 ${Math.min(position, bounds.height - 1)} H ${bounds.width}`
+    ).join(' ');
+
+    return (
+        <View
+            style={{ alignSelf: 'stretch' }}
+            onLayout={({ nativeEvent: { layout } }) => {
+                setBounds(previous => previous.width === layout.width && previous.height === layout.height
+                    ? previous : { width: layout.width, height: layout.height });
+            }}
+        >
+            {bounds.width > 0 && bounds.height > 0 && rulePath !== '' && (
+                <Svg pointerEvents="none" width={bounds.width} height={bounds.height} style={StyleSheet.absoluteFill}>
+                    <Path d={rulePath} stroke={PAPER.line} strokeWidth={StyleSheet.hairlineWidth} />
+                </Svg>
+            )}
+            <Text
+                style={style}
+                onTextLayout={({ nativeEvent: { lines } }) => {
+                    const positions = lines.map(line => Math.max(0, line.y + line.height - 1));
+                    setRulePositions(previous => previous.length === positions.length &&
+                        previous.every((position, index) => position === positions[index]) ? previous : positions);
+                }}
+            >
+                {children}
+            </Text>
+        </View>
+    );
+}
+
+interface MushafSection {
+    surahId: number;
+    surahName: string;
+    surahArabic: string;
+    showBismillah: boolean;
+    ayahs: AyahItem[];
+}
+
+interface MushafBlock {
+    key: string;
+    ayahs: AyahItem[];
+    sectionHeader?: MushafSection;
+}
+
+const MUSHAF_BLOCK_CHAR_LIMIT = 1200;
+const MUSHAF_BLOCK_AYAH_LIMIT = 10;
+
+function buildMushafBlocks(sections: MushafSection[], showSectionHeaders: boolean): MushafBlock[] {
+    const blocks: MushafBlock[] = [];
+    for (const section of sections) {
+        let block: MushafBlock | undefined;
+        let length = 0;
+        for (const ayah of section.ayahs) {
+            if (!block || length + ayah.ar.length > MUSHAF_BLOCK_CHAR_LIMIT || block.ayahs.length >= MUSHAF_BLOCK_AYAH_LIMIT) {
+                block = {
+                    key: `${section.surahId}-${ayah.n}`,
+                    ayahs: [],
+                    sectionHeader: showSectionHeaders && ayah === section.ayahs[0] ? section : undefined,
+                };
+                blocks.push(block);
+                length = 0;
+            }
+            block.ayahs.push(ayah);
+            length += ayah.ar.length;
+        }
+    }
+    return blocks;
+}
+
 export default function SurahReaderScreen() {
     const navigation = useNavigation<any>();
     const route = useRoute<any>();
+    const handleReaderBack = useCallback(() => {
+        if (!navigation.isFocused()) return;
+        if (navigation.canGoBack()) {
+            navigation.goBack();
+        } else {
+            navigation.replace('Quran');
+        }
+    }, [navigation]);
+
+    useFocusEffect(useCallback(() => {
+        if (Platform.OS !== 'android') return;
+        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            handleReaderBack();
+            return true;
+        });
+        return () => subscription.remove();
+    }, [handleReaderBack]));
     const { colors, isDark } = useTheme();
     const { isUrdu, fonts } = useLanguage();
     const {
@@ -72,7 +180,6 @@ export default function SurahReaderScreen() {
         setArabicFont,
         urduFont,
         setUrduFont,
-        arabicFontSize,
         setArabicFontSize,
         arabicColor,
         setArabicColor,
@@ -86,36 +193,22 @@ export default function SurahReaderScreen() {
 
     const [surah, setSurah] = useState<SurahDetail | null>(() => getSurahDetail(currentSurahNumber));
     const [settings, setSettings] = useState<QuranReaderSettings>(DEFAULT_QURAN_SETTINGS);
+    const [settingsReady, setSettingsReady] = useState(false);
     const [settingsVisible, setSettingsVisible] = useState(false);
     const [bookmarkedVerse, setBookmarkedVerse] = useState<number>(1);
     const [savedBookmarks, setSavedBookmarks] = useState<QuranBookmarkItem[]>([]);
     const [bookmarkToast, setBookmarkToast] = useState<string | null>(null);
 
     const flatListRef = useRef<FlatList<AyahItem>>(null);
-    const mushafScrollRef = useRef<any>(null);
     const currentReadingVerseRef = useRef<number>(initialVerse || 1);
     const surahRef = useRef(surah);
     surahRef.current = surah;
     const saveLastReadTimerRef = useRef<any>(null);
-    const readerSettingsRef = useRef<any>(null);
-    const readerBookmarkRef = useRef<any>(null);
-    const [showSpotlight, setShowSpotlight] = useState(false);
+    const readerSettingsRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
+    const readerBookmarkRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
+    const readerSpotlight = useFirstWalkthrough('surah_reader');
 
-    useEffect(() => {
-        const checkSpotlight = async () => {
-            try {
-                const seen = await AsyncStorage.getItem('hasSeenSpotlight_surah_reader');
-                if (!seen) {
-                    setTimeout(() => setShowSpotlight(true), 500);
-                }
-            } catch {
-                // Ignore storage errors
-            }
-        };
-        checkSpotlight();
-    }, []);
-
-    const isMushafMode = settings.viewMode === 'arabic_only' || (settings.viewMode as any) === 'mushaf';
+    const isMushafMode = settings.viewMode === 'arabic_only' || settings.viewMode === 'mushaf';
 
     // Synchronize Surah detail when currentSurahNumber changes
     useEffect(() => {
@@ -127,27 +220,28 @@ export default function SurahReaderScreen() {
         }
     }, [currentSurahNumber, initialVerse]);
 
-    // Load Settings, Bookmarks, and record initial reading position once on mount
+    useEffect(() => {
+        let active = true;
+        void getQuranSettings().then(savedSettings => {
+            if (!active) return;
+            setSettings(savedSettings);
+            setSettingsReady(true);
+        });
+        return () => { active = false; };
+    }, []);
+
+    // Load bookmarks and record the initial position for the Surah.
     useEffect(() => {
         let isMounted = true;
 
         const loadAllData = async () => {
             try {
-                const [settingsData, lastReadPos, bookmarksData] = await Promise.all([
-                    getQuranSettings(),
+                const [lastReadPos, bookmarksData] = await Promise.all([
                     getLastReadPosition(),
                     getAllBookmarks(),
                 ]);
 
                 if (!isMounted) return;
-
-                if (settingsData) {
-                    if (arabicFontSize && settingsData.fontSize === DEFAULT_QURAN_SETTINGS.fontSize && arabicFontSize !== DEFAULT_QURAN_SETTINGS.fontSize) {
-                        setSettings({ ...settingsData, fontSize: arabicFontSize });
-                    } else {
-                        setSettings(settingsData);
-                    }
-                }
 
                 if (lastReadPos && lastReadPos.surahNumber === currentSurahNumber) {
                     setBookmarkedVerse(lastReadPos.verseNumber);
@@ -176,7 +270,7 @@ export default function SurahReaderScreen() {
         return () => {
             isMounted = false;
         };
-    }, [currentSurahNumber, initialVerse, arabicFontSize, readSource]);
+    }, [currentSurahNumber, initialVerse, readSource]);
 
     // Save position on back/unmount as safety net
     useEffect(() => {
@@ -192,7 +286,7 @@ export default function SurahReaderScreen() {
 
     // Scroll to initial verse if requested (instant, non-animated jump)
     useEffect(() => {
-        if (initialVerse && surah && initialVerse > 1 && initialVerse <= surah.ayahs.length) {
+        if (settingsReady && initialVerse && surah && initialVerse > 1 && initialVerse <= surah.ayahs.length) {
             const timer = setTimeout(() => {
                 flatListRef.current?.scrollToIndex({
                     index: initialVerse - 1,
@@ -202,7 +296,7 @@ export default function SurahReaderScreen() {
             }, 80);
             return () => clearTimeout(timer);
         }
-    }, [initialVerse, surah?.id]);
+    }, [initialVerse, surah?.id, settingsReady]);
 
     // Auto-bookmark first visible verse on scroll with debounce
     const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
@@ -225,6 +319,11 @@ export default function SurahReaderScreen() {
     const viewabilityConfig = useRef({
         itemVisiblePercentThreshold: 40,
     }).current;
+
+    const handleChangeReadingMode = (viewMode: QuranViewMode) => {
+        setSettings(previous => ({ ...previous, viewMode }));
+        void saveQuranReadingMode(viewMode);
+    };
 
     const handleUpdateSettings = (partial: Partial<QuranReaderSettings>) => {
         const updated = { ...settings, ...partial };
@@ -334,13 +433,7 @@ export default function SurahReaderScreen() {
         const endSurah = nextJuz ? nextJuz.startSurah : 114;
         const endAyahBefore = nextJuz ? nextJuz.startAyah : 999;
 
-        const sections: {
-            surahId: number;
-            surahName: string;
-            surahArabic: string;
-            showBismillah: boolean;
-            ayahs: AyahItem[];
-        }[] = [];
+        const sections: MushafSection[] = [];
 
         for (let sId = activeJuz.startSurah; sId <= endSurah; sId++) {
             const detail = getSurahDetail(sId);
@@ -363,6 +456,18 @@ export default function SurahReaderScreen() {
         }
         return sections;
     }, [readSource, activeJuz]);
+
+    const mushafBlocks = useMemo(() => {
+        if (!isMushafMode || !surah) return [];
+        const sections = juzSections ?? [{
+            surahId: surah.id,
+            surahName: surah.name,
+            surahArabic: surah.arabic,
+            showBismillah: false,
+            ayahs: surah.ayahs,
+        }];
+        return buildMushafBlocks(sections, juzSections !== null);
+    }, [isMushafMode, juzSections, surah]);
 
     const cardListData = useMemo(() => {
         if (juzSections) {
@@ -400,8 +505,8 @@ export default function SurahReaderScreen() {
                 style={[
                     styles.ayahCard,
                     {
-                        backgroundColor: colors.surface,
-                        borderColor: isBookmarked ? colors.primary : colors.border,
+                        backgroundColor: PAPER.background,
+                        borderColor: isBookmarked ? PAPER.accent : PAPER.line,
                         borderWidth: isBookmarked ? 1.5 : 1,
                     },
                 ]}
@@ -413,13 +518,13 @@ export default function SurahReaderScreen() {
                             styles.verseNumberBadge,
                             {
                                 backgroundColor: isBookmarked
-                                    ? isDark ? '#064e3b' : '#ecfdf5'
-                                    : isDark ? '#1e293b' : '#f1f5f9',
-                                borderColor: isBookmarked ? colors.primary : colors.border,
+                                    ? PAPER.selectedLabel
+                                    : PAPER.label,
+                                borderColor: isBookmarked ? PAPER.accent : PAPER.line,
                             },
                         ]}
                     >
-                        <Text style={[styles.verseNumberText, { color: colors.primary }]}>
+                        <Text style={[styles.verseNumberText, { color: PAPER.accent }]}>
                             Verse {item.n}
                         </Text>
                     </View>
@@ -432,7 +537,7 @@ export default function SurahReaderScreen() {
                         <Ionicons
                             name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
                             size={18}
-                            color={isBookmarked ? colors.primary : colors.secondaryText}
+                            color={isBookmarked ? PAPER.accent : PAPER.muted}
                         />
                     </TouchableOpacity>
                 </View>
@@ -446,18 +551,18 @@ export default function SurahReaderScreen() {
                                 {
                                     fontFamily: arabicFontFamily,
                                     fontSize: settings.fontSize,
-                                    lineHeight: Math.round(settings.fontSize * 2.1),
-                                    color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
+                                    lineHeight: Math.round(settings.fontSize * 1.9),
+                                    color: paperTextColor(arabicColor, PAPER.ink),
                                 },
                             ]}
                         >
-                            {normalizeQuranArabicText(item.ar)}
+                            {item.ar}
                             <AyahMarker
                                 verseNumber={item.n}
                                 arabicFontSize={settings.fontSize}
                                 size={Math.round(settings.fontSize * 0.95)}
                                 fontFamily={arabicFontFamily}
-                                color={colors.primary}
+                                color={PAPER.accent}
                             />
                         </Text>
                     </View>
@@ -469,7 +574,7 @@ export default function SurahReaderScreen() {
                         style={[
                             styles.translationRow,
                             settings.showArabic && styles.translationBorderTop,
-                            { borderTopColor: colors.border },
+                            { borderTopColor: PAPER.line },
                         ]}
                     >
                         <Text
@@ -479,7 +584,7 @@ export default function SurahReaderScreen() {
                                     fontFamily: urduFont,
                                     fontSize: Math.max(16, settings.fontSize * 0.72),
                                     lineHeight: Math.max(28, settings.fontSize * 1.3),
-                                    color: urduColor && urduColor !== 'default' ? urduColor : (isDark ? '#e2e8f0' : '#1e293b'),
+                                    color: paperTextColor(urduColor, PAPER.ink),
                                 },
                             ]}
                         >
@@ -495,7 +600,7 @@ export default function SurahReaderScreen() {
                             style={[
                                 styles.englishText,
                                 {
-                                    color: colors.secondaryText,
+                                    color: PAPER.muted,
                                     fontSize: Math.max(13, settings.fontSize * 0.58),
                                     lineHeight: Math.max(20, settings.fontSize * 0.9),
                                 },
@@ -519,8 +624,8 @@ export default function SurahReaderScreen() {
                 style={[
                     styles.ayahCard,
                     {
-                        backgroundColor: colors.surface,
-                        borderColor: isBookmarked ? colors.primary : colors.border,
+                        backgroundColor: PAPER.background,
+                        borderColor: isBookmarked ? PAPER.accent : PAPER.line,
                         borderWidth: isBookmarked ? 1.5 : 1,
                     },
                 ]}
@@ -531,13 +636,13 @@ export default function SurahReaderScreen() {
                             styles.verseNumberBadge,
                             {
                                 backgroundColor: isBookmarked
-                                    ? isDark ? '#064e3b' : '#ecfdf5'
-                                    : isDark ? '#1e293b' : '#f1f5f9',
-                                borderColor: isBookmarked ? colors.primary : colors.border,
+                                    ? PAPER.selectedLabel
+                                    : PAPER.label,
+                                borderColor: isBookmarked ? PAPER.accent : PAPER.line,
                             },
                         ]}
                     >
-                        <Text style={[styles.verseNumberText, { color: colors.primary }]}>
+                        <Text style={[styles.verseNumberText, { color: PAPER.accent }]}>
                             Verse {item.n}
                         </Text>
                     </View>
@@ -548,7 +653,7 @@ export default function SurahReaderScreen() {
                         <Ionicons
                             name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
                             size={18}
-                            color={isBookmarked ? colors.primary : colors.secondaryText}
+                            color={isBookmarked ? PAPER.accent : PAPER.muted}
                         />
                     </TouchableOpacity>
                 </View>
@@ -561,7 +666,7 @@ export default function SurahReaderScreen() {
                                 fontFamily: urduFont,
                                 fontSize: Math.max(17, settings.fontSize * 0.75),
                                 lineHeight: Math.max(30, settings.fontSize * 1.35),
-                                color: urduColor && urduColor !== 'default' ? urduColor : colors.text,
+                                color: paperTextColor(urduColor, PAPER.ink),
                             },
                         ]}
                     >
@@ -571,7 +676,7 @@ export default function SurahReaderScreen() {
 
                 {settings.showEnglish && item.en ? (
                     <View style={styles.englishRow}>
-                        <Text style={[styles.englishText, { color: colors.secondaryText }]}>
+                        <Text style={[styles.englishText, { color: PAPER.muted }]}>
                             {item.en}
                         </Text>
                     </View>
@@ -584,26 +689,26 @@ export default function SurahReaderScreen() {
     const renderMushafAyah = (item: AyahItem) => {
         return (
             <View style={styles.mushafAyahContainer}>
-                <Text
+                <RuledArabicText
                     style={[
                         styles.mushafArabicText,
                         {
                             fontFamily: arabicFontFamily,
                             fontSize: settings.fontSize,
                             lineHeight: settings.fontSize * 2.2,
-                            color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
+                            color: paperTextColor(arabicColor, PAPER.ink),
                         },
                     ]}
                 >
-                    {normalizeQuranArabicText(item.ar)}
+                    {item.ar}
                     <AyahMarker
                         verseNumber={item.n}
                         arabicFontSize={settings.fontSize}
                         size={Math.round(settings.fontSize * 0.95)}
                         fontFamily={arabicFontFamily}
-                        color={colors.primary}
+                        color={PAPER.accent}
                     />
-                </Text>
+                </RuledArabicText>
             </View>
         );
     };
@@ -615,7 +720,7 @@ export default function SurahReaderScreen() {
         return (
             <View>
                 <View style={{ paddingVertical: 10, alignItems: 'center' }}>
-                    <Text style={{ fontSize: 16, color: colors.primary, fontFamily: fonts.bold }}>
+                    <Text style={{ fontSize: 16, color: PAPER.accent, fontFamily: fonts.bold }}>
                         {`${hdr.id}. ${isUrdu ? hdr.arabic : hdr.name}`}
                     </Text>
                 </View>
@@ -628,11 +733,11 @@ export default function SurahReaderScreen() {
                                     fontFamily: arabicFontFamily,
                                     fontSize: settings.fontSize,
                                     lineHeight: Math.round(settings.fontSize * 2.0),
-                                    color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.primary,
+                                    color: paperTextColor(arabicColor, PAPER.accent),
                                 },
                             ]}
                         >
-                            {normalizeQuranArabicText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ')}
+                            {QURAN_BISMILLAH}
                         </Text>
                     </View>
                 )}
@@ -664,7 +769,7 @@ export default function SurahReaderScreen() {
                                 }
                                 hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                             >
-                                <Text style={[styles.surahNavLinkText, { color: colors.primary }]} numberOfLines={1}>
+                                <Text style={[styles.surahNavLinkText, { color: PAPER.accent }]} numberOfLines={1}>
                                     {`‹ Previous: Juz ${prevJuz.n}`}
                                 </Text>
                             </TouchableOpacity>
@@ -686,7 +791,7 @@ export default function SurahReaderScreen() {
                                 }
                                 hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                             >
-                                <Text style={[styles.surahNavLinkText, { color: colors.primary, textAlign: 'right' }]} numberOfLines={1}>
+                                <Text style={[styles.surahNavLinkText, { color: PAPER.accent, textAlign: 'right' }]} numberOfLines={1}>
                                     {`Next: Juz ${nextJuz.n} ›`}
                                 </Text>
                             </TouchableOpacity>
@@ -713,7 +818,7 @@ export default function SurahReaderScreen() {
                             onPress={() => navigateToSurah(prevSurah.id)}
                             hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                         >
-                            <Text style={[styles.surahNavLinkText, { color: colors.primary }]} numberOfLines={1}>
+                            <Text style={[styles.surahNavLinkText, { color: PAPER.accent }]} numberOfLines={1}>
                                 {`‹ Previous: ${prevSurah.name}`}
                             </Text>
                         </TouchableOpacity>
@@ -728,7 +833,7 @@ export default function SurahReaderScreen() {
                             onPress={() => navigateToSurah(nextSurah.id)}
                             hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                         >
-                            <Text style={[styles.surahNavLinkText, { color: colors.primary, textAlign: 'right' }]} numberOfLines={1}>
+                            <Text style={[styles.surahNavLinkText, { color: PAPER.accent, textAlign: 'right' }]} numberOfLines={1}>
                                 {`Next: ${nextSurah.name} ›`}
                             </Text>
                         </TouchableOpacity>
@@ -740,15 +845,81 @@ export default function SurahReaderScreen() {
         );
     };
 
-    if (!surah) {
+    const renderMushafBismillah = () => (
+        <View style={styles.bismillahInlineContainer}>
+            <RuledArabicText
+                style={[
+                    styles.bismillahText,
+                    {
+                        fontFamily: arabicFontFamily,
+                        fontSize: settings.fontSize,
+                        lineHeight: Math.round(settings.fontSize * 2),
+                        color: paperTextColor(arabicColor, PAPER.accent),
+                    },
+                ]}
+            >
+                {QURAN_BISMILLAH}
+            </RuledArabicText>
+        </View>
+    );
+
+    const renderMushafBlock = ({ item: block, index }: { item: MushafBlock; index: number }) => {
+        const section = block.sectionHeader;
         return (
-            <View style={[styles.container, { backgroundColor: colors.background }]}>
+            <View style={styles.mushafSeamlessContainer}>
+                {section && (
+                    <>
+                        <View style={[styles.mushafSectionHeader, index > 0 && styles.mushafSectionHeaderInset]}>
+                            <Text style={{ fontSize: 16, color: PAPER.accent, fontFamily: fonts.bold }}>
+                                {`${section.surahId}. ${isUrdu ? section.surahArabic : section.surahName}`}
+                            </Text>
+                        </View>
+                        {section.showBismillah && renderMushafBismillah()}
+                    </>
+                )}
+                <RuledArabicText
+                    style={[
+                        styles.continuousMushafText,
+                        {
+                            fontFamily: arabicFontFamily,
+                            fontSize: settings.fontSize,
+                            lineHeight: Math.round(settings.fontSize * 2),
+                            color: paperTextColor(arabicColor, PAPER.ink),
+                        },
+                    ]}
+                >
+                    {block.ayahs.map(item => (
+                        <React.Fragment key={item.n}>
+                            <Text
+                                style={isVerseBookmarked(item.n) && { color: PAPER.accent, fontWeight: '400' }}
+                                onPress={() => handleToggleBookmark(item)}
+                            >
+                                {item.ar}
+                            </Text>
+                            <AyahMarker
+                                verseNumber={item.n}
+                                arabicFontSize={settings.fontSize}
+                                size={Math.round(settings.fontSize * 0.95)}
+                                fontFamily={arabicFontFamily}
+                                color={PAPER.accent}
+                            />
+                            {' '}
+                        </React.Fragment>
+                    ))}
+                </RuledArabicText>
+            </View>
+        );
+    };
+
+    if (!surah || !settingsReady) {
+        return (
+            <View style={[styles.container, { backgroundColor: PAPER.background }]}>
                 <StatusBar style="light" />
                 <SafeAreaView style={{ backgroundColor: colors.primary }} edges={['top']}>
                     <View style={[styles.headerContainer, { backgroundColor: colors.primary }]}>
                         <TouchableOpacity
                             style={styles.headerIconButton}
-                            onPress={() => navigation.goBack()}
+                            onPress={handleReaderBack}
                             activeOpacity={0.7}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
@@ -763,14 +934,14 @@ export default function SurahReaderScreen() {
                     </View>
                 </SafeAreaView>
                 <View style={styles.centerLoading}>
-                    <ActivityIndicator size="large" color={colors.primary} />
+                    <ActivityIndicator size="large" color={PAPER.accent} />
                 </View>
             </View>
         );
     }
 
     return (
-        <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={[styles.container, { backgroundColor: PAPER.background }]}>
             <StatusBar style="light" />
 
             {/* Top Navigation Bar in Consistent Forest-Green */}
@@ -778,7 +949,7 @@ export default function SurahReaderScreen() {
                 <View style={[styles.headerContainer, { backgroundColor: colors.primary }]}>
                     <TouchableOpacity
                         style={styles.headerIconButton}
-                        onPress={() => navigation.goBack()}
+                        onPress={handleReaderBack}
                         activeOpacity={0.7}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         accessibilityLabel="Go back"
@@ -855,142 +1026,34 @@ export default function SurahReaderScreen() {
 
             {/* Verses Reading Content: True Continuous Mushaf Flow or Card/Urdu FlatList */}
             {isMushafMode ? (
-                <ScrollView
-                    ref={mushafScrollRef}
+                <FlatList
+                    key="mushaf"
+                    data={mushafBlocks}
+                    keyExtractor={item => item.key}
+                    renderItem={renderMushafBlock}
                     contentContainerStyle={styles.mushafScrollContent}
                     showsVerticalScrollIndicator={false}
-                >
-                    {/* Subtle Surah Header Banner */}
-                    {!juzSections && (
-                        <View
-                            style={{
-                                alignItems: 'center',
-                                paddingVertical: 10,
-                                marginBottom: 4,
-                                borderBottomWidth: 1,
-                                borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,41,30,0.08)',
-                            }}
-                        >
-                            <Text style={{ fontSize: 18, color: colors.primary, fontFamily: fonts.bold }}>
-                                {`${surah.id}. ${isUrdu ? surah.arabic : surah.name}`}
-                            </Text>
-                            <Text style={{ fontSize: 12, color: colors.secondaryText, fontFamily: fonts.medium, marginTop: 2 }}>
-                                {headerSubtitleText}
-                            </Text>
-                        </View>
-                    )}
-
-                    {/* Centered Inline Bismillah */}
-                    {showBismillahBanner && (
-                        <View style={styles.bismillahInlineContainer}>
-                            <Text
-                                style={[
-                                    styles.bismillahText,
-                                    {
-                                        fontFamily: arabicFontFamily,
-                                        fontSize: settings.fontSize,
-                                        lineHeight: Math.round(settings.fontSize * 2.0),
-                                        color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.primary,
-                                    },
-                                ]}
-                            >
-                                {normalizeQuranArabicText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ')}
-                            </Text>
-                        </View>
-                    )}
-
-                    {/* Continuous Inline Mushaf Paragraph Flow (Full Juz or Single Surah) */}
-                    {(juzSections || [
-                        {
-                            surahId: surah.id,
-                            surahName: surah.name,
-                            surahArabic: surah.arabic,
-                            showBismillah: showBismillahBanner,
-                            ayahs: surah.ayahs,
-                        },
-                    ]).map((sec, secIdx) => (
-                        <View key={`mushaf-sec-${sec.surahId}-${secIdx}`} style={styles.mushafSeamlessContainer}>
-                            {juzSections && (
-                                <View
-                                    style={{
-                                        paddingVertical: 10,
-                                        marginTop: secIdx > 0 ? 14 : 0,
-                                        marginBottom: 4,
-                                        alignItems: 'center',
-                                        borderTopWidth: secIdx > 0 ? 1 : 0,
-                                        borderBottomWidth: 1,
-                                        borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,41,30,0.08)',
-                                    }}
-                                >
-                                    <Text style={{ fontSize: 16, color: colors.primary, fontFamily: fonts.bold }}>
-                                        {`${sec.surahId}. ${isUrdu ? sec.surahArabic : sec.surahName}`}
-                                    </Text>
-                                </View>
-                            )}
-                            {sec.showBismillah && !(secIdx === 0 && !juzSections) && (
-                                <View style={styles.bismillahInlineContainer}>
-                                    <Text
-                                        style={[
-                                            styles.bismillahText,
-                                            {
-                                                fontFamily: arabicFontFamily,
-                                                fontSize: settings.fontSize,
-                                                lineHeight: Math.round(settings.fontSize * 2.0),
-                                                color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.primary,
-                                            },
-                                        ]}
-                                    >
-                                        {normalizeQuranArabicText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ')}
-                                    </Text>
-                                </View>
-                            )}
-                            <Text
-                                style={[
-                                    styles.continuousMushafText,
-                                    {
-                                        fontFamily: arabicFontFamily,
-                                        fontSize: settings.fontSize,
-                                        lineHeight: Math.round(settings.fontSize * 2.25),
-                                        color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.text,
-                                        textAlign: 'center',
-                                        writingDirection: 'rtl',
-                                    },
-                                ]}
-                            >
-                                {sec.ayahs.map((item) => {
-                                    const isBookmarked = isVerseBookmarked(item.n);
-                                    return (
-                                        <React.Fragment key={`mushaf-${sec.surahId}-${item.n}`}>
-                                            <Text
-                                                style={[
-                                                    isBookmarked && {
-                                                        color: colors.primary,
-                                                        fontWeight: '400',
-                                                    },
-                                                ]}
-                                                onPress={() => handleToggleBookmark(item)}
-                                            >
-                                                {normalizeQuranArabicText(item.ar)}
-                                            </Text>
-                                            <AyahMarker
-                                                verseNumber={item.n}
-                                                arabicFontSize={settings.fontSize}
-                                                size={Math.round(settings.fontSize * 0.95)}
-                                                fontFamily={arabicFontFamily}
-                                                color={colors.primary}
-                                            />
-                                            {' '}
-                                        </React.Fragment>
-                                    );
-                                })}
-                            </Text>
-                        </View>
-                    ))}
-
-                    {renderFooter()}
-                </ScrollView>
+                    initialNumToRender={4}
+                    maxToRenderPerBatch={4}
+                    windowSize={5}
+                    ListHeaderComponent={!juzSections ? (
+                        <>
+                            <View style={styles.mushafSectionHeader}>
+                                <Text style={{ fontSize: 18, color: PAPER.accent, fontFamily: fonts.bold }}>
+                                    {headerTitleText}
+                                </Text>
+                                <Text style={{ fontSize: 12, color: PAPER.muted, fontFamily: fonts.medium, marginTop: 2 }}>
+                                    {headerSubtitleText}
+                                </Text>
+                            </View>
+                            {showBismillahBanner && renderMushafBismillah()}
+                        </>
+                    ) : undefined}
+                    ListFooterComponent={renderFooter}
+                />
             ) : (
                 <FlatList
+                    key="card"
                     ref={flatListRef}
                     data={cardListData}
                     keyExtractor={(item, idx) => `ayah-${surah.id}-${item.n}-${idx}`}
@@ -1005,11 +1068,11 @@ export default function SurahReaderScreen() {
                                             fontFamily: arabicFontFamily,
                                             fontSize: settings.fontSize,
                                             lineHeight: Math.round(settings.fontSize * 2.0),
-                                            color: arabicColor && arabicColor !== 'default' ? arabicColor : colors.primary,
+                                            color: paperTextColor(arabicColor, PAPER.accent),
                                         },
                                     ]}
                                 >
-                                    {normalizeQuranArabicText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِیْمِ')}
+                                    {QURAN_BISMILLAH}
                                 </Text>
                             </View>
                         ) : undefined
@@ -1087,7 +1150,7 @@ export default function SurahReaderScreen() {
                                         styles.modeSegmentItem,
                                         settings.viewMode === 'card' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
                                     ]}
-                                    onPress={() => handleUpdateSettings({ viewMode: 'card' })}
+                                    onPress={() => handleChangeReadingMode('card')}
                                 >
                                     <Text
                                         style={[
@@ -1104,7 +1167,7 @@ export default function SurahReaderScreen() {
                                         styles.modeSegmentItem,
                                         settings.viewMode === 'urdu_only' && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
                                     ]}
-                                    onPress={() => handleUpdateSettings({ viewMode: 'urdu_only' })}
+                                    onPress={() => handleChangeReadingMode('urdu_only')}
                                 >
                                     <Text
                                         style={[
@@ -1121,7 +1184,7 @@ export default function SurahReaderScreen() {
                                         styles.modeSegmentItem,
                                         isMushafMode && [styles.modeSegmentItemActive, { backgroundColor: colors.primary }],
                                     ]}
-                                    onPress={() => handleUpdateSettings({ viewMode: 'arabic_only' })}
+                                    onPress={() => handleChangeReadingMode('arabic_only')}
                                 >
                                     <Text
                                         style={[
@@ -1334,13 +1397,12 @@ export default function SurahReaderScreen() {
             </Modal>
 
             <WalkthroughModal
-                visible={showSpotlight}
+                {...readerSpotlight}
                 screenKey="surah_reader"
                 targetRefs={{
                     settings: readerSettingsRef,
                     bookmark: readerBookmarkRef,
                 }}
-                onClose={() => setShowSpotlight(false)}
             />
         </View>
     );
@@ -1516,8 +1578,17 @@ const styles = StyleSheet.create({
         paddingTop: 12,
         paddingBottom: 8,
     },
-    mushafSeamlessContainer: {
-        width: '100%',
+    mushafSeamlessContainer: { width: '100%' },
+    mushafSectionHeader: {
+        alignItems: 'center',
+        paddingVertical: 10,
+        marginBottom: 4,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderColor: PAPER.line,
+    },
+    mushafSectionHeaderInset: {
+        marginTop: 14,
+        borderTopWidth: StyleSheet.hairlineWidth,
     },
     mushafLineRow: {
         width: '100%',

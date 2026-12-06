@@ -9,7 +9,6 @@ import {
     Alert,
     KeyboardAvoidingView,
     ScrollView,
-    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -112,10 +111,6 @@ export default function SignUpScreen({ navigation }: any) {
                 // Freshly registered users completed pre-auth intro, ready for dashboard & walkthrough
                 await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
                 await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'true');
-                await AsyncStorage.removeItem('hasSeenWalkthrough');
-                await AsyncStorage.removeItem('hasSeenAppWalkthrough');
-                await AsyncStorage.removeItem(`hasSeenAppWalkthrough_${cleanEmail}`);
-                await AsyncStorage.setItem('shouldShowWalkthrough', 'true');
 
                 navigation.replace('MainHub', { screen: 'Tracker', params: { startWalkthrough: true } });
             } else {
@@ -138,97 +133,96 @@ export default function SignUpScreen({ navigation }: any) {
     };
 
     return (
-        <View style={styles.fullBackground}>
+        <KeyboardAvoidingView style={styles.fullBackground} behavior="padding">
             <StatusBar style="dark" />
-            <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-                <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-                    <ScrollView
-                        contentContainerStyle={{ flexGrow: 1, paddingTop: 20, paddingBottom: 48 }}
-                        keyboardShouldPersistTaps="handled"
-                        showsVerticalScrollIndicator={false}
-                    >
-                <View style={styles.headerBlock}>
-                    <Text style={styles.brandTitle}>My Deen Diary</Text>
-                    <Text style={styles.title}>Create Account</Text>
-                    <Text style={styles.subtitle}>Begin your daily habit and reflection tracker</Text>
-                </View>
-
-                {errorMessage !== '' && (
-                    <View style={styles.errorBanner}>
-                        <Ionicons name="alert-circle-outline" size={18} color={COLORS.danger} style={{ marginRight: 6 }} />
-                        <Text style={styles.errorText}>{errorMessage}</Text>
+            <SafeAreaView style={styles.container}>
+                <ScrollView
+                    style={styles.scrollView}
+                    contentContainerStyle={styles.scrollContent}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                >
+                    <View style={styles.headerBlock}>
+                        <Text style={styles.brandTitle}>My Deen Diary</Text>
+                        <Text style={styles.title}>Create Account</Text>
+                        <Text style={styles.subtitle}>Begin your daily habit and reflection tracker</Text>
                     </View>
-                )}
 
-                <View style={styles.formContainer}>
-                    <Text style={styles.label}>Full Name</Text>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Your Name"
-                        placeholderTextColor={COLORS.textPlaceholder}
-                        value={name}
-                        onChangeText={setName}
-                    />
+                    {errorMessage !== '' && (
+                        <View style={styles.errorBanner}>
+                            <Ionicons name="alert-circle-outline" size={18} color={COLORS.danger} style={{ marginRight: 6 }} />
+                            <Text style={styles.errorText}>{errorMessage}</Text>
+                        </View>
+                    )}
 
-                    <Text style={styles.label}>Email Address</Text>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="example@domain.com"
-                        placeholderTextColor={COLORS.textPlaceholder}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        value={email}
-                        onChangeText={(val) => setEmail(val.replace(/[\s,]/g, ''))}
-                    />
-
-                    <Text style={styles.label}>Password</Text>
-                    <View style={styles.passwordContainer}>
+                    <View style={styles.formContainer}>
+                        <Text style={styles.label}>Full Name</Text>
                         <TextInput
-                            style={styles.passwordInput}
-                            placeholder="Enter 6-digit password"
+                            style={styles.input}
+                            placeholder="Your Name"
                             placeholderTextColor={COLORS.textPlaceholder}
-                            secureTextEntry={!showPassword}
-                            maxLength={6}
-                            value={password}
-                            onChangeText={(val) => setPassword(val.replace(/\s/g, '').slice(0, 6))}
+                            value={name}
+                            onChangeText={setName}
                         />
-                        <TouchableOpacity
-                            style={styles.eyeBtn}
-                            onPress={() => setShowPassword(!showPassword)}
-                            activeOpacity={0.7}
-                        >
-                            <Ionicons
-                                name={showPassword ? 'eye-outline' : 'eye-off-outline'}
-                                size={20}
-                                color={COLORS.textPlaceholder}
+
+                        <Text style={styles.label}>Email Address</Text>
+                        <TextInput
+                            style={styles.input}
+                            placeholder="example@domain.com"
+                            placeholderTextColor={COLORS.textPlaceholder}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            value={email}
+                            onChangeText={(val) => setEmail(val.replace(/[\s,]/g, ''))}
+                        />
+
+                        <Text style={styles.label}>Password</Text>
+                        <View style={styles.passwordContainer}>
+                            <TextInput
+                                style={styles.passwordInput}
+                                placeholder="Enter 6-digit password"
+                                placeholderTextColor={COLORS.textPlaceholder}
+                                secureTextEntry={!showPassword}
+                                maxLength={6}
+                                value={password}
+                                onChangeText={(val) => setPassword(val.replace(/\s/g, '').slice(0, 6))}
                             />
-                        </TouchableOpacity>
-                    </View>
+                            <TouchableOpacity
+                                style={styles.eyeBtn}
+                                onPress={() => setShowPassword(!showPassword)}
+                                activeOpacity={0.7}
+                            >
+                                <Ionicons
+                                    name={showPassword ? 'eye-outline' : 'eye-off-outline'}
+                                    size={20}
+                                    color={COLORS.textPlaceholder}
+                                />
+                            </TouchableOpacity>
+                        </View>
 
-                    <TouchableOpacity
-                        style={styles.primaryBtn}
-                        onPress={handleSignup}
-                        disabled={loading}
-                        activeOpacity={0.85}
-                    >
-                        {loading ? (
-                            <ActivityIndicator color={COLORS.card} />
-                        ) : (
-                            <Text style={styles.primaryBtnText}>Sign Up</Text>
-                        )}
-                    </TouchableOpacity>
-
-                    <View style={styles.footerRow}>
-                        <Text style={styles.footerText}>Already have an account? </Text>
-                        <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-                            <Text style={styles.linkText}>Log In</Text>
+                        <TouchableOpacity
+                            style={styles.primaryBtn}
+                            onPress={handleSignup}
+                            disabled={loading}
+                            activeOpacity={0.85}
+                        >
+                            {loading ? (
+                                <ActivityIndicator color={COLORS.card} />
+                            ) : (
+                                <Text style={styles.primaryBtnText}>Sign Up</Text>
+                            )}
                         </TouchableOpacity>
+
+                        <View style={styles.footerRow}>
+                            <Text style={styles.footerText}>Already have an account? </Text>
+                            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+                                <Text style={styles.linkText}>Log In</Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
-                </View>
-                    </ScrollView>
-                </KeyboardAvoidingView>
+                </ScrollView>
             </SafeAreaView>
-        </View>
+        </KeyboardAvoidingView>
     );
 }
 
@@ -239,8 +233,15 @@ const styles = StyleSheet.create({
     },
     container: {
         flex: 1,
-        paddingHorizontal: 24,
+    },
+    scrollView: {
+        flex: 1,
+    },
+    scrollContent: {
+        flexGrow: 1,
         justifyContent: 'center',
+        paddingHorizontal: 24,
+        paddingVertical: 48,
     },
     headerBlock: {
         marginBottom: 24,

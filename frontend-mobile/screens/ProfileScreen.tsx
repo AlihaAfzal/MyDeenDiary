@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
     View,
     Text,
@@ -30,17 +30,28 @@ import { useArabic } from '../context/ArabicContext';
 import { soundHapticService, SoundPreset } from '../services/soundHapticsService';
 import { clearGuestQazaData } from '../services/qazaService';
 import {
+    DEFAULT_REMINDERS,
     loadReminderSettings,
+    saveReminderSettings,
+    parseTimeStringToHourMinute,
     syncScheduledNotifications,
     scheduleDailyCheckInReminder,
-    ReminderSetting,
 } from '../services/notificationService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
 import { clearSessionOnSignOut, getCustomHabitsStorageKey } from '../services/trackingService';
 import { getExemptDaysEnabled, setExemptDaysEnabled } from '../services/qazaService';
+import ClockTimePicker, { createClockTime, formatClockTime, parseClockTime } from '../components/ClockTimePicker';
 import WalkthroughModal from '../components/WalkthroughModal';
 import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
 import TasbeehIcon from '../components/TasbeehIcon';
+
+type ReminderEditorId = 'daily_check_in' | 'morning_azkar' | 'evening_azkar';
+
+const REMINDER_OPTIONS = [
+    { id: 'daily_check_in', icon: 'newspaper-outline', title: 'Daily Report Check-in', titleUr: 'روزانہ رپورٹ چیک اِن', presetHours: [21, 21.5, 22] },
+    { id: 'morning_azkar', icon: 'sunny-outline', title: 'Morning Azkar Reminder', titleUr: 'صبح کے اذکار کی یاد دہانی', presetHours: [5.5, 6, 7] },
+    { id: 'evening_azkar', icon: 'moon-outline', title: 'Evening Azkar Reminder', titleUr: 'شام کے اذکار کی یاد دہانی', presetHours: [17.5, 18, 19] },
+] as const;
 
 export default function ProfileScreen({ navigation }: any) {
     const { theme, setTheme, colors, isDark } = useTheme();
@@ -67,8 +78,7 @@ export default function ProfileScreen({ navigation }: any) {
     const [reminderSoundEnabled, setReminderSoundEnabled] = useState(true);
 
     // Reminders & Notification States
-    const [morningReminder, setMorningReminder] = useState<boolean>(true);
-    const [eveningReminder, setEveningReminder] = useState<boolean>(true);
+    const [azkarReminders, setAzkarReminders] = useState(DEFAULT_REMINDERS);
     const [fridayReminder, setFridayReminder] = useState<boolean>(true);
 
     // Quran & Content Settings
@@ -108,6 +118,12 @@ export default function ProfileScreen({ navigation }: any) {
     });
     const [dailyCheckInTime, setDailyCheckInTime] = useState<string>('09:30 PM');
     const [dailyCheckInEnabled, setDailyCheckInEnabled] = useState<boolean>(true);
+    const [reminderEditor, setReminderEditor] = useState<ReminderEditorId | null>(null);
+    const [reminderDraft, setReminderDraft] = useState(() => createClockTime(21, 30));
+    const [savingReminder, setSavingReminder] = useState(false);
+    const reminderSaveLock = useRef(false);
+    const reminderOption = REMINDER_OPTIONS.find(option => option.id === reminderEditor);
+    const selectedReminderTime = parseClockTime(reminderDraft);
 
     // Audio & Volume Settings
     const [audioVolume, setAudioVolume] = useState<number>(80);
@@ -190,11 +206,7 @@ export default function ProfileScreen({ navigation }: any) {
 
             // Reminders
             try {
-                const rems = await loadReminderSettings();
-                const morning = rems.find((r) => r.id === 'morning_azkar');
-                const evening = rems.find((r) => r.id === 'evening_azkar');
-                if (morning) setMorningReminder(morning.enabled);
-                if (evening) setEveningReminder(evening.enabled);
+                setAzkarReminders(await loadReminderSettings());
 
                 const fri = await AsyncStorage.getItem('fridayKahfReminderEnabled');
                 if (fri !== null) {
@@ -313,27 +325,58 @@ export default function ProfileScreen({ navigation }: any) {
         await scheduleDailyPrayerAlerts();
     };
 
-    const handleToggleDailyCheckIn = async (val: boolean) => {
-        soundHapticService.triggerFeedback();
-        setDailyCheckInEnabled(val);
-        await AsyncStorage.setItem('dailyCheckInEnabled', String(val));
-        await scheduleDailyCheckInReminder();
-    };
-
     const handleToggleExemptDays = async (val: boolean) => {
         soundHapticService.triggerFeedback();
         setEnableExemptDays(val);
         await setExemptDaysEnabled(val, email);
     };
 
-    const handleCycleCheckInTime = async () => {
+    const openReminderEditor = (id: ReminderEditorId, hour: number, minute: number) => {
         soundHapticService.triggerFeedback();
-        const POPULAR_TIMES = ['09:00 PM', '09:30 PM', '10:00 PM', '10:30 PM', '11:00 PM'];
-        const currentIdx = POPULAR_TIMES.indexOf(dailyCheckInTime);
-        const nextTime = POPULAR_TIMES[(currentIdx + 1) % POPULAR_TIMES.length];
-        setDailyCheckInTime(nextTime);
-        await AsyncStorage.setItem('dailyCheckInTime', nextTime);
-        await scheduleDailyCheckInReminder();
+        setReminderDraft(createClockTime(hour, minute));
+        setReminderEditor(id);
+    };
+
+    const updateReminder = async (id: ReminderEditorId, change: { hour: number; minute: number } | { enabled: boolean }) => {
+        if (reminderSaveLock.current) return;
+        reminderSaveLock.current = true;
+        setSavingReminder(true);
+        soundHapticService.triggerFeedback();
+        try {
+            if (id === 'daily_check_in') {
+                if ('enabled' in change) {
+                    await AsyncStorage.setItem('dailyCheckInEnabled', String(change.enabled));
+                    setDailyCheckInEnabled(change.enabled);
+                } else {
+                    const time = formatClockTime(change.hour, change.minute);
+                    await AsyncStorage.setItem('dailyCheckInTime', time);
+                    setDailyCheckInTime(time);
+                }
+            } else {
+                const currentReminders = await loadReminderSettings();
+                const existing = currentReminders.find(reminder => reminder.id === id)
+                    ?? DEFAULT_REMINDERS.find(reminder => reminder.id === id);
+                if (!existing) return;
+                const updatedReminder = { ...existing, ...change };
+                const updated = currentReminders.some(reminder => reminder.id === id)
+                    ? currentReminders.map(reminder => reminder.id === id ? updatedReminder : reminder)
+                    : [...currentReminders, updatedReminder];
+                await saveReminderSettings(updated);
+                setAzkarReminders(updated);
+                setAzkarReminders(await syncScheduledNotifications(updated, id));
+            }
+
+            if (!('enabled' in change)) setReminderEditor(current => current === id ? null : current);
+            if (id === 'daily_check_in') await scheduleDailyCheckInReminder();
+        } catch {
+            Alert.alert(
+                isUrdu ? 'یاد دہانی محفوظ نہیں ہو سکی' : 'Could not save reminder',
+                isUrdu ? 'دوبارہ کوشش کریں۔' : 'Please try again.'
+            );
+        } finally {
+            reminderSaveLock.current = false;
+            setSavingReminder(false);
+        }
     };
 
     const handleVolumeStep = async (step: number) => {
@@ -481,20 +524,6 @@ export default function ProfileScreen({ navigation }: any) {
     };
 
     // Notification Handlers
-    const handleToggleReminderItem = async (id: 'morning_azkar' | 'evening_azkar', value: boolean) => {
-        soundHapticService.triggerFeedback();
-        if (id === 'morning_azkar') setMorningReminder(value);
-        if (id === 'evening_azkar') setEveningReminder(value);
-
-        try {
-            const currentRems = await loadReminderSettings();
-            const updated = currentRems.map((r) => (r.id === id ? { ...r, enabled: value } : r));
-            await syncScheduledNotifications(updated);
-        } catch {
-            // Non-blocking
-        }
-    };
-
     const handleToggleFridayKahf = async (value: boolean) => {
         soundHapticService.triggerFeedback();
         setFridayReminder(value);
@@ -1272,59 +1301,55 @@ export default function ProfileScreen({ navigation }: any) {
 
                         <View style={[styles.hairlineDivider, { backgroundColor: colors.borderLight }]} />
 
-                        {/* Daily Report Check-in */}
-                        <View style={styles.settingRow}>
-                            <TouchableOpacity
-                                style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
-                                onPress={handleCycleCheckInTime}
-                                activeOpacity={0.7}
-                            >
-                                <View style={[styles.iconContainer, { backgroundColor: isDark ? '#143323' : '#E8F5E9' }]}>
-                                    <Ionicons name="newspaper-outline" size={19} color={colors.primary} />
-                                </View>
-                                <View style={styles.rowContent}>
-                                    <Text style={[styles.rowTitle, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
-                                        {isUrdu ? 'روزانہ رپورٹ چیک اِن' : 'Daily Report Check-in'}
-                                    </Text>
-                                    <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]} numberOfLines={1}>
-                                        {dailyCheckInEnabled
-                                            ? (isUrdu ? `ہر رات ${dailyCheckInTime} بجے (تبدیل کرنے کے لیے دبائیں)` : `Nightly review at ${dailyCheckInTime} (tap to change)`)
-                                            : (isUrdu ? 'غیر فعال' : 'Disabled')}
-                                    </Text>
-                                </View>
-                            </TouchableOpacity>
-                            <Switch
-                                value={dailyCheckInEnabled}
-                                onValueChange={handleToggleDailyCheckIn}
-                                trackColor={{ false: colors.border, true: colors.primaryLight }}
-                                thumbColor={dailyCheckInEnabled ? colors.primary : '#FFFFFF'}
-                            />
-                        </View>
+                        {REMINDER_OPTIONS.map((option) => {
+                            const reminder = azkarReminders.find(item => item.id === option.id)
+                                ?? DEFAULT_REMINDERS.find(item => item.id === option.id);
+                            const { hour, minute } = option.id === 'daily_check_in'
+                                ? parseTimeStringToHourMinute(dailyCheckInTime)
+                                : { hour: reminder?.hour ?? 0, minute: reminder?.minute ?? 0 };
+                            const enabled = option.id === 'daily_check_in' ? dailyCheckInEnabled : reminder?.enabled ?? false;
+                            const title = isUrdu ? option.titleUr : option.title;
+                            const time = formatClockTime(hour, minute);
 
-                        <View style={[styles.hairlineDivider, { backgroundColor: colors.borderLight }]} />
-
-                        {/* Morning Azkar 05:30 AM */}
-                        <View style={styles.settingRow}>
-                            <View style={[styles.iconContainer, { backgroundColor: isDark ? '#143323' : '#E8F5E9' }]}>
-                                <Ionicons name="sunny-outline" size={19} color={colors.primary} />
-                            </View>
-                            <View style={styles.rowContent}>
-                                <Text style={[styles.rowTitle, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
-                                    {isUrdu ? 'صبح کے اذکار کا الارم' : 'Morning Azkar Reminder'}
-                                </Text>
-                                <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]} numberOfLines={1}>
-                                    {morningReminder ? (isUrdu ? 'روزانہ صبح 05:30 بجے (فجر کے بعد)' : 'Daily at 05:30 AM (Fajr + 30 mins)') : (isUrdu ? 'غیر فعال' : 'Disabled')}
-                                </Text>
-                            </View>
-                            <Switch
-                                value={morningReminder}
-                                onValueChange={(val) => handleToggleReminderItem('morning_azkar', val)}
-                                trackColor={{ false: colors.border, true: colors.primaryLight }}
-                                thumbColor={morningReminder ? colors.primary : '#FFFFFF'}
-                            />
-                        </View>
-
-                        <View style={[styles.hairlineDivider, { backgroundColor: colors.borderLight }]} />
+                            return (
+                                <React.Fragment key={option.id}>
+                                    <View style={styles.settingRow}>
+                                        <TouchableOpacity
+                                            style={styles.reminderEditRow}
+                                            onPress={() => openReminderEditor(option.id, hour, minute)}
+                                            activeOpacity={0.7}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={title}
+                                            accessibilityHint={isUrdu ? 'یاد دہانی کا وقت تبدیل کریں' : 'Edit reminder time'}
+                                        >
+                                            <View style={[styles.iconContainer, { backgroundColor: isDark ? '#143323' : '#E8F5E9' }]}>
+                                                <Ionicons name={option.icon} size={19} color={colors.primary} />
+                                            </View>
+                                            <View style={styles.rowContent}>
+                                                <Text style={[styles.rowTitle, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
+                                                    {title}
+                                                </Text>
+                                                <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                                    {enabled
+                                                        ? (isUrdu ? `روزانہ ${time}` : `Daily at ${time}`)
+                                                        : (isUrdu ? `بند (${time})` : `Off (${time})`)}
+                                                </Text>
+                                            </View>
+                                            <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
+                                        </TouchableOpacity>
+                                        <Switch
+                                            value={enabled}
+                                            disabled={savingReminder}
+                                            onValueChange={value => updateReminder(option.id, { enabled: value })}
+                                            accessibilityLabel={title}
+                                            trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                            thumbColor={enabled ? colors.primary : '#FFFFFF'}
+                                        />
+                                    </View>
+                                    <View style={[styles.hairlineDivider, { backgroundColor: colors.borderLight }]} />
+                                </React.Fragment>
+                            );
+                        })}
 
                         {/* Friday Kahf Reminder */}
                         <View style={styles.settingRow}>
@@ -1539,32 +1564,14 @@ export default function ProfileScreen({ navigation }: any) {
                                     </TouchableOpacity>
                                 ))}
 
-                                {/* Live Preview Ayat */}
-                                <View style={[styles.arabicLivePreviewBox, { backgroundColor: isDark ? '#16221D' : '#F4F9F5', borderColor: colors.primary, marginTop: 12 }]}>
-                                    <Text
-                                        style={[
-                                            styles.arabicLivePreviewText,
-                                            getArabicStyle(),
-                                            { color: colors.primary, textAlign: 'center' },
-                                        ]}
-                                    >
-                                        رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ
-                                    </Text>
-                                    <Text
-                                        style={[
-                                            styles.previewTranslationText,
-                                            { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false },
-                                            isUrdu && getUrduStyle({ isMultiLine: true, tightPadding: true }),
-                                            isUrdu && { color: colors.secondaryText, textAlign: 'center' },
-                                        ]}
-                                    >
-                                        {isUrdu
-                                            ? (urduEdition === 'kanzuliman'
-                                                ? 'اے ہمارے رب! ہمیں دنیا میں بھلائی دے اور آخرت میں بھلائی دے اور ہمیں دوزخ کے عذاب سے بچا۔'
-                                                : 'اے ہمارے رب! ہمیں دنیا میں بھی بھلائی عطا فرما اور آخرت میں بھی بھلائی عطا فرما اور ہمیں آگ کے عذاب سے بچا۔')
-                                            : '"Our Lord, give us in this world that which is good and in the Hereafter that which is good and protect us from the punishment of the Fire."'}
-                                    </Text>
-                                </View>
+                                <Text
+                                    style={[
+                                        getUrduStyle({ isMultiLine: true, tightPadding: true }),
+                                        { color: colors.text, textAlign: 'right', writingDirection: 'rtl', marginTop: 12 },
+                                    ]}
+                                >
+                                    {urduEdition === 'kanzuliman' ? 'اے ہمارے رب! ہمیں دنیا میں بھلائی دے اور آخرت میں بھلائی دے اور ہمیں دوزخ کے عذاب سے بچا۔' : 'اے ہمارے رب! ہمیں دنیا میں بھی بھلائی عطا فرما اور آخرت میں بھی بھلائی عطا فرما اور ہمیں آگ کے عذاب سے بچا۔'}
+                                </Text>
                             </View>
                         )}
                     </View>
@@ -1764,19 +1771,8 @@ export default function ProfileScreen({ navigation }: any) {
                         {/* App Walkthrough Guide */}
                         <TouchableOpacity
                             style={styles.settingRow}
-                            onPress={async () => {
+                            onPress={() => {
                                 soundHapticService.triggerFeedback();
-                                try {
-                                    const email = (await AsyncStorage.getItem('userEmail')) || '';
-                                    const emailKey = email.trim().toLowerCase() || 'guest';
-                                    const screens = ['home', 'quran', 'qaza', 'monthly', 'surah_reader', 'progress', 'azkar', 'tasbeeh'];
-                                    await AsyncStorage.multiRemove([
-                                        ...screens.map((s) => `hasSeenSpotlight_${s}_${emailKey}`),
-                                        'hasSeenSpotlight_surah_reader',
-                                    ]);
-                                } catch {
-                                    // Non-blocking fallback
-                                }
                                 navigation.navigate('Tracker', { startWalkthrough: true });
                             }}
                             activeOpacity={0.7}
@@ -2068,11 +2064,89 @@ export default function ProfileScreen({ navigation }: any) {
                     </KeyboardAvoidingView>
                 </Modal>
 
+                <Modal
+                    visible={reminderOption !== undefined}
+                    animationType="slide"
+                    transparent
+                    onRequestClose={() => setReminderEditor(null)}
+                >
+                    <KeyboardAvoidingView behavior="padding" style={styles.actionSheetOverlay}>
+                        <SafeAreaView
+                            edges={['bottom']}
+                            style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border, maxHeight: '90%' }]}
+                        >
+                            <View style={[styles.sheetGrabHandle, { backgroundColor: colors.border }]} />
+                            <View style={styles.sheetHeaderRow}>
+                                <Text style={[styles.actionSheetTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? reminderOption?.titleUr : reminderOption?.title}
+                                </Text>
+                                <TouchableOpacity
+                                    style={styles.sheetCloseBtn}
+                                    onPress={() => setReminderEditor(null)}
+                                    accessibilityLabel={isUrdu ? 'بند کریں' : 'Close'}
+                                >
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
+                            </View>
+                            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                                <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'مجوزہ اوقات' : 'Suggested times'}
+                                </Text>
+                                <View style={styles.optionPillGrid}>
+                                    {reminderOption?.presetHours.map((value) => {
+                                        const hour = Math.floor(value);
+                                        const minute = value % 1 ? 30 : 0;
+                                        const selected = selectedReminderTime?.hour === hour && selectedReminderTime.minute === minute;
+                                        return (
+                                            <TouchableOpacity
+                                                key={value}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ selected }}
+                                                style={[styles.optionPill, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.background }]}
+                                                onPress={() => setReminderDraft(createClockTime(hour, minute))}
+                                            >
+                                                <Text style={[styles.optionPillText, { color: selected ? colors.primary : colors.text, fontFamily: fonts.semiBold }]}>
+                                                    {formatClockTime(hour, minute)}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+
+                                {reminderOption && <ClockTimePicker value={reminderDraft} onChange={setReminderDraft} />}
+
+                                <TouchableOpacity
+                                    style={[styles.updateBtn, { backgroundColor: colors.primary, opacity: selectedReminderTime && !savingReminder ? 1 : 0.5 }]}
+                                    disabled={!selectedReminderTime || savingReminder}
+                                    onPress={() => {
+                                        if (reminderEditor && selectedReminderTime) {
+                                            void updateReminder(reminderEditor, selectedReminderTime);
+                                        }
+                                    }}
+                                >
+                                    <Text style={[styles.updateBtnText, { fontFamily: fonts.bold }]}>
+                                        {isUrdu ? 'وقت محفوظ کریں' : 'Save time'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </ScrollView>
+                        </SafeAreaView>
+                    </KeyboardAvoidingView>
+                </Modal>
+
                 {/* Photo Preview Modal */}
-                <Modal visible={imagePreviewModal} animationType="fade" transparent={true}>
-                    <View style={styles.photoModalOverlay}>
-                        <View style={[styles.photoModalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                            <Text style={[styles.photoModalTitle, { color: colors.primary, fontFamily: fonts.bold }]}>
+                <Modal
+                    visible={imagePreviewModal}
+                    animationType="slide"
+                    transparent
+                    onRequestClose={() => {
+                        setImagePreviewModal(false);
+                        setTempSelectedImage(null);
+                    }}
+                >
+                    <View style={styles.actionSheetOverlay}>
+                        <SafeAreaView edges={['bottom']} style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            <View style={[styles.sheetGrabHandle, { backgroundColor: colors.border }]} />
+                            <Text style={[styles.actionSheetTitle, { color: colors.text, fontFamily: fonts.bold }]}>
                                 {isUrdu ? 'پروفائل تصویر پیش منظر' : 'Profile Picture Preview'}
                             </Text>
                             <Text style={[styles.photoModalSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
@@ -2108,152 +2182,160 @@ export default function ProfileScreen({ navigation }: any) {
                                     </Text>
                                 </TouchableOpacity>
                             </View>
-                        </View>
+                        </SafeAreaView>
                     </View>
                 </Modal>
 
                 {/* Monthly History Modal */}
-                <Modal visible={historyModalVisible} animationType="slide" transparent={false}>
-                    <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-                        <View style={styles.modalHeader}>
-                            <Text style={[styles.modalTitle, { color: colors.primary, fontFamily: fonts.bold }]}>
-                                {t('monthlyMatrixTitle')}
-                            </Text>
-                            <TouchableOpacity onPress={() => setHistoryModalVisible(false)}>
-                                <Ionicons name="close-circle" size={28} color={colors.textPlaceholder} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <View style={[styles.pickerSection, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                            <Text style={[styles.pickerLabel, { color: colors.text, fontFamily: fonts.bold }]}>
-                                {isUrdu ? 'سال منتخب کریں:' : 'Select Year:'}
-                            </Text>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillRow}>
-                                {years.map((y) => (
-                                    <TouchableOpacity
-                                        key={y}
-                                        style={[
-                                            styles.yearPill,
-                                            { backgroundColor: colors.background, borderColor: colors.border },
-                                            selectedYear === y && { backgroundColor: colors.primary, borderColor: colors.primary },
-                                        ]}
-                                        onPress={() => setSelectedYear(y)}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.pillText,
-                                                { color: selectedYear === y ? '#FFFFFF' : colors.text, fontFamily: fonts.semiBold },
-                                            ]}
-                                        >
-                                            {y}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-
-                            <Text style={[styles.pickerLabel, { color: colors.text, fontFamily: fonts.bold, marginTop: 8 }]}>
-                                {isUrdu ? 'مہینہ منتخب کریں:' : 'Select Month:'}
-                            </Text>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillRow}>
-                                {months.map((m, idx) => (
-                                    <TouchableOpacity
-                                        key={m}
-                                        style={[
-                                            styles.monthPill,
-                                            { backgroundColor: colors.background, borderColor: colors.border },
-                                            selectedMonth === idx && { backgroundColor: colors.primary, borderColor: colors.primary },
-                                        ]}
-                                        onPress={() => setSelectedMonth(idx)}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.pillText,
-                                                { color: selectedMonth === idx ? '#FFFFFF' : colors.text, fontFamily: fonts.semiBold },
-                                            ]}
-                                        >
-                                            {m}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
-                        </View>
-
-                        <Text style={[styles.previewTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-                            {months[selectedMonth]} {selectedYear} ({daysCount} {isUrdu ? 'ایام' : 'Days'})
-                        </Text>
-
-                        {fetchingHistory ? (
-                            <View style={styles.loaderArea}>
-                                <ActivityIndicator size="large" color={colors.primary} />
+                <Modal
+                    visible={historyModalVisible}
+                    animationType="slide"
+                    transparent
+                    onRequestClose={() => setHistoryModalVisible(false)}
+                >
+                    <View style={styles.actionSheetOverlay}>
+                        <SafeAreaView edges={['bottom']} style={[styles.actionSheetContainer, styles.historySheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            <View style={[styles.sheetGrabHandle, { backgroundColor: colors.border }]} />
+                            <View style={styles.sheetHeaderRow}>
+                                <Text style={[styles.actionSheetTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {t('monthlyMatrixTitle')}
+                                </Text>
+                                <TouchableOpacity onPress={() => setHistoryModalVisible(false)}>
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
                             </View>
-                        ) : (
-                            <View style={[styles.gridContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                                <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-                                    <View>
-                                        <View style={[styles.tableHeaderRow, { backgroundColor: colors.primary }]}>
-                                            <View style={styles.habitHeaderCell}>
-                                                <Text style={[styles.headerCellText, { fontFamily: fonts.bold }]}>
-                                                    {isUrdu ? 'نماز / معمول' : 'HABIT / SALAH'}
-                                                </Text>
-                                            </View>
-                                            {daysInMonth.map((d) => (
-                                                <View key={d} style={styles.dayHeaderCell}>
-                                                    <Text style={[styles.dayText, { color: colors.gold, fontFamily: fonts.bold }]}>{d}</Text>
-                                                </View>
-                                            ))}
-                                        </View>
 
-                                        <ScrollView showsVerticalScrollIndicator={false}>
-                                            {historyHabits.map((habit) => (
-                                                <View key={habit.id} style={[styles.tableBodyRow, { borderBottomColor: colors.border }]}>
-                                                    <View style={[styles.habitBodyCell, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
-                                                        <Text style={[styles.habitNameText, { color: colors.text, fontFamily: fonts.bold }]} numberOfLines={1}>
-                                                            {habit.name}
-                                                        </Text>
-                                                    </View>
-                                                    {daysInMonth.map((d) => (
-                                                        <View key={d} style={[styles.matrixCell, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
-                                                            {historyMatrix[`${habit.id}_${d}`] && (
-                                                                <Ionicons
-                                                                    name="checkmark"
-                                                                    size={14}
-                                                                    color={colors.primary}
-                                                                />
-                                                            )}
-                                                        </View>
-                                                    ))}
-                                                </View>
-                                            ))}
-                                        </ScrollView>
-                                    </View>
+                            <View style={[styles.pickerSection, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                <Text style={[styles.pickerLabel, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'سال منتخب کریں:' : 'Select Year:'}
+                                </Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillRow}>
+                                    {years.map((y) => (
+                                        <TouchableOpacity
+                                            key={y}
+                                            style={[
+                                                styles.yearPill,
+                                                { backgroundColor: colors.background, borderColor: colors.border },
+                                                selectedYear === y && { backgroundColor: colors.primary, borderColor: colors.primary },
+                                            ]}
+                                            onPress={() => setSelectedYear(y)}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.pillText,
+                                                    { color: selectedYear === y ? '#FFFFFF' : colors.text, fontFamily: fonts.semiBold },
+                                                ]}
+                                            >
+                                                {y}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+
+                                <Text style={[styles.pickerLabel, { color: colors.text, fontFamily: fonts.bold, marginTop: 8 }]}>
+                                    {isUrdu ? 'مہینہ منتخب کریں:' : 'Select Month:'}
+                                </Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillRow}>
+                                    {months.map((m, idx) => (
+                                        <TouchableOpacity
+                                            key={m}
+                                            style={[
+                                                styles.monthPill,
+                                                { backgroundColor: colors.background, borderColor: colors.border },
+                                                selectedMonth === idx && { backgroundColor: colors.primary, borderColor: colors.primary },
+                                            ]}
+                                            onPress={() => setSelectedMonth(idx)}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.pillText,
+                                                    { color: selectedMonth === idx ? '#FFFFFF' : colors.text, fontFamily: fonts.semiBold },
+                                                ]}
+                                            >
+                                                {m}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
                                 </ScrollView>
                             </View>
-                        )}
 
-                        <View style={styles.modalActionRow}>
-                            <TouchableOpacity
-                                style={[styles.exportBtn, { backgroundColor: colors.primary }]}
-                                onPress={handleExportMonthlyPDF}
-                                disabled={generatingReport}
-                            >
-                                {generatingReport ? (
-                                    <ActivityIndicator color="#FFFFFF" />
-                                ) : (
-                                    <>
-                                        <Ionicons
-                                            name="share-social-outline"
-                                            size={20}
-                                            color="#FFFFFF"
-                                            style={{ marginRight: 8 }}
-                                        />
-                                        <Text style={[styles.exportBtnText, { fontFamily: fonts.bold }]}>
-                                            {t('exportPdf')}
-                                        </Text>
-                                    </>
-                                )}
-                            </TouchableOpacity>
-                        </View>
-                    </SafeAreaView>
+                            <Text style={[styles.previewTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                                {months[selectedMonth]} {selectedYear} ({daysCount} {isUrdu ? 'ایام' : 'Days'})
+                            </Text>
+
+                            {fetchingHistory ? (
+                                <View style={styles.loaderArea}>
+                                    <ActivityIndicator size="large" color={colors.primary} />
+                                </View>
+                            ) : (
+                                <View style={[styles.gridContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                    <ScrollView horizontal showsHorizontalScrollIndicator={true}>
+                                        <View>
+                                            <View style={[styles.tableHeaderRow, { backgroundColor: colors.primary }]}>
+                                                <View style={styles.habitHeaderCell}>
+                                                    <Text style={[styles.headerCellText, { fontFamily: fonts.bold }]}>
+                                                        {isUrdu ? 'نماز / معمول' : 'HABIT / SALAH'}
+                                                    </Text>
+                                                </View>
+                                                {daysInMonth.map((d) => (
+                                                    <View key={d} style={styles.dayHeaderCell}>
+                                                        <Text style={[styles.dayText, { color: colors.gold, fontFamily: fonts.bold }]}>{d}</Text>
+                                                    </View>
+                                                ))}
+                                            </View>
+
+                                            <ScrollView showsVerticalScrollIndicator={false}>
+                                                {historyHabits.map((habit) => (
+                                                    <View key={habit.id} style={[styles.tableBodyRow, { borderBottomColor: colors.border }]}>
+                                                        <View style={[styles.habitBodyCell, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
+                                                            <Text style={[styles.habitNameText, { color: colors.text, fontFamily: fonts.bold }]} numberOfLines={1}>
+                                                                {habit.name}
+                                                            </Text>
+                                                        </View>
+                                                        {daysInMonth.map((d) => (
+                                                            <View key={d} style={[styles.matrixCell, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
+                                                                {historyMatrix[`${habit.id}_${d}`] && (
+                                                                    <Ionicons
+                                                                        name="checkmark"
+                                                                        size={14}
+                                                                        color={colors.primary}
+                                                                    />
+                                                                )}
+                                                            </View>
+                                                        ))}
+                                                    </View>
+                                                ))}
+                                            </ScrollView>
+                                        </View>
+                                    </ScrollView>
+                                </View>
+                            )}
+
+                            <View style={styles.modalActionRow}>
+                                <TouchableOpacity
+                                    style={[styles.exportBtn, { backgroundColor: colors.primary }]}
+                                    onPress={handleExportMonthlyPDF}
+                                    disabled={generatingReport}
+                                >
+                                    {generatingReport ? (
+                                        <ActivityIndicator color="#FFFFFF" />
+                                    ) : (
+                                        <>
+                                            <Ionicons
+                                                name="share-social-outline"
+                                                size={20}
+                                                color="#FFFFFF"
+                                                style={{ marginRight: 8 }}
+                                            />
+                                            <Text style={[styles.exportBtnText, { fontFamily: fonts.bold }]}>
+                                                {t('exportPdf')}
+                                            </Text>
+                                        </>
+                                    )}
+                                </TouchableOpacity>
+                            </View>
+                        </SafeAreaView>
+                    </View>
                 </Modal>
 
                 {/* Security & Password Modal */}
@@ -2464,7 +2546,11 @@ export default function ProfileScreen({ navigation }: any) {
                                 <Text style={[styles.aboutDialogBody, { color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 4, lineHeight: 20 }]}>
                                     {isUrdu
                                         ? 'قرآن پاک کا مستند متن اور ترتیل تنزیل پروجیکٹ اور مجمع الملک فہد لطباعۃ المصحف الشریف (KFGQPC) سے ماخوذ ہے۔ اردو تراجم مولانا فتح محمد جالندھری اور امام احمد رضا خان بریلوی کے تصدیق شدہ مسودوں پر مبنی ہیں۔'
-                                        : 'Quranic text and authentic recitation datasets are sourced from the Tanzil Project and the King Fahd Complex for the Printing of the Holy Quran (KFGQPC). Urdu translations follow verified classical manuscripts.'}
+                                        : 'Arabic Quran text: Tanzil Project (tanzil.net). Recitation datasets also draw from the King Fahd Complex for the Printing of the Holy Quran (KFGQPC). Urdu translations follow verified classical manuscripts.'}
+                                </Text>
+
+                                <Text style={[styles.aboutDialogBody, { color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 4 }]}>
+                                    https://tanzil.net
                                 </Text>
 
                                 <View style={[styles.divider, { backgroundColor: colors.borderLight, marginVertical: 12 }]} />
@@ -2843,11 +2929,6 @@ const styles = StyleSheet.create({
     arabicLivePreviewText: {
         marginBottom: 8,
     },
-    previewTranslationText: {
-        fontSize: 12,
-        lineHeight: 18,
-        textAlign: 'center',
-    },
 
     fontsSettingsBtn: {
         flexDirection: 'row',
@@ -3023,6 +3104,7 @@ const styles = StyleSheet.create({
     sheetCloseBtn: {
         padding: 4,
     },
+    reminderEditRow: { flex: 1, flexDirection: 'row', alignItems: 'center', marginRight: 8 },
     actionSheetOverlay: {
         flex: 1,
         backgroundColor: 'rgba(0,0,0,0.5)',
@@ -3059,26 +3141,12 @@ const styles = StyleSheet.create({
         fontSize: 15,
     },
 
-    photoModalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 25,
-    },
-    photoModalCard: {
-        width: '100%',
-        borderRadius: 16,
-        padding: 22,
-        alignItems: 'center',
-        borderWidth: 1,
-    },
-    photoModalTitle: { fontSize: 18 },
     photoModalSub: { fontSize: 12, marginTop: 4, marginBottom: 16 },
     previewImageRound: {
         width: 140,
         height: 140,
         borderRadius: 70,
+        alignSelf: 'center',
         borderWidth: 3,
         marginBottom: 20,
     },
@@ -3100,9 +3168,7 @@ const styles = StyleSheet.create({
     },
     applyPhotoBtnText: { color: '#FFFFFF', fontSize: 14 },
 
-    modalContainer: { flex: 1, paddingHorizontal: 15, paddingTop: 10 },
-    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-    modalTitle: { fontSize: 20 },
+    historySheet: { height: '90%' },
     pickerSection: {
         padding: 12,
         borderRadius: 12,

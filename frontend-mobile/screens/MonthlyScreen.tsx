@@ -54,7 +54,8 @@ export default function MonthlyScreen({ navigation }: any) {
 
     const [selectedYear, setSelectedYear] = useState<number>(currentYear);
     const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const loadedMatrixKey = useRef<string | null>(null);
     const [exportModalVisible, setExportModalVisible] = useState(false);
     const [exportingType, setExportingType] = useState<'pdf' | 'image' | 'gallery' | null>(null);
 
@@ -96,6 +97,7 @@ export default function MonthlyScreen({ navigation }: any) {
     ];
 
     const months = isUrdu ? MONTHS_UR : MONTHS_EN;
+    const selectedMonthStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`;
     const year = selectedYear;
     const daysCount = new Date(year, selectedMonth + 1, 0).getDate();
     const daysInMonth = Array.from({ length: daysCount }, (_, i) => i + 1);
@@ -127,65 +129,66 @@ export default function MonthlyScreen({ navigation }: any) {
         }
     }, [selectedYear, selectedMonth]);
 
-    const fetchMatrixAndHabits = async () => {
-        setLoading(true);
+    const fetchMatrixAndHabits = async (signal?: AbortSignal) => {
         const email = await AsyncStorage.getItem('userEmail');
+        if (signal?.aborted) return;
+
+        const specificKey = getMonthlyMatrixStorageKey(email, selectedMonthStr);
+        const currentMonthSelected = selectedYear === currentYear && selectedMonth === currentMonth;
+        const currentMatrixKey = getMonthlyMatrixStorageKey(email);
+        const todayPrayersKey = getTodayPrayersStorageKey(email, todayDateStr);
+        const todayAzkarKey = getTodayAzkarStorageKey(email, todayDateStr);
+        const signupKey = `userCreatedAt_${getEmailKey(email)}`;
+        const habitsKey = getCustomHabitsStorageKey(email);
+        const exemptKey = getExemptDatesKey(email);
+        const isGuest = getEmailKey(email) === 'guest';
+        setLoading(loadedMatrixKey.current !== specificKey);
+
+        const remoteMatrix = email
+            ? fetch(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}?month_str=${selectedMonthStr}`, { signal })
+                  .then(async response => response.ok ? (await response.json()).matrix : null)
+                  .catch(() => null)
+            : Promise.resolve(null);
+
+        const cache = Object.fromEntries(await AsyncStorage.multiGet([
+            'userName', signupKey, 'userCreatedAt', habitsKey, exemptKey, specificKey,
+            ...(isGuest ? ['userCustomHabits'] : []),
+            ...(currentMonthSelected ? [currentMatrixKey, todayPrayersKey, todayAzkarKey] : []),
+        ]).catch(() => []));
+
+        if (signal?.aborted) return;
+
         if (email) setUserEmail(email);
-
-        const name = await AsyncStorage.getItem('userName');
-        if (name) setUserName(name);
-
-        const savedSignup = (await AsyncStorage.getItem(`userCreatedAt_${getEmailKey(email)}`)) || (await AsyncStorage.getItem('userCreatedAt'));
+        if (cache.userName) setUserName(cache.userName);
+        const savedSignup = cache[signupKey] || cache.userCreatedAt;
         if (savedSignup) setSignupDateStr(savedSignup.split('T')[0]);
 
         try {
-            const rawExempt = await AsyncStorage.getItem(getExemptDatesKey(email));
-            if (rawExempt) {
-                setExemptDatesMap(JSON.parse(rawExempt));
-            } else {
-                setExemptDatesMap({});
-            }
+            setExemptDatesMap(JSON.parse(cache[exemptKey] ?? '{}'));
         } catch {
             setExemptDatesMap({});
         }
 
-        const habitsKey = getCustomHabitsStorageKey(email);
-        let savedCustom = await AsyncStorage.getItem(habitsKey);
-        if (!savedCustom && getEmailKey(email) === 'guest') {
-            savedCustom = await AsyncStorage.getItem('userCustomHabits');
-        }
-        if (savedCustom) {
-            try {
-                const parsed = JSON.parse(savedCustom);
-                const customMapped = parsed.map((h: any) => ({ id: h.id, key: h.name }));
-                setHabits([...defaultHabits, ...customMapped]);
-            } catch {
-                // Ignore parse error
-            }
+        const savedCustom = cache[habitsKey] || (isGuest ? cache.userCustomHabits : null);
+        try {
+            const parsed = JSON.parse(savedCustom ?? '[]');
+            const customMapped = parsed.map((h: any) => ({ id: h.id, key: h.name }));
+            setHabits([...defaultHabits, ...customMapped]);
+        } catch {
+            setHabits(defaultHabits);
         }
 
-        const monthKey = `${selectedYear}_${String(selectedMonth + 1).padStart(2, '0')}`;
-        const specificKey = `userMonthlyMatrix_${getEmailKey(email)}_${monthKey}`;
-
-        // 1. Instantly read local matrix from AsyncStorage for this specific month & year
         let localMatrix: Record<string, boolean> = {};
-        const cachedRaw = await AsyncStorage.getItem(specificKey);
+        const cachedRaw = cache[specificKey] ?? (currentMonthSelected ? cache[currentMatrixKey] : null);
         if (cachedRaw) {
             try {
                 localMatrix = JSON.parse(cachedRaw) || {};
             } catch {}
-        } else if (selectedYear === currentYear && selectedMonth === currentMonth) {
-            const defaultRaw = await AsyncStorage.getItem(getMonthlyMatrixStorageKey(email));
-            if (defaultRaw) {
-                try {
-                    localMatrix = JSON.parse(defaultRaw) || {};
-                } catch {}
-            }
         }
 
         // 2. Also overlay today's prayers and azkar from local storage if current month & year
-        if (selectedYear === currentYear && selectedMonth === currentMonth) {
-            const todayPrayersRaw = await AsyncStorage.getItem(getTodayPrayersStorageKey(email, todayDateStr));
+        if (currentMonthSelected) {
+            const todayPrayersRaw = cache[todayPrayersKey];
             if (todayPrayersRaw) {
                 try {
                     const todayPrayers = JSON.parse(todayPrayersRaw);
@@ -195,7 +198,7 @@ export default function MonthlyScreen({ navigation }: any) {
                 } catch {}
             }
 
-            const todayAzkarRaw = await AsyncStorage.getItem(getTodayAzkarStorageKey(email, todayDateStr));
+            const todayAzkarRaw = cache[todayAzkarKey];
             if (todayAzkarRaw) {
                 try {
                     const todayAzkar = JSON.parse(todayAzkarRaw);
@@ -210,27 +213,26 @@ export default function MonthlyScreen({ navigation }: any) {
         }
 
         // Render immediately with local state
+        if (signal?.aborted) return;
+        loadedMatrixKey.current = specificKey;
         setMatrixData(localMatrix);
         setLoading(false);
 
         // Auto-sync post-install unprayed days directly to Qaza App-Tracked Missed count
-        try {
-            await syncMonthMissedPrayersToQaza(localMatrix, selectedYear, selectedMonth, email);
-        } catch {}
+        const localSync = syncMonthMissedPrayersToQaza(localMatrix, selectedYear, selectedMonth, email).catch(() => {});
 
         // 3. Cloud background fetch to sync remote matrix for this month
         if (email) {
             try {
-                const url = `${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}?month_str=${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`;
-                const response = await fetch(url);
-                const data = await response.json();
-                if (response.ok && data.matrix) {
-                    const mergedMatrix = { ...data.matrix, ...localMatrix };
+                const cloudMatrix = await remoteMatrix;
+                if (!signal?.aborted && cloudMatrix) {
+                    const mergedMatrix = { ...cloudMatrix, ...localMatrix };
                     setMatrixData(mergedMatrix);
                     await AsyncStorage.setItem(specificKey, JSON.stringify(mergedMatrix));
                     if (selectedYear === currentYear && selectedMonth === currentMonth) {
                         await AsyncStorage.setItem(getMonthlyMatrixStorageKey(email), JSON.stringify(mergedMatrix));
                     }
+                    await localSync;
                     try {
                         await syncMonthMissedPrayersToQaza(mergedMatrix, selectedYear, selectedMonth, email);
                     } catch {}
@@ -239,11 +241,13 @@ export default function MonthlyScreen({ navigation }: any) {
                 // Non-blocking fallback
             }
         }
+        await localSync;
     };
 
     useFocusEffect(
         useCallback(() => {
-            fetchMatrixAndHabits();
+            const controller = new AbortController();
+            fetchMatrixAndHabits(controller.signal);
 
             // Check first-time spotlight for Monthly Log screen scoped per user
             AsyncStorage.getItem('userEmail').then(async (email) => {
@@ -260,6 +264,7 @@ export default function MonthlyScreen({ navigation }: any) {
                     // Non-blocking
                 }
             });
+            return () => controller.abort();
         }, [selectedYear, selectedMonth])
     );
 
@@ -309,8 +314,7 @@ export default function MonthlyScreen({ navigation }: any) {
         setMatrixData(updatedMatrix);
 
         const email = await AsyncStorage.getItem('userEmail');
-        const monthKey = `${selectedYear}_${String(selectedMonth + 1).padStart(2, '0')}`;
-        const specificKey = `userMonthlyMatrix_${getEmailKey(email)}_${monthKey}`;
+        const specificKey = getMonthlyMatrixStorageKey(email, selectedMonthStr);
 
         // 2. Persist to monthly matrix cache
         await AsyncStorage.setItem(specificKey, JSON.stringify(updatedMatrix)).catch(() => {});
@@ -386,8 +390,7 @@ export default function MonthlyScreen({ navigation }: any) {
 
     const isFutureDay = (day: number) => {
         const cellDateStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const todayStr = getLocalDateStr();
-        return cellDateStr > todayStr;
+        return cellDateStr > todayDateStr;
     };
 
     const getRowStats = (habitId: string) => {
@@ -426,7 +429,12 @@ export default function MonthlyScreen({ navigation }: any) {
         totalMissedCount += stats.missed;
     });
     const prayerCompletionPercentage = totalExpectedPrayers > 0 ? (totalPrayedCount / totalExpectedPrayers) * 100 : 0;
-    const hasRecordsInMonth = totalPrayedCount > 0;
+    const isMarkedMissed = (prayerId: string, day: number) =>
+        matrixData[`${prayerId}_review_missed_${day}`] === true ||
+        (`${selectedMonthStr}-${String(day).padStart(2, '0')}` < todayDateStr && matrixData[`${prayerId}_${day}`] === false);
+    const hasRecordsInMonth = totalPrayedCount > 0 || prayerIds.some(prayerId =>
+        daysInMonth.some(day => !isBeforeSignup(day) && !isFutureDay(day) && isMarkedMissed(prayerId, day))
+    );
 
     const buildMonthlyHtml = () => {
         let rowsHtml = '';
@@ -921,7 +929,7 @@ export default function MonthlyScreen({ navigation }: any) {
 
                     {loading ? (
                         <View style={styles.loaderContainer}>
-                            <ActivityIndicator size="large" color={colors.primary} />
+                            <ActivityIndicator size="small" color={colors.primary} />
                         </View>
                     ) : (
                         <View ref={gridTargetRef} style={[styles.spreadsheetContainer, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
@@ -966,8 +974,9 @@ export default function MonthlyScreen({ navigation }: any) {
                                                     const isExempt = !!matrixData[`${habit.id}_exempt_${day}`] || (exemptDatesMap[cellDateStr]?.includes(habit.id) ?? false);
                                                     const beforeReg = isBeforeSignup(day);
                                                     const future = isFutureDay(day);
+                                                    const missed = !isChecked && prayerIds.includes(habit.id) && isMarkedMissed(habit.id, day);
                                                     return (
-                                                        <TouchableOpacity
+                                                        <Pressable
                                                             key={day}
                                                             style={[
                                                                 styles.matrixDataCell,
@@ -977,7 +986,6 @@ export default function MonthlyScreen({ navigation }: any) {
                                                             ]}
                                                             onPress={() => !beforeReg && !future && toggleMatrixCell(habit.id, day)}
                                                             disabled={beforeReg || future}
-                                                            activeOpacity={0.7}
                                                         >
                                                             {isExempt ? (
                                                                 <View style={[styles.exemptMarkerDot, { borderColor: '#8B5CF6' }]} />
@@ -985,8 +993,12 @@ export default function MonthlyScreen({ navigation }: any) {
                                                                 <Ionicons name="checkmark" size={14} color={colors.primary} />
                                                             ) : beforeReg || future ? (
                                                                 <Text style={{ color: colors.secondaryText, fontSize: 13, fontFamily: fonts.medium }}>-</Text>
+                                                            ) : missed ? (
+                                                                <Ionicons name="close" size={13} color={colors.danger} accessibilityLabel={isUrdu ? '???' : 'Missed'} />
+                                                            ) : missed ? (
+                                                                <Ionicons name="close" size={13} color={colors.danger} accessibilityLabel={isUrdu ? '???' : 'Missed'} />
                                                             ) : null}
-                                                        </TouchableOpacity>
+                                                        </Pressable>
                                                     );
                                                 })}
                                                 <View style={[styles.metricBodyCell, { borderRightColor: colors.border, backgroundColor: colors.background }]}>
@@ -1148,7 +1160,7 @@ export default function MonthlyScreen({ navigation }: any) {
                 animationType="slide"
                 onRequestClose={() => setExportModalVisible(false)}
             >
-                <View style={styles.modalBackdrop}>
+                {exportModalVisible && <View style={styles.modalBackdrop}>
                     <TouchableOpacity
                         style={StyleSheet.absoluteFill}
                         activeOpacity={1}
@@ -1542,7 +1554,7 @@ export default function MonthlyScreen({ navigation }: any) {
                             </View>
                         </ScrollView>
                     </View>
-                </View>
+                </View>}
             </Modal>
 
             {/* Add Custom Habit Modal Sheet */}
@@ -1736,7 +1748,7 @@ const styles = StyleSheet.create({
     monthPillScroll: { marginTop: 10 },
     monthPill: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 14, marginRight: 6 },
     monthPillText: { fontSize: 12 },
-    loaderContainer: { height: 240, justifyContent: 'center', alignItems: 'center' },
+    loaderContainer: { height: 80, justifyContent: 'center', alignItems: 'center' },
     spreadsheetContainer: {
         borderRadius: 12,
         borderWidth: 1,

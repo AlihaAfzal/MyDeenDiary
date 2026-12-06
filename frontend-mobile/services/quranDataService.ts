@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import quranMetaRaw from '../assets/Quran/surah_metadata.json';
-import { getSurahDetailFromLoader, clearSurahCache, normalizeQuranArabicText } from './surahLoaderService';
-export { normalizeQuranArabicText };
+import { getSurahDetailFromLoader, clearSurahCache } from './surahLoaderService';
+
+export const QURAN_BISMILLAH = getSurahDetailFromLoader(1)!.ayahs[0].ar;
 
 export interface SurahSummary {
     id: number;
@@ -113,6 +114,8 @@ export interface QuranBookmarkItem {
 }
 
 const STORAGE_KEY_SETTINGS = '@quran_reader_settings';
+const STORAGE_KEY_READING_MODE = '@quran_reader_view_mode';
+let readingModeWrite = Promise.resolve();
 const STORAGE_KEY_LAST_READ = '@quran_last_read';
 const STORAGE_KEY_LAST_SURAH = '@quran_last_read_surah';
 const STORAGE_KEY_LAST_JUZ = '@quran_last_read_juz';
@@ -160,19 +163,31 @@ export function getSurahDetail(surahNumber: number): SurahDetail | null {
  * Load saved reader settings from AsyncStorage with fallback to defaults.
  */
 export async function getQuranSettings(): Promise<QuranReaderSettings> {
+    const settings = { ...DEFAULT_QURAN_SETTINGS };
     try {
-        const stored = await AsyncStorage.getItem(STORAGE_KEY_SETTINGS);
-        if (stored) {
-            const parsed = JSON.parse(stored);
-            return {
-                ...DEFAULT_QURAN_SETTINGS,
-                ...parsed,
-            };
+        await readingModeWrite;
+        const entries = Object.fromEntries(await AsyncStorage.multiGet([STORAGE_KEY_SETTINGS, STORAGE_KEY_READING_MODE]));
+        const stored = entries[STORAGE_KEY_SETTINGS];
+        try {
+            if (stored) Object.assign(settings, JSON.parse(stored));
+        } catch {
+            // The separately stored reading mode can still be restored.
+        }
+        const mode = entries[STORAGE_KEY_READING_MODE];
+        if (mode === 'card' || mode === 'arabic_only' || mode === 'mushaf' || mode === 'urdu_only') {
+            settings.viewMode = mode;
         }
     } catch {
-        // Ignore storage read error
+        // Keep the defaults if storage is unavailable.
     }
-    return DEFAULT_QURAN_SETTINGS;
+    return settings;
+}
+
+export function saveQuranReadingMode(mode: QuranViewMode): Promise<void> {
+    readingModeWrite = readingModeWrite
+        .then(() => AsyncStorage.setItem(STORAGE_KEY_READING_MODE, mode))
+        .catch(() => {});
+    return readingModeWrite;
 }
 
 /**

@@ -101,7 +101,6 @@ export async function setupNotificationChannel(): Promise<void> {
             importance: Notifications.AndroidImportance.MAX,
             vibrationPattern: [0, 250, 250, 250],
             lightColor: '#0D5C3A',
-            sound: 'default',
             enableVibrate: true,
             showBadge: true,
         });
@@ -292,19 +291,41 @@ export async function cancelReminderNotification(notificationId?: string): Promi
     }
 }
 
-export async function syncScheduledNotifications(settings: ReminderSetting[]): Promise<ReminderSetting[]> {
+export async function syncScheduledNotifications(
+    settings: ReminderSetting[],
+    onlyReminderId?: string
+): Promise<ReminderSetting[]> {
     try {
+        const selected = onlyReminderId ? settings.find(reminder => reminder.id === onlyReminderId) : undefined;
+        if (onlyReminderId && !selected) return settings;
+        if (selected && !selected.enabled) {
+            await cancelReminderNotification(selected.notificationId);
+            const updated = settings.map(reminder => reminder === selected
+                ? { ...reminder, notificationId: undefined }
+                : reminder);
+            await saveReminderSettings(updated);
+            return updated;
+        }
+
         const hasPermission = await requestNotificationPermissions();
         if (!hasPermission) return settings;
 
         const reminderSoundEnabled = await soundHapticService.getReminderSoundEnabled();
 
-        // Cancel existing and re-schedule active ones
-        await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+        if (selected) {
+            await cancelReminderNotification(selected.notificationId);
+        } else {
+            await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+        }
 
         const updatedSettings: ReminderSetting[] = [];
 
         for (const rem of settings) {
+            if (onlyReminderId && rem.id !== onlyReminderId) {
+                updatedSettings.push(rem);
+                continue;
+            }
+
             if (rem.enabled) {
                 const reminderTitle = rem.title.toLowerCase().endsWith('reminder')
                     ? rem.title
@@ -342,6 +363,11 @@ export async function syncScheduledNotifications(settings: ReminderSetting[]): P
                     notificationId: undefined,
                 });
             }
+        }
+
+        if (onlyReminderId) {
+            await saveReminderSettings(updatedSettings);
+            return updatedSettings;
         }
 
         // Scheduled Recurring Friday morning reminder for Surah Al-Kahf (Every Friday at 08:30 AM)

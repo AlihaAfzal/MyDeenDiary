@@ -143,6 +143,25 @@ export default function DashboardScreen({ navigation, route }: any) {
     const [bestStreak, setBestStreak] = useState(14);
     const [drawerVisible, setDrawerVisible] = useState(false);
     const [walkthroughVisible, setWalkthroughVisible] = useState(false);
+    const walkthroughActive = useRef(false);
+    const shouldLaunchWalkthrough = route?.params?.startWalkthrough === true;
+
+    useFocusEffect(useCallback(() => {
+        if (!shouldLaunchWalkthrough || walkthroughActive.current) return;
+
+        walkthroughActive.current = true;
+        let opened = false;
+        const timer = setTimeout(() => {
+            opened = true;
+            setWalkthroughVisible(true);
+            navigation.setParams({ startWalkthrough: undefined });
+        }, 600);
+
+        return () => {
+            clearTimeout(timer);
+            if (!opened) walkthroughActive.current = false;
+        };
+    }, [navigation, shouldLaunchWalkthrough]));
     const dashboardScrollRef = useRef<any>(null);
     const heroTargetRef = useRef<any>(null);
     const prayersTargetRef = useRef<any>(null);
@@ -248,7 +267,7 @@ export default function DashboardScreen({ navigation, route }: any) {
 
     // Check if yesterday has any unmarked Farz prayers and trigger resolution bottom sheet
     const checkUnmarkedPrayers = async (email: string | null) => {
-        if (hasCheckedUnmarkedRef.current) return;
+        if (hasCheckedUnmarkedRef.current || walkthroughActive.current) return;
         hasCheckedUnmarkedRef.current = true;
 
         try {
@@ -274,16 +293,6 @@ export default function DashboardScreen({ navigation, route }: any) {
 
             const dismissed = await AsyncStorage.getItem(`dismissedUnmarkedReview_${yesterdayStr}`);
             if (dismissed === 'true') return;
-
-            // Don't interrupt walkthrough guide if it's pending
-            const shouldShow = (await AsyncStorage.getItem('shouldShowWalkthrough')) === 'true';
-            const hasSeen =
-                (await AsyncStorage.getItem(`hasSeenAppWalkthrough_${emailKey}`)) === 'true' ||
-                (await AsyncStorage.getItem('hasSeenAppWalkthrough')) === 'true' ||
-                (await AsyncStorage.getItem('hasSeenWalkthrough')) === 'true';
-            if (shouldShow && !hasSeen) {
-                return;
-            }
 
             // Load yesterday's prayer states (prayed)
             const yesterdayPrayers = await loadTodayPrayers(email, yesterdayStr);
@@ -383,32 +392,8 @@ export default function DashboardScreen({ navigation, route }: any) {
         const unread = await getUnreadNotificationCount(email || undefined);
         setUnreadCount(unread);
 
-        // Interactive Walkthrough Guide check: displays after user completes onboarding or when triggered from Settings
-        const shouldLaunchFromParams = route?.params?.startWalkthrough === true;
-        const shouldShowFlag = (await AsyncStorage.getItem('shouldShowWalkthrough')) === 'true';
-        const hasSeenFlag =
-            (await AsyncStorage.getItem(`hasSeenSpotlight_home_${emailKey}`)) === 'true' ||
-            (await AsyncStorage.getItem(`hasSeenAppWalkthrough_${emailKey}`)) === 'true';
-
-        if (shouldLaunchFromParams || (shouldShowFlag && !hasSeenFlag)) {
-            setTimeout(() => {
-                setWalkthroughVisible(true);
-            }, 600);
-            await AsyncStorage.removeItem('shouldShowWalkthrough');
-            if (shouldLaunchFromParams) {
-                navigation.setParams({ startWalkthrough: undefined });
-            }
-        }
-
         // Check for yesterday's unmarked prayers
         await checkUnmarkedPrayers(email);
-
-        // Fetch dynamic live prayer timings & sync prayer alerts
-        try {
-            const times = await calculateLivePrayerTimes(isUrdu);
-            setPrayerTimesData(times);
-            scheduleDailyPrayerAlerts().catch(() => { });
-        } catch { }
 
         // Load today's saved reflection if available
         try {
@@ -470,7 +455,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                 }
             } catch { }
         }
-    }, [isUrdu, reflection, route?.params?.startWalkthrough]);
+    }, [isUrdu, reflection]);
 
     useFocusEffect(
         useCallback(() => {
@@ -490,17 +475,36 @@ export default function DashboardScreen({ navigation, route }: any) {
         };
     }, []);
 
-    // Refresh dynamic prayer times and countdown every 60 seconds
-    useEffect(() => {
-        const updateTimes = async () => {
-            try {
-                const times = await calculateLivePrayerTimes(isUrdu);
+    useFocusEffect(
+        useCallback(() => {
+            let active = true;
+            let liveReady = false;
+            const showCachedTimes = async () => {
+                const times = await calculateLivePrayerTimes(isUrdu, new Date(), true);
+                if (active && !liveReady) setPrayerTimesData(times);
+            };
+
+            void showCachedTimes().catch(() => {});
+            void calculateLivePrayerTimes(isUrdu).then((times) => {
+                if (!active) return;
+                liveReady = true;
                 setPrayerTimesData(times);
-            } catch { }
-        };
-        const timer = setInterval(updateTimes, 60000);
-        return () => clearInterval(timer);
-    }, [isUrdu]);
+                return scheduleDailyPrayerAlerts();
+            }).catch(() => {});
+
+            const timer = setInterval(() => {
+                const update = liveReady ? calculateLivePrayerTimes(isUrdu) : showCachedTimes();
+                void update.then((times) => {
+                    if (active && times) setPrayerTimesData(times);
+                }).catch(() => {});
+            }, 60_000);
+
+            return () => {
+                active = false;
+                clearInterval(timer);
+            };
+        }, [isUrdu])
+    );
 
     const togglePrayer = (name: string) => {
         // Immediate tactile feedback (ultra-light haptic)
@@ -1383,7 +1387,10 @@ export default function DashboardScreen({ navigation, route }: any) {
             <WalkthroughModal
                 visible={walkthroughVisible}
                 screenKey="home"
-                onClose={() => setWalkthroughVisible(false)}
+                onClose={() => {
+                    walkthroughActive.current = false;
+                    setWalkthroughVisible(false);
+                }}
                 targetRefs={{
                     hero: heroTargetRef,
                     prayers: prayersTargetRef,

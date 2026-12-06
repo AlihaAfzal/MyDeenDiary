@@ -144,7 +144,6 @@ export async function setupPrayerNotificationChannels(): Promise<void> {
         await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL_TONE, {
             name: 'Prayer Alerts (Standard Notification Tone)',
             importance: Notifications.AndroidImportance.HIGH,
-            sound: 'default',
             vibrationPattern: [0, 350, 150, 350],
             lightColor: '#0D5C3A',
             enableVibrate: true,
@@ -211,18 +210,23 @@ export function getCalculationParameters(calcMethodKey?: string, asrMethodKey?: 
     return params;
 }
 
+interface PrayerLocation {
+    coords: Coordinates;
+    locationName: string;
+}
+
+let lastAutoLocation: { location: PrayerLocation; resolvedAt: number } | undefined;
+
 /**
  * Retrieves coordinates either from device GPS or manual city preference
  */
-export async function resolveLocation(): Promise<{ coords: Coordinates; locationName: string }> {
+export async function resolveLocation(cachedOnly = false): Promise<PrayerLocation> {
     try {
-        const autoLocationPref = (await AsyncStorage.getItem('autoLocation')) ?? (await AsyncStorage.getItem('prayerAutoLocation'));
-        const isAutoLocation = autoLocationPref === 'true';
-
-        const rawManualCity =
-            (await AsyncStorage.getItem('prayerCity')) ||
-            (await AsyncStorage.getItem('prayerLocationCity')) ||
-            'Rawalpindi';
+        const preferences = Object.fromEntries(await AsyncStorage.multiGet([
+            'autoLocation', 'prayerAutoLocation', 'prayerCity', 'prayerLocationCity',
+        ]));
+        const isAutoLocation = (preferences.autoLocation ?? preferences.prayerAutoLocation) === 'true';
+        const rawManualCity = preferences.prayerCity || preferences.prayerLocationCity || 'Rawalpindi';
         const cleanManualCity = rawManualCity.split(',')[0].trim();
 
         // Resolve matched preset city key case-insensitively
@@ -234,7 +238,12 @@ export async function resolveLocation(): Promise<{ coords: Coordinates; location
             : PRESET_CITY_COORDINATES.Rawalpindi || PRESET_CITY_COORDINATES.Karachi;
         const resolvedDisplayName = matchKey || cleanManualCity || 'Rawalpindi';
 
-        if (isAutoLocation) {
+        if (isAutoLocation && cachedOnly && lastAutoLocation &&
+            Date.now() - lastAutoLocation.resolvedAt < 15 * 60_000) {
+            return lastAutoLocation.location;
+        }
+
+        if (isAutoLocation && !cachedOnly) {
             try {
                 const { status } = await Location.requestForegroundPermissionsAsync();
                 if (status === 'granted') {
@@ -251,11 +260,14 @@ export async function resolveLocation(): Promise<{ coords: Coordinates; location
                             resolvedName = geo.city || geo.subregion || geo.region || resolvedDisplayName;
                         }
                     } catch {}
-                    return {
+                    const location = {
                         coords: new Coordinates(loc.coords.latitude, loc.coords.longitude),
                         locationName: resolvedName,
                     };
+                    lastAutoLocation = { location, resolvedAt: Date.now() };
+                    return location;
                 }
+                lastAutoLocation = undefined;
             } catch {
                 // Non-blocking fallback to manual city
             }
@@ -277,10 +289,18 @@ export async function resolveLocation(): Promise<{ coords: Coordinates; location
 /**
  * Live dynamic calculation of prayer times and next upcoming prayer
  */
-export async function calculateLivePrayerTimes(isUrdu = false, date = new Date()): Promise<CalculatedPrayerTimes> {
-    const { coords, locationName } = await resolveLocation();
-    const calcMethodPref = (await AsyncStorage.getItem('calcMethod')) || (await AsyncStorage.getItem('prayerCalcMethod')) || 'karachi';
-    const asrMethodPref = (await AsyncStorage.getItem('asrMethod')) || (await AsyncStorage.getItem('asrJuristicMethod')) || 'hanafi';
+export async function calculateLivePrayerTimes(
+    isUrdu = false,
+    date = new Date(),
+    cachedOnly = false
+): Promise<CalculatedPrayerTimes> {
+    const [{ coords, locationName }, entries] = await Promise.all([
+        resolveLocation(cachedOnly),
+        AsyncStorage.multiGet(['calcMethod', 'prayerCalcMethod', 'asrMethod', 'asrJuristicMethod']),
+    ]);
+    const preferences = Object.fromEntries(entries);
+    const calcMethodPref = preferences.calcMethod || preferences.prayerCalcMethod || 'karachi';
+    const asrMethodPref = preferences.asrMethod || preferences.asrJuristicMethod || 'hanafi';
 
     const params = getCalculationParameters(calcMethodPref, asrMethodPref);
     const times = new PrayerTimes(coords, date, params);
@@ -424,7 +444,7 @@ export async function scheduleDailyPrayerAlerts(userEmail?: string): Promise<voi
                 content: {
                     title: isAdhan ? `Adhan: ${item.name} Prayer Time` : `${item.name} Prayer Time`,
                     body: `It is now time for ${item.name} Salah in ${locationName} (${timeStr}).`,
-                    sound: isSilent ? false : (isAdhan ? 'adhan.wav' : 'default'),
+                    sound: isSilent ? false : (isAdhan ? 'adhan.wav' : true),
                     priority: isSilent
                         ? Notifications.AndroidNotificationPriority.DEFAULT
                         : Notifications.AndroidNotificationPriority.MAX,

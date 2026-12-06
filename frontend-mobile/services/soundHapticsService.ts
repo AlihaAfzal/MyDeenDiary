@@ -25,6 +25,19 @@ function getClickAudioPlayer() {
     return audioPlayerInstance;
 }
 
+function playTapAudio(volume: number): boolean {
+    try {
+        const player = getClickAudioPlayer();
+        if (!player) return false;
+        player.volume = volume;
+        if (typeof player.seekTo === 'function') player.seekTo(0);
+        player.play();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 function getAdhanAudioPlayer() {
     if (!adhanAudioPlayerInstance) {
         try {
@@ -98,18 +111,7 @@ export const soundHapticService = {
         const enabled = await this.getSoundEnabled();
         if (!enabled) return;
 
-        try {
-            const player = getClickAudioPlayer();
-            if (player) {
-                if (typeof player.seekTo === 'function') {
-                    player.seekTo(0);
-                }
-                player.play();
-                return;
-            }
-        } catch {
-            // Non-blocking fallback
-        }
+        if (playTapAudio(1)) return;
 
         try {
             Vibration.vibrate(15);
@@ -169,34 +171,10 @@ export const soundHapticService = {
             return;
         }
 
-        if (preset === 'soft') {
-            if (hapticOn) {
-                try {
-                    Vibration.vibrate(12);
-                } catch {
-                    // Non-blocking fallback
-                }
-            }
-            return;
-        }
-
-        // 'wood' bead preset: audio click + gentle bead vibration
-        if (soundOn) {
-            try {
-                const player = getClickAudioPlayer();
-                if (player) {
-                    if (typeof player.seekTo === 'function') {
-                        player.seekTo(0);
-                    }
-                    player.play();
-                }
-            } catch {
-                // Non-blocking fallback
-            }
-        }
+        if (soundOn) playTapAudio(preset === 'soft' ? 0.8 : 1);
         if (hapticOn) {
             try {
-                Vibration.vibrate(18);
+                Vibration.vibrate(preset === 'soft' ? 12 : 18);
             } catch {
                 // Non-blocking fallback
             }

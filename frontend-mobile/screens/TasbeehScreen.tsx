@@ -469,10 +469,11 @@ export default function TasbeehScreen({ navigation }: any) {
                 </View>
             </SafeAreaView>
 
-            <View style={[styles.bodyContainer, { backgroundColor: colors.background }]}>
-                {/* =========================================================================
-                    1. UNIFIED TOP DHIKR SUMMARY CARD (Zikr + Progress + Inline Controls)
-                   ========================================================================= */}
+            <ScrollView
+                style={{ backgroundColor: colors.background }}
+                contentContainerStyle={styles.bodyContainer}
+                showsVerticalScrollIndicator={false}
+            >
                 <View
                     style={[
                         styles.zikrHeroCard,
@@ -527,87 +528,6 @@ export default function TasbeehScreen({ navigation }: any) {
                         </Text>
                     </TouchableOpacity>
 
-                    {/* Divider + Inline Progress & Compact Action Buttons */}
-                    <View
-                        style={{
-                            width: '100%',
-                            height: 1,
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,41,30,0.06)',
-                            marginVertical: 10,
-                        }}
-                    />
-
-                    <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        {/* Live Progress + Round */}
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <Text style={{ fontSize: 13.5, color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }}>
-                                {count} / {target === null ? '∞' : target}
-                            </Text>
-                            {target !== null && (
-                                <View style={[styles.roundPillBadge, { backgroundColor: colors.primaryLight }]}>
-                                    <Text style={[styles.roundPillText, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }]}>
-                                        {isUrdu ? `چکر #${completedRounds + 1}` : `Round #${completedRounds + 1}`}
-                                    </Text>
-                                </View>
-                            )}
-                        </View>
-
-                        {/* Compact Inline Controls: Target, Reset, Sound, Vibration */}
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <TouchableOpacity
-                                style={[styles.inlineMiniBtn, { backgroundColor: isDark ? '#1B2D24' : '#F3F6F4' }]}
-                                onPress={() => {
-                                    if (hapticsEnabled) {
-                                        try {
-                                            Vibration.vibrate(20);
-                                        } catch {}
-                                    }
-                                    setTargetModalVisible(true);
-                                }}
-                                activeOpacity={0.75}
-                            >
-                                <Ionicons name="options-outline" size={17} color={colors.primary} />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[styles.inlineMiniBtn, { backgroundColor: isDark ? '#1B2D24' : '#F3F6F4' }]}
-                                onPress={handleReset}
-                                activeOpacity={0.75}
-                            >
-                                <Ionicons name="reload-outline" size={17} color={colors.danger} />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[
-                                    styles.inlineMiniBtn,
-                                    { backgroundColor: soundEnabled ? (isDark ? 'rgba(30, 126, 82, 0.25)' : '#E8F5E9') : (isDark ? '#1B2D24' : '#F3F6F4') },
-                                ]}
-                                onPress={handleToggleSound}
-                                activeOpacity={0.75}
-                            >
-                                <Ionicons
-                                    name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
-                                    size={17}
-                                    color={soundEnabled ? colors.primary : colors.secondaryText}
-                                />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[
-                                    styles.inlineMiniBtn,
-                                    { backgroundColor: hapticsEnabled ? (isDark ? 'rgba(30, 126, 82, 0.25)' : '#E8F5E9') : (isDark ? '#1B2D24' : '#F3F6F4') },
-                                ]}
-                                onPress={handleToggleVibration}
-                                activeOpacity={0.75}
-                            >
-                                <VibrationIcon
-                                    size={17}
-                                    color={hapticsEnabled ? colors.primary : colors.secondaryText}
-                                    active={hapticsEnabled}
-                                />
-                            </TouchableOpacity>
-                        </View>
-                    </View>
                 </View>
 
                 {/* Quick 1-Tap Zikr Switcher Strip */}
@@ -626,8 +546,10 @@ export default function TasbeehScreen({ navigation }: any) {
                                     styles.quickZikrChip,
                                     isActive
                                         ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                                        : { backgroundColor: colors.surface, borderColor: colors.border },
+                                        : { backgroundColor: colors.surface, borderColor: colors.borderLight },
                                 ]}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: isActive }}
                                 onPress={() => handleSelectZikr(item)}
                                 activeOpacity={0.75}
                             >
@@ -647,46 +569,6 @@ export default function TasbeehScreen({ navigation }: any) {
                     })}
                 </ScrollView>
 
-                {/* =========================================================================
-                    3. TARGET INDICATOR (Flag Icon + Value / Unlimited)
-                   ========================================================================= */}
-                <View style={styles.targetIndicatorWrap}>
-                    <View style={styles.targetHeaderRow}>
-                        <Ionicons name="flag-outline" size={15} color={colors.primary} style={{ marginRight: 6 }} />
-                        <Text
-                            style={[
-                                styles.targetLabel,
-                                { color: colors.secondaryText, fontFamily: fonts.bold, includeFontPadding: false },
-                            ]}
-                        >
-                            {isUrdu ? 'ہدف:' : 'TARGET:'}
-                        </Text>
-                        <Text
-                            style={[
-                                styles.targetValueText,
-                                {
-                                    color: target === null ? colors.primary : isTargetReached ? colors.goldDark : colors.text,
-                                    fontFamily: fonts.bold,
-                                    includeFontPadding: false,
-                                },
-                            ]}
-                        >
-                            {target === null ? (isUrdu ? 'ان گنت (∞)' : 'Unlimited (∞)') : target}
-                        </Text>
-                    </View>
-
-                    {target !== null && (
-                        <View style={[styles.roundPillBadge, { backgroundColor: colors.primaryLight }]}>
-                            <Text style={[styles.roundPillText, { color: colors.primary, fontFamily: fonts.semiBold, includeFontPadding: false }]}>
-                                {isUrdu ? `چکر #${completedRounds + 1}` : `Round #${completedRounds + 1}`}
-                            </Text>
-                        </View>
-                    )}
-                </View>
-
-                {/* =========================================================================
-                    4. LARGE TAP DIAL WITH CIRCULAR PROGRESS RING (270x270)
-                   ========================================================================= */}
                 <View style={styles.dialCenterContainer}>
                     <Animated.View style={{ transform: [{ scale: dialScaleAnim }] }}>
                     <TouchableOpacity
@@ -698,9 +580,9 @@ export default function TasbeehScreen({ navigation }: any) {
                                 borderRadius: DIAL_SIZE / 2,
                                 shadowColor: colors.primary,
                                 shadowOffset: { width: 0, height: 6 },
-                                shadowOpacity: isDark ? 0.25 : 0.12,
-                                shadowRadius: 16,
-                                elevation: 6,
+                                shadowOpacity: isDark ? 0.18 : 0.08,
+                                shadowRadius: 12,
+                                elevation: 3,
                             },
                         ]}
                         onPress={handleDialTap}
@@ -713,9 +595,9 @@ export default function TasbeehScreen({ navigation }: any) {
                                 cx={DIAL_SIZE / 2}
                                 cy={DIAL_SIZE / 2}
                                 r={RADIUS}
-                                stroke={isDark ? '#23302B' : '#E8ECEF'}
+                                stroke={colors.borderLight}
                                 strokeWidth={STROKE_WIDTH}
-                                fill={isDark ? '#18241F' : '#FFFFFF'}
+                                fill={colors.surface}
                             />
 
                             {/* Dynamic Animated Progress Stroke */}
@@ -753,7 +635,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
                             <Text
                                 style={[
-                                    styles.tapHintLabel,
+                                    styles.dialHint,
                                     {
                                         color: isTargetReached ? colors.goldDark : colors.secondaryText,
                                         fontFamily: fonts.bold,
@@ -764,22 +646,17 @@ export default function TasbeehScreen({ navigation }: any) {
                                 {isTargetReached
                                     ? isUrdu
                                         ? 'ماشاءاللہ! ہدف مکمل'
-                                        : 'TARGET COMPLETED!'
+                                        : 'Target complete'
                                     : isUrdu
                                     ? 'شمار کرنے کیلئے دبائیں'
-                                    : 'TAP TO COUNT'}
+                                    : 'Tap to count'}
                             </Text>
 
-                            {target !== null && (
-                                <Text
-                                    style={[
-                                        styles.fractionLabel,
-                                        { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false },
-                                    ]}
-                                >
-                                    {count} / {target}
-                                </Text>
-                            )}
+                            <Text style={[styles.dialTarget, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                {target === null
+                                    ? (isUrdu ? 'بغیر ہدف' : 'No target')
+                                    : (isUrdu ? `ہدف ${target} · چکر ${completedRounds + 1}` : `Target ${target} · Round ${completedRounds + 1}`)}
+                            </Text>
                         </View>
                     </TouchableOpacity>
                     </Animated.View>
@@ -798,11 +675,65 @@ export default function TasbeehScreen({ navigation }: any) {
                         </Text>
                     </TouchableOpacity>
                 )}
-            </View>
+                <View style={[styles.counterControls, { borderColor: colors.borderLight, backgroundColor: colors.surface }]}>
+                    <TouchableOpacity
+                        style={styles.controlButton}
+                        onPress={() => {
+                            if (hapticsEnabled) {
+                                try {
+                                    Vibration.vibrate(20);
+                                } catch {}
+                            }
+                            setTargetModalVisible(true);
+                        }}
+                        accessibilityRole="button"
+                        activeOpacity={0.75}
+                    >
+                        <Ionicons name="flag-outline" size={19} color={colors.text} />
+                        <Text style={[styles.controlLabel, { color: colors.text, fontFamily: fonts.medium }]}>
+                            {isUrdu ? 'ہدف' : 'Target'}
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.controlButton, soundEnabled && { backgroundColor: colors.primaryLight }]}
+                        onPress={handleToggleSound}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: soundEnabled }}
+                        activeOpacity={0.75}
+                    >
+                        <Ionicons name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'} size={19} color={soundEnabled ? colors.primary : colors.secondaryText} />
+                        <Text style={[styles.controlLabel, { color: soundEnabled ? colors.primary : colors.secondaryText, fontFamily: fonts.medium }]}>
+                            {isUrdu ? 'آواز' : 'Sound'}
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.controlButton, hapticsEnabled && { backgroundColor: colors.primaryLight }]}
+                        onPress={handleToggleVibration}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: hapticsEnabled }}
+                        activeOpacity={0.75}
+                    >
+                        <VibrationIcon size={19} color={hapticsEnabled ? colors.primary : colors.secondaryText} active={hapticsEnabled} />
+                        <Text style={[styles.controlLabel, { color: hapticsEnabled ? colors.primary : colors.secondaryText, fontFamily: fonts.medium }]}>
+                            {isUrdu ? 'ارتعاش' : 'Vibration'}
+                        </Text>
+                    </TouchableOpacity>
+                    <View style={[styles.controlsDivider, { backgroundColor: colors.borderLight }]} />
+                    <TouchableOpacity
+                        style={styles.controlButton}
+                        onPress={handleReset}
+                        accessibilityRole="button"
+                        activeOpacity={0.75}
+                    >
+                        <Ionicons name="reload-outline" size={19} color={colors.secondaryText} />
+                        <Text style={[styles.controlLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                            {isUrdu ? 'ری سیٹ' : 'Reset'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            </ScrollView>
 
-            {/* =========================================================================
-                TARGET SELECTION MODAL (Grid: 33, 100, 1000, Unlimited, Custom)
-               ========================================================================= */}
+            {/* Target selection */}
             <Modal visible={targetModalVisible} transparent={true} animationType="fade" onRequestClose={() => setTargetModalVisible(false)}>
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBackdrop}>
                     <View style={[styles.modalBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -1150,35 +1081,20 @@ const styles = StyleSheet.create({
         width: 32,
     },
     bodyContainer: {
-        flex: 1,
+        flexGrow: 1,
+        alignItems: 'center',
         paddingHorizontal: 16,
-        paddingTop: 12,
-        justifyContent: 'space-between',
+        paddingTop: 16,
         paddingBottom: 24,
-    },
-    topControlsRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        alignItems: 'center',
-        marginVertical: 10,
-        paddingHorizontal: 8,
-    },
-    controlCircleBtn: {
-        width: 52,
-        height: 52,
-        borderRadius: 26,
-        borderWidth: 1.5,
-        alignItems: 'center',
-        justifyContent: 'center',
+        gap: 12,
     },
     zikrHeroCard: {
         width: '100%',
-        maxWidth: 360,
-        borderRadius: 18,
+        maxWidth: 390,
+        borderRadius: 14,
         borderWidth: 1,
         paddingHorizontal: 16,
         paddingVertical: 12,
-        marginBottom: 10,
         alignItems: 'center',
     },
     zikrHeroTopRow: {
@@ -1206,81 +1122,48 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     quickZikrScroll: {
-        maxHeight: 38,
-        marginBottom: 8,
+        flexGrow: 0,
+        width: '100%',
+        maxWidth: 390,
     },
     quickZikrScrollContent: {
-        paddingHorizontal: 4,
-        gap: 8,
+        gap: 6,
         alignItems: 'center',
     },
     quickZikrChip: {
+        minHeight: 38,
+        justifyContent: 'center',
         paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 16,
+        borderRadius: 10,
         borderWidth: 1,
     },
     quickZikrChipText: {
         fontSize: 12.5,
     },
-    inlineMiniBtn: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    zikrPill: {
+    counterControls: {
+        width: '100%',
+        maxWidth: 390,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        alignSelf: 'center',
-        paddingVertical: 9,
-        paddingHorizontal: 18,
-        borderRadius: 24,
-        borderWidth: 1,
-        marginTop: 6,
-        maxWidth: '92%',
+        gap: 4,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderRadius: 14,
+        padding: 5,
     },
-    zikrPillArabic: {
-        fontSize: 18,
-        lineHeight: 28,
-    },
-    zikrPillDot: {
-        fontSize: 14,
-        marginHorizontal: 4,
-    },
-    zikrPillEnglish: {
-        fontSize: 13,
-    },
-    targetIndicatorWrap: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 8,
-    },
-    targetHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    targetLabel: {
-        fontSize: 11,
-        letterSpacing: 0.8,
-        marginRight: 6,
-    },
-    targetValueText: {
-        fontSize: 15,
-    },
-    roundPillBadge: {
-        marginTop: 4,
-        paddingHorizontal: 10,
-        paddingVertical: 3,
-        borderRadius: 12,
-    },
-    roundPillText: {
-        fontSize: 11,
-    },
-    dialCenterContainer: {
+    controlButton: {
         flex: 1,
+        minHeight: 48,
+        borderRadius: 9,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 3,
+        paddingHorizontal: 2,
+    },
+    controlLabel: { fontSize: 12, textAlign: 'center' },
+    controlsDivider: { width: StyleSheet.hairlineWidth, height: 26 },
+    dialCenterContainer: {
+        flexGrow: 1,
+        flexShrink: 0,
         justifyContent: 'center',
         alignItems: 'center',
         marginVertical: 10,
@@ -1302,15 +1185,8 @@ const styles = StyleSheet.create({
         fontSize: 62,
         lineHeight: 70,
     },
-    tapHintLabel: {
-        fontSize: 11,
-        letterSpacing: 1,
-        marginTop: 2,
-    },
-    fractionLabel: {
-        fontSize: 12,
-        marginTop: 6,
-    },
+    dialHint: { fontSize: 12, marginTop: 4 },
+    dialTarget: { fontSize: 12, marginTop: 6, textAlign: 'center' },
     nextRoundPillBtn: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1319,7 +1195,6 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         paddingHorizontal: 20,
         borderRadius: 20,
-        marginTop: 8,
     },
     nextRoundPillText: {
         color: '#FFFFFF',
@@ -1335,15 +1210,17 @@ const styles = StyleSheet.create({
     },
     modalBox: {
         width: '100%',
-        borderRadius: 20,
-        padding: 20,
+        maxWidth: 420,
+        borderRadius: 16,
+        padding: 18,
         borderWidth: 1,
     },
     modalBoxLarge: {
         width: '100%',
+        maxWidth: 420,
         maxHeight: '85%',
-        borderRadius: 20,
-        padding: 20,
+        borderRadius: 16,
+        padding: 18,
         borderWidth: 1,
     },
     modalHeader: {
@@ -1357,9 +1234,7 @@ const styles = StyleSheet.create({
     modalBoxTitle: {
         fontSize: 16,
     },
-    modalCloseIconBtn: {
-        padding: 4,
-    },
+    modalCloseIconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
     modalInstructionText: {
         fontSize: 12.5,
         marginBottom: 14,

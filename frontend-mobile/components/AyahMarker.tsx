@@ -61,17 +61,11 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
     const baseSize = arabicFontSize || size || 24;
     const numDigits = String(verseNumber).length;
 
-    // Indo-Pak glyphs (PDMS Saleem) for extended digits are drawn around 300 font units within a 2048 EM square.
-    // Scaling the digit fontSize proportionally to ~1.32x-1.62x of the base Arabic font size ensures
-    // the verse number inside the Ayah symbol scales dynamically with Arabic text settings while remaining
-    // crisp, centered, and balanced.
-    const bracketSize = isIndoPak ? Math.round(baseSize * 0.82) : Math.round(baseSize * 0.8);
+    // Extended Indo-Pak digits have small outlines and narrow advances.
+    // Scale them independently of the brackets while using the reading font.
+    const bracketSize = Math.round(baseSize * (isIndoPak ? 0.64 : 0.8));
     const digitSize = isIndoPak
-        ? (numDigits >= 3
-            ? Math.round(baseSize * 1.15)
-            : numDigits === 2
-            ? Math.round(baseSize * 1.28)
-            : Math.round(baseSize * 1.4))
+        ? Math.round(baseSize * (useEasternDigits ? 1.5 : 0.52))
         : (numDigits >= 3
             ? Math.round(baseSize * 0.68)
             : numDigits === 2
@@ -90,7 +84,7 @@ export const AyahMarker: React.FC<AyahMarkerProps> = ({
                 style,
             ]}
         >
-            {'\u00A0\uFD3F'}
+            {isIndoPak ? '\u202F\uFD3F' : '\u00A0\uFD3F'}
             <Text
                 style={[
                     styles.digitText,

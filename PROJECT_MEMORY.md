@@ -1,0 +1,33 @@
+# Project Context & Agent Memory
+
+## 1. Working Style & Strict Rules
+- **Tone & Formatting:** Clear, concise, direct responses. Use ZERO emojis and ZERO em-dashes in UI text, code comments, or agent replies.
+- **Quota Efficiency:** Keep changes surgical and focused on the requested files only. Do not scan unrelated directories or refactor working screens unless asked. Do not ask the agent to do broad full-repo sweeps unless necessary.
+- **Git & Environment Workflow:** Keep changes local (`git add .` and `git commit -m "..."`), do NOT push to remote Git unless explicitly requested.
+
+## 2. App Overview & Tech Stack
+- **App Name:** My Deen Diary
+- **Purpose:** Spiritual wellness, daily prayer/Qaza tracking, Quran/Azkar reading, Tasbih, Qibla, and habit/progress reflection app.
+- **Frontend:** React Native with Expo (`frontend-mobile/`)
+- **Backend & Hosting:** Backend API (`backend-api/`) hosted on Render
+- **Build & Testing:** EAS CLI (`eas build -p android --profile development` and `eas build -p android --profile preview`), Expo dev client (`npx expo start --dev-client -c`)
+
+## 3. Completed Milestones & Locked Decisions
+- **Quran Reader & Azkar:** Full-width Mushaf format with Indo-Pak and Madani Uthmani script support, streamlined Quran fonts, continuous Juz mode with inline Surah separators, and unified Azkar daily Surahs routing into `SurahReaderScreen`.
+- **Qaza & Progress:** Filtered Qaza statistics (`calculateQazaStats`) ignoring timely daily prayers, Qaza-to-Monthly Log sync baseline, local guest fallback data clearing on sign-out (`clearSessionOnSignOut`), and cleaned Progress screen zero states.
+- **Onboarding & Core UI:** Pre-auth bilingual onboarding, flat Settings UI with clean subtitle text, Tasbih header polish, Qibla header alignment, and notification center unread sync.
+- **Backend Connection & Auth API:** Render backend URL, timeout handling, and error handling are working properly and should NOT be changed unless a specific bug is proven.
+- **Prayer Log & Loading:** Alerts and previous-day check-in use their exact prayer date for Monthly Log updates. Monthly Log reads cached data first while remote data refreshes, and prayer times can show cached or local results before a background refresh. Qaza sync remains connected to missed prayers and must be regression tested on a device.
+- **Notifications & Time Picking:** Android notification channels no longer request a custom file named `default`. Reminder time controls use a consistent clock picker, and reminder schedule controls support editing. Soft tap audio was raised for audibility.
+- **Auth, Walkthrough & UI:** Login and Sign Up remain centered until the keyboard opens, then allow scrolling. Walkthroughs are scoped to first visits and now cover Azkar categories, Letters to Allah, and Qibla with refined targets, arrows, and tooltip styling. Tasbih, Quran, Azkar recitation, Settings, and Letters to Allah received requested UI refinements without intended backend changes.
+- **Quran Data Integrity:** Replaced all 6,236 Arabic reader verses with the verified Tanzil Uthmani text after finding truncated words, including Abasa 80:3. Kept the original Tanzil download and its notice at `frontend-mobile/assets/Quran/tanzil-uthmani.txt`. Removed Arabic character rewriting at load and display time. Daily ayahs, daily Surah copies, Azkar Surah recitation, Ayat al-Kursi, and saved bookmark text now use the verified verses. Run `node frontend-mobile/scripts/verifyQuranText.cjs` to check exact Arabic text across those copies. Existing translations and reader mode settings were preserved.
+
+## 4. Known Issues & Remaining Tasks (In Priority Order)
+1. **Development Build Verification:** Check exact-date Alerts and previous-day prayer updates in Monthly Log, missed-prayer Qaza sync, notification sound logs, auth keyboard scrolling, reminder clock picker, and walkthrough alignment on a real Android device.
+2. **Quran Visual Verification:** Inspect Abasa 80:3, several other Surahs, both Arabic font choices, Card and Mushaf modes, daily ayahs, Azkar Surah cards, and saved bookmarks in the dev build. The automated source check and TypeScript check pass; Android rendering has not yet been inspected.
+3. **Final Preview APK Build:** After the development build checks, run `eas build -p android --profile preview` for evaluation.
+
+## 5. Files & Folders Map (Quick Reference)
+- `frontend-mobile/`: Main Expo mobile app source code
+- `backend-api/`: Backend service hosted on Render
+- `PROJECT_MEMORY.md`: Project handoff memory file at root

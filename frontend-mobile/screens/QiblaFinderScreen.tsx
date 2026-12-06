@@ -18,6 +18,7 @@ import * as Location from 'expo-location';
 import { Magnetometer, MagnetometerMeasurement } from 'expo-sensors';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle, Line, Text as SvgText, G, Polygon, Rect, Path } from 'react-native-svg';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
@@ -114,6 +115,9 @@ export default function QiblaFinderScreen({ navigation }: any) {
     const [locationName, setLocationName] = useState<string>('Karachi');
     const [permissionStatus, setPermissionStatus] = useState<'granted' | 'denied' | 'checking'>('checking');
     const [cityModalVisible, setCityModalVisible] = useState(false);
+
+    const compassRef = useRef<React.ComponentRef<typeof View>>(null);
+    const qiblaSpotlight = useFirstWalkthrough(permissionStatus === 'checking' || cityModalVisible ? null : 'qibla');
 
     // Sensor State
     const [heading, setHeading] = useState<number>(0);
@@ -525,6 +529,8 @@ export default function QiblaFinderScreen({ navigation }: any) {
                 <View style={styles.compassContainer}>
                     {/* Glowing outer shadow ring when aligned */}
                     <View
+                        ref={compassRef}
+                        collapsable={false}
                         style={[
                             styles.compassOuterRing,
                             {
@@ -888,6 +894,11 @@ export default function QiblaFinderScreen({ navigation }: any) {
                     </View>
                 </View>
             </Modal>
+            <WalkthroughModal
+                {...qiblaSpotlight}
+                screenKey="qibla"
+                targetRefs={{ compass: compassRef }}
+            />
         </View>
     );
 }

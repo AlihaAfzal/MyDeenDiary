@@ -25,6 +25,7 @@ import { soundHapticService } from '../services/soundHapticsService';
 import WalkthroughModal from '../components/WalkthroughModal';
 import {
     getSurahList,
+    getSurahDetail,
     getJuzList,
     getLastReadPosition,
     getQuranResumeOverview,
@@ -40,7 +41,7 @@ import {
 
 export default function QuranScreen() {
     const navigation = useNavigation<any>();
-    const { colors, isDark } = useTheme();
+    const { colors } = useTheme();
     const { isUrdu, fonts } = useLanguage();
     const { arabicFont, urduFont } = useArabic();
 
@@ -71,7 +72,8 @@ export default function QuranScreen() {
 
     const searchTargetRef = useRef<any>(null);
     const tabsTargetRef = useRef<any>(null);
-    const readerTargetRef = useRef<any>(null);
+    const firstSurahRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
+    const firstJuzRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const [bookmarkSearch, setBookmarkSearch] = useState('');
 
     const { width: screenWidth } = useWindowDimensions();
@@ -172,7 +174,8 @@ export default function QuranScreen() {
         return bookmarks.filter((b) => {
             const matchSurah = b.surahName.toLowerCase().includes(query);
             const matchNum = String(b.verseNumber) === query || String(b.surahNumber) === query;
-            const matchArabic = b.arabicSnippet.includes(query) || b.surahArabic.includes(query);
+            const exactArabic = getSurahDetail(b.surahNumber)?.ayahs.find((ayah) => ayah.n === b.verseNumber)?.ar ?? '';
+            const matchArabic = exactArabic.includes(query) || b.surahArabic.includes(query);
             const matchTrans = b.translationSnippet?.toLowerCase().includes(query);
             const matchJuz = String(b.juzNumber) === query || b.juzName.toLowerCase().includes(query);
             return matchSurah || matchNum || matchArabic || matchTrans || matchJuz;
@@ -246,15 +249,15 @@ export default function QuranScreen() {
 
     const renderSurahItem = ({ item, index }: { item: SurahSummary; index?: number }) => {
         const isMedinan = item.place === 'madinah';
-        const isFirst = item.id === 1 || index === 0;
+        const isFirst = index === 0;
         return (
             <TouchableOpacity
-                ref={isFirst ? (readerTargetRef as any) : undefined}
+                ref={isFirst ? firstSurahRef : undefined}
                 style={[
                     styles.card,
                     {
                         backgroundColor: colors.surface,
-                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
+                        borderColor: colors.borderLight,
                     },
                 ]}
                 activeOpacity={0.7}
@@ -265,7 +268,7 @@ export default function QuranScreen() {
                     style={[
                         styles.numberBadge,
                         {
-                            backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
+                            backgroundColor: colors.background,
                             borderColor: colors.border,
                         },
                     ]}
@@ -273,7 +276,7 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.numberBadgeText,
-                            { color: colors.primary },
+                            { color: colors.primary, fontFamily: fonts.semiBold },
                         ]}
                     >
                         {item.id}
@@ -285,7 +288,7 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.surahTitle,
-                            { color: colors.text },
+                            { color: colors.text, fontFamily: fonts.semiBold },
                         ]}
                     >
                         {item.name}
@@ -293,10 +296,12 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.surahMeta,
-                            { color: colors.secondaryText },
+                            { color: colors.secondaryText, fontFamily: fonts.regular },
                         ]}
                     >
-                        {item.verses} Verses : {isMedinan ? 'Medinan' : 'Meccan'}
+                        {isUrdu
+                            ? `${item.verses} آیات · ${isMedinan ? 'مدنی' : 'مکی'}`
+                            : `${item.verses} verses · ${isMedinan ? 'Medinan' : 'Meccan'}`}
                     </Text>
                 </View>
 
@@ -326,17 +331,16 @@ export default function QuranScreen() {
         );
     };
 
-    const renderJuzItem = ({ item }: { item: JuzItem }) => {
+    const renderJuzItem = ({ item, index }: { item: JuzItem; index: number }) => {
         const verseCount = item.verses || 0;
         return (
             <TouchableOpacity
+                ref={index === 0 ? firstJuzRef : undefined}
                 style={[
                     styles.card,
                     {
                         backgroundColor: colors.surface,
-                        borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)',
-                        paddingVertical: 14,
-                        paddingHorizontal: 16,
+                        borderColor: colors.borderLight,
                     },
                 ]}
                 activeOpacity={0.7}
@@ -347,18 +351,15 @@ export default function QuranScreen() {
                     style={[
                         styles.numberBadge,
                         {
-                            backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
+                            backgroundColor: colors.background,
                             borderColor: colors.border,
-                            width: 38,
-                            height: 38,
-                            borderRadius: 19,
                         },
                     ]}
                 >
                     <Text
                         style={[
                             styles.numberBadgeText,
-                            { color: colors.primary, fontSize: 13, fontWeight: '700' },
+                            { color: colors.primary, fontFamily: fonts.semiBold },
                         ]}
                     >
                         {item.n}
@@ -370,7 +371,7 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.surahTitle,
-                            { color: colors.text, fontSize: 15, fontWeight: '700' },
+                            { color: colors.text, fontFamily: fonts.semiBold },
                         ]}
                         numberOfLines={1}
                     >
@@ -379,7 +380,7 @@ export default function QuranScreen() {
                     <Text
                         style={[
                             styles.surahMeta,
-                            { color: colors.secondaryText, fontSize: 12, marginTop: 3 },
+                            { color: colors.secondaryText, fontFamily: fonts.regular },
                         ]}
                         numberOfLines={1}
                     >
@@ -407,7 +408,7 @@ export default function QuranScreen() {
                 <Ionicons
                     name="chevron-forward"
                     size={16}
-                    color={colors.border}
+                    color={colors.secondaryText}
                     style={styles.chevron}
                 />
             </TouchableOpacity>
@@ -415,6 +416,7 @@ export default function QuranScreen() {
     };
 
     const renderBookmarkItem = ({ item }: { item: QuranBookmarkItem }) => {
+        const exactArabic = getSurahDetail(item.surahNumber)?.ayahs.find((ayah) => ayah.n === item.verseNumber)?.ar;
         return (
             <TouchableOpacity
                 style={[
@@ -432,7 +434,7 @@ export default function QuranScreen() {
                     style={[
                         styles.numberBadge,
                         {
-                            backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
+                            backgroundColor: colors.primaryLight,
                             borderColor: colors.primary,
                         },
                     ]}
@@ -443,7 +445,7 @@ export default function QuranScreen() {
                 {/* Bookmark Details */}
                 <View style={styles.surahInfo}>
                     <View style={styles.bookmarkTitleRow}>
-                        <Text style={[styles.surahTitle, { color: colors.text }]}>
+                        <Text style={[styles.surahTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
                             {item.surahName} : Verse {item.verseNumber}
                         </Text>
                         {item.surahArabic ? (
@@ -462,11 +464,11 @@ export default function QuranScreen() {
                         ) : null}
                     </View>
 
-                    <Text style={[styles.surahMeta, { color: colors.secondaryText }]}>
+                    <Text style={[styles.surahMeta, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                         Para {item.juzNumber}: {item.juzName}
                     </Text>
 
-                    {item.arabicSnippet ? (
+                    {exactArabic ? (
                         <Text
                             style={[
                                 styles.bookmarkArabicSnippet,
@@ -476,9 +478,8 @@ export default function QuranScreen() {
                                     fontWeight: 'normal',
                                 },
                             ]}
-                            numberOfLines={1}
                         >
-                            {item.arabicSnippet}
+                            {exactArabic}
                         </Text>
                     ) : null}
                 </View>
@@ -488,7 +489,7 @@ export default function QuranScreen() {
                     <TouchableOpacity
                         style={[
                             styles.bookmarkDeleteBtn,
-                            { backgroundColor: isDark ? '#1e293b' : '#f1f5f9', borderColor: colors.border },
+                            { backgroundColor: colors.background, borderColor: colors.border },
                         ]}
                         onPress={() => handleDeleteBookmark(item.surahNumber, item.verseNumber)}
                         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -516,6 +517,7 @@ export default function QuranScreen() {
                     <TouchableOpacity
                         style={styles.headerIconButton}
                         onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
+                        accessibilityLabel={isUrdu ? 'واپس جائیں' : 'Go back'}
                         activeOpacity={0.7}
                     >
                         <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
@@ -535,6 +537,7 @@ export default function QuranScreen() {
                     <TouchableOpacity
                         style={styles.headerIconButton}
                         onPress={() => setBookmarksModalVisible(true)}
+                        accessibilityLabel={isUrdu ? 'محفوظ نشانیاں' : 'Saved bookmarks'}
                         activeOpacity={0.7}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
@@ -562,8 +565,8 @@ export default function QuranScreen() {
                         style={[styles.searchInput, { color: colors.text, fontFamily: fonts.regular }]}
                         placeholder={
                             activeTab === 'surah'
-                                ? (isUrdu ? 'سورۃ کا نام یا نمبر تلاش کریں' : 'Search Surah by Number or Name')
-                                : (isUrdu ? 'پارہ کا نام یا نمبر تلاش کریں' : 'Search Parah by Number or Name')
+                                ? (isUrdu ? 'سورۃ کا نام یا نمبر تلاش کریں' : 'Search surahs')
+                                : (isUrdu ? 'پارہ کا نام یا نمبر تلاش کریں' : 'Search juz')
                         }
                         placeholderTextColor={colors.secondaryText}
                         value={searchQuery}
@@ -575,7 +578,7 @@ export default function QuranScreen() {
                         clearButtonMode="while-editing"
                     />
                     {searchQuery.length > 0 && (
-                        <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                        <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityLabel={isUrdu ? 'تلاش صاف کریں' : 'Clear search'} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                             <Ionicons name="close-circle" size={18} color={colors.secondaryText} />
                         </TouchableOpacity>
                     )}
@@ -598,34 +601,36 @@ export default function QuranScreen() {
                         style={[
                             styles.tabItem,
                             activeTab === 'surah' && {
-                                backgroundColor: colors.primary,
+                                backgroundColor: colors.primaryLight,
                             },
                         ]}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: activeTab === 'surah' }}
                         onPress={() => handleSelectTab('surah')}
                     >
                         <Text
                             style={[
                                 styles.tabText,
                                 {
-                                    color: activeTab === 'surah' ? '#ffffff' : colors.secondaryText,
-                                    fontWeight: activeTab === 'surah' ? '700' : '500',
+                                    color: activeTab === 'surah' ? colors.primary : colors.secondaryText,
+                                    fontFamily: activeTab === 'surah' ? fonts.bold : fonts.semiBold,
                                 },
                             ]}
                         >
-                            Surah
+                            {isUrdu ? 'سورتیں' : 'Surah'}
                         </Text>
                         <View
                             style={[
                                 styles.tabBadge,
                                 {
-                                    backgroundColor: activeTab === 'surah' ? 'rgba(255,255,255,0.25)' : isDark ? '#1e293b' : '#f1f5f9',
+                                    backgroundColor: activeTab === 'surah' ? colors.surface : colors.background,
                                 },
                             ]}
                         >
                             <Text
                                 style={[
                                     styles.tabBadgeText,
-                                    { color: activeTab === 'surah' ? '#ffffff' : colors.secondaryText },
+                                    { color: activeTab === 'surah' ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold },
                                 ]}
                             >
                                 114
@@ -637,34 +642,36 @@ export default function QuranScreen() {
                         style={[
                             styles.tabItem,
                             activeTab === 'juz' && {
-                                backgroundColor: colors.primary,
+                                backgroundColor: colors.primaryLight,
                             },
                         ]}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: activeTab === 'juz' }}
                         onPress={() => handleSelectTab('juz')}
                     >
                         <Text
                             style={[
                                 styles.tabText,
                                 {
-                                    color: activeTab === 'juz' ? '#ffffff' : colors.secondaryText,
-                                    fontWeight: activeTab === 'juz' ? '700' : '500',
+                                    color: activeTab === 'juz' ? colors.primary : colors.secondaryText,
+                                    fontFamily: activeTab === 'juz' ? fonts.bold : fonts.semiBold,
                                 },
                             ]}
                         >
-                            Juz
+                            {isUrdu ? 'پارے' : 'Juz'}
                         </Text>
                         <View
                             style={[
                                 styles.tabBadge,
                                 {
-                                    backgroundColor: activeTab === 'juz' ? 'rgba(255,255,255,0.25)' : isDark ? '#1e293b' : '#f1f5f9',
+                                    backgroundColor: activeTab === 'juz' ? colors.surface : colors.background,
                                 },
                             ]}
                         >
                             <Text
                                 style={[
                                     styles.tabBadgeText,
-                                    { color: activeTab === 'juz' ? '#ffffff' : colors.secondaryText },
+                                    { color: activeTab === 'juz' ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold },
                                 ]}
                             >
                                 30
@@ -706,8 +713,8 @@ export default function QuranScreen() {
                         ListEmptyComponent={
                             <View style={styles.emptyContainer}>
                                 <Ionicons name="search-outline" size={44} color={colors.secondaryText} />
-                                <Text style={[styles.emptyTitle, { color: colors.text }]}>No Surah Found</Text>
-                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
+                                <Text style={[styles.emptyTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>No Surah Found</Text>
+                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                     Try searching by Surah name, number, or Arabic title.
                                 </Text>
                             </View>
@@ -733,8 +740,8 @@ export default function QuranScreen() {
                         ListEmptyComponent={
                             <View style={styles.emptyContainer}>
                                 <Ionicons name="search-outline" size={44} color={colors.secondaryText} />
-                                <Text style={[styles.emptyTitle, { color: colors.text }]}>No Juz Found</Text>
-                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
+                                <Text style={[styles.emptyTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>No Juz Found</Text>
+                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                     Try searching by Juz name or number.
                                 </Text>
                             </View>
@@ -750,7 +757,7 @@ export default function QuranScreen() {
                         styles.bottomResumeBar,
                         {
                             backgroundColor: colors.surface,
-                            borderTopColor: colors.border,
+                            borderColor: colors.borderLight,
                         },
                     ]}
                     activeOpacity={0.85}
@@ -760,16 +767,16 @@ export default function QuranScreen() {
                         <View
                             style={[
                                 styles.bottomResumeIconBox,
-                                { backgroundColor: isDark ? '#064e3b' : '#ecfdf5' },
+                                { backgroundColor: colors.primaryLight },
                             ]}
                         >
                             <Ionicons name="book-outline" size={15} color={colors.primary} />
                         </View>
                         <View style={styles.bottomResumeTexts}>
-                            <Text style={[styles.bottomResumeLabel, { color: colors.secondaryText }]}>
-                                RESUME SURAH
+                            <Text style={[styles.bottomResumeLabel, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                {isUrdu ? 'تلاوت جاری رکھیں' : 'Resume surah'}
                             </Text>
-                            <Text style={[styles.bottomResumeTitle, { color: colors.text }]} numberOfLines={1}>
+                            <Text style={[styles.bottomResumeTitle, { color: colors.text, fontFamily: fonts.semiBold }]} numberOfLines={1}>
                                 {(resumeOverview.surah || resumeOverview.overall)?.surahName}, Verse {(resumeOverview.surah || resumeOverview.overall)?.verseNumber}
                             </Text>
                         </View>
@@ -777,7 +784,7 @@ export default function QuranScreen() {
 
                     <View style={styles.bottomResumeAction}>
                         <Text style={[styles.bottomResumeActionText, { color: colors.primary }]}>
-                            Continue
+                            {isUrdu ? 'جاری رکھیں' : 'Continue'}
                         </Text>
                         <Ionicons name="chevron-forward" size={14} color={colors.primary} />
                     </View>
@@ -790,7 +797,7 @@ export default function QuranScreen() {
                         styles.bottomResumeBar,
                         {
                             backgroundColor: colors.surface,
-                            borderTopColor: colors.border,
+                            borderColor: colors.borderLight,
                         },
                     ]}
                     activeOpacity={0.85}
@@ -800,16 +807,16 @@ export default function QuranScreen() {
                         <View
                             style={[
                                 styles.bottomResumeIconBox,
-                                { backgroundColor: isDark ? '#064e3b' : '#ecfdf5' },
+                                { backgroundColor: colors.primaryLight },
                             ]}
                         >
                             <Ionicons name="layers-outline" size={15} color={colors.primary} />
                         </View>
                         <View style={styles.bottomResumeTexts}>
-                            <Text style={[styles.bottomResumeLabel, { color: colors.secondaryText }]}>
-                                RESUME PARA
+                            <Text style={[styles.bottomResumeLabel, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                {isUrdu ? 'پارہ جاری رکھیں' : 'Resume juz'}
                             </Text>
-                            <Text style={[styles.bottomResumeTitle, { color: colors.text }]} numberOfLines={1}>
+                            <Text style={[styles.bottomResumeTitle, { color: colors.text, fontFamily: fonts.semiBold }]} numberOfLines={1}>
                                 Para {(resumeOverview.juz || resumeOverview.overall)?.juzNumber}: {(resumeOverview.juz || resumeOverview.overall)?.juzName} (Verse {(resumeOverview.juz || resumeOverview.overall)?.verseNumber})
                             </Text>
                         </View>
@@ -817,7 +824,7 @@ export default function QuranScreen() {
 
                     <View style={styles.bottomResumeAction}>
                         <Text style={[styles.bottomResumeActionText, { color: colors.primary }]}>
-                            Continue
+                            {isUrdu ? 'جاری رکھیں' : 'Continue'}
                         </Text>
                         <Ionicons name="chevron-forward" size={14} color={colors.primary} />
                     </View>
@@ -835,8 +842,8 @@ export default function QuranScreen() {
                     <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
                         <View style={styles.modalTitleRow}>
                             <Ionicons name="bookmark" size={18} color={colors.primary} style={{ marginRight: 8 }} />
-                            <Text style={[styles.modalTitle, { color: colors.text }]}>Saved Bookmarks</Text>
-                            <View style={[styles.modalBadge, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
+                            <Text style={[styles.modalTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>Saved Bookmarks</Text>
+                            <View style={[styles.modalBadge, { backgroundColor: colors.background }]}>
                                 <Text style={[styles.modalBadgeText, { color: colors.primary }]}>
                                     {bookmarks.length}
                                 </Text>
@@ -861,8 +868,8 @@ export default function QuranScreen() {
                             >
                                 <Ionicons name="search-outline" size={16} color={colors.secondaryText} style={styles.searchIcon} />
                                 <TextInput
-                                    style={[styles.searchInput, { color: colors.text, fontSize: 13 }]}
-                                    placeholder="Filter bookmarks..."
+                                    style={[styles.searchInput, { color: colors.text, fontFamily: fonts.regular, fontSize: 13 }]}
+                                    placeholder={isUrdu ? 'محفوظ نشانیاں تلاش کریں' : 'Search bookmarks'}
                                     placeholderTextColor={colors.secondaryText}
                                     value={bookmarkSearch}
                                     onChangeText={setBookmarkSearch}
@@ -882,10 +889,10 @@ export default function QuranScreen() {
                         ListEmptyComponent={
                             <View style={styles.emptyContainer}>
                                 <Ionicons name="bookmark-outline" size={44} color={colors.secondaryText} />
-                                <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                                <Text style={[styles.emptyTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
                                     {bookmarkSearch ? 'No Matching Bookmarks' : 'No Bookmarks Yet'}
                                 </Text>
-                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText }]}>
+                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                     {bookmarkSearch
                                         ? 'Try searching with a different keyword.'
                                         : 'Tap on any Ayah or bookmark icon while reading to save your favorite verses.'}
@@ -904,7 +911,7 @@ export default function QuranScreen() {
                 targetRefs={{
                     search: searchTargetRef,
                     resume: tabsTargetRef,
-                    reader: readerTargetRef,
+                    reader: activeTab === 'surah' ? firstSurahRef : firstJuzRef,
                 }}
             />
         </View>
@@ -961,16 +968,16 @@ const styles = StyleSheet.create({
     },
     searchSection: {
         paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 6,
+        paddingTop: 16,
+        paddingBottom: 4,
     },
     searchContainer: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,
-        height: 44,
+        minHeight: 46,
         borderRadius: 12,
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
     },
     searchIcon: {
         marginRight: 8,
@@ -994,7 +1001,10 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 16,
         paddingVertical: 11,
-        borderTopWidth: StyleSheet.hairlineWidth,
+        marginHorizontal: 16,
+        marginBottom: 8,
+        borderRadius: 12,
+        borderWidth: StyleSheet.hairlineWidth,
     },
     bottomResumeLeft: {
         flexDirection: 'row',
@@ -1014,14 +1024,11 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     bottomResumeLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        letterSpacing: 0.5,
+        fontSize: 11,
     },
     bottomResumeTitle: {
         fontSize: 13,
-        fontWeight: '600',
-        marginTop: 1,
+        marginTop: 2,
     },
     bottomResumeAction: {
         flexDirection: 'row',
@@ -1033,7 +1040,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     listContentWithBottomBar: {
-        paddingBottom: 48,
+        paddingBottom: 12,
     },
     modalContainer: {
         flex: 1,
@@ -1133,7 +1140,6 @@ const styles = StyleSheet.create({
     },
     tabBadgeText: {
         fontSize: 11,
-        fontWeight: '600',
     },
     listContent: {
         paddingHorizontal: 16,
@@ -1142,21 +1148,17 @@ const styles = StyleSheet.create({
     card: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 14,
-        paddingVertical: 13,
-        borderRadius: 14,
-        borderWidth: 1,
-        marginBottom: 8,
-        shadowColor: '#0F291E',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.06,
-        shadowRadius: 8,
-        elevation: 3,
+        minHeight: 64,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 11,
+        borderWidth: StyleSheet.hairlineWidth,
+        marginBottom: 5,
     },
     numberBadge: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
+        width: 36,
+        height: 36,
+        borderRadius: 9,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
@@ -1164,21 +1166,20 @@ const styles = StyleSheet.create({
     },
     numberBadgeText: {
         fontSize: 13,
-        fontWeight: '700',
     },
     surahInfo: {
         flex: 1,
     },
     surahTitle: {
         fontSize: 15,
-        fontWeight: '700',
     },
     surahMeta: {
         fontSize: 12,
         marginTop: 3,
     },
     arabicWrapper: {
-        paddingHorizontal: 10,
+        maxWidth: '39%',
+        paddingHorizontal: 8,
     },
     surahArabicTitle: {
         fontSize: 21,

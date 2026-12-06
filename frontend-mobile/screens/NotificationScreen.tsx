@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -9,14 +9,14 @@ import {
     Modal,
     TextInput,
     Alert,
-    Platform,
+    KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import ClockTimePicker, { createClockTime, formatClockTime, parseClockTime } from '../components/ClockTimePicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getTodayPrayersStorageKey, getMonthlyMatrixStorageKey } from '../services/trackingService';
+import { savePrayerPromptProgress } from '../services/trackingService';
 import {
     NotificationItem,
     ReminderSetting,
@@ -41,6 +41,7 @@ export default function NotificationScreen({ navigation }: any) {
 
     const [activeTab, setActiveTab] = useState<'alerts' | 'reminders'>('alerts');
     const [userEmail, setUserEmail] = useState<string>('');
+    const resolvingPrayerPrompt = useRef(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
     const [reminders, setReminders] = useState<ReminderSetting[]>([]);
 
@@ -48,13 +49,8 @@ export default function NotificationScreen({ navigation }: any) {
     const [modalVisible, setModalVisible] = useState(false);
     const [editingReminderId, setEditingReminderId] = useState<string | null>(null);
     const [reminderTitle, setReminderTitle] = useState('');
-    const [hour12, setHour12] = useState('07');
-    const [minuteStr, setMinuteStr] = useState('00');
-    const [period, setPeriod] = useState<'AM' | 'PM'>('AM');
-
-    // Native Date/Time picker state
-    const [showPicker, setShowPicker] = useState(false);
-    const [pickerDate, setPickerDate] = useState(new Date());
+    const [reminderTime, setReminderTime] = useState(() => createClockTime(21, 0));
+    const selectedReminderTime = parseClockTime(reminderTime);
 
     useEffect(() => {
         initData();
@@ -100,49 +96,29 @@ export default function NotificationScreen({ navigation }: any) {
     };
 
     const handleResolvePrayerPrompt = async (item: NotificationItem, status: 'prayed' | 'missed') => {
+        if (!item.prayerKey || !item.dateStr || resolvingPrayerPrompt.current) return;
+
+        resolvingPrayerPrompt.current = true;
         soundHapticService.triggerFeedback();
-        if (item.prayerKey && item.dateStr) {
-            try {
-                await syncPrayerMissedStatusForDate(
-                    item.dateStr,
-                    item.prayerKey as QazaPrayerKey,
-                    status === 'prayed',
-                    userEmail || undefined
-                );
-
-                // Sync daily prayer tracking & Monthly Log matrix for that specific date
-                const isPrayed = status === 'prayed';
-                const dailyKey = getTodayPrayersStorageKey(userEmail, item.dateStr);
-                const dailyRaw = await AsyncStorage.getItem(dailyKey);
-                const dailyMap = dailyRaw ? JSON.parse(dailyRaw) : {};
-                dailyMap[item.prayerKey] = isPrayed;
-                await AsyncStorage.setItem(dailyKey, JSON.stringify(dailyMap));
-
-                const parts = item.dateStr.split('-');
-                if (parts.length === 3) {
-                    const year = Number(parts[0]);
-                    const month = Number(parts[1]) - 1;
-                    const day = Number(parts[2]);
-                    const specificKey = `${getMonthlyMatrixStorageKey(userEmail)}_${year}_${month}`;
-                    const matrixRaw = await AsyncStorage.getItem(specificKey);
-                    if (matrixRaw) {
-                        const matrix = JSON.parse(matrixRaw);
-                        if (matrix && typeof matrix === 'object') {
-                            if (!matrix[item.dateStr] || typeof matrix[item.dateStr] !== 'object') {
-                                matrix[item.dateStr] = {};
-                            }
-                            matrix[item.dateStr][item.prayerKey] = isPrayed;
-                            if (matrix[day] && typeof matrix[day] === 'object') {
-                                matrix[day][item.prayerKey] = isPrayed;
-                            }
-                            await AsyncStorage.setItem(specificKey, JSON.stringify(matrix));
-                        }
-                    }
-                }
-            } catch {}
+        try {
+            const isPrayed = status === 'prayed';
+            await savePrayerPromptProgress(item.dateStr, item.prayerKey, isPrayed, userEmail);
+            await syncPrayerMissedStatusForDate(
+                item.dateStr,
+                item.prayerKey as QazaPrayerKey,
+                isPrayed,
+                userEmail
+            );
+            const updated = await resolvePrayerPromptNotification(item.id, status, userEmail || undefined);
+            setNotifications(updated);
+        } catch {
+            Alert.alert(
+                isUrdu ? 'نماز کا ریکارڈ اپ ڈیٹ نہیں ہو سکا' : 'Could not update prayer record',
+                isUrdu ? 'دوبارہ کوشش کریں۔' : 'Please try again.'
+            );
+        } finally {
+            resolvingPrayerPrompt.current = false;
         }
-        const updated = await resolvePrayerPromptNotification(item.id, status, userEmail || undefined);
-        setNotifications(updated);
     };
 
     const handleMarkAllRead = async () => {
@@ -170,9 +146,7 @@ export default function NotificationScreen({ navigation }: any) {
         soundHapticService.triggerFeedback();
         setEditingReminderId(null);
         setReminderTitle('');
-        setHour12('09');
-        setMinuteStr('00');
-        setPeriod('PM');
+        setReminderTime(createClockTime(21, 0));
         setModalVisible(true);
     };
 
@@ -181,50 +155,8 @@ export default function NotificationScreen({ navigation }: any) {
         setEditingReminderId(r.id);
         setReminderTitle(r.title);
 
-        const h24 = r.hour;
-        const isPM = h24 >= 12;
-        let h12 = h24 % 12;
-        if (h12 === 0) h12 = 12;
-
-        setHour12(h12.toString().padStart(2, '0'));
-        setMinuteStr(r.minute.toString().padStart(2, '0'));
-        setPeriod(isPM ? 'PM' : 'AM');
+        setReminderTime(createClockTime(r.hour, r.minute));
         setModalVisible(true);
-    };
-
-    const handlePickerChange = (event: DateTimePickerEvent, selected?: Date) => {
-        if (Platform.OS === 'android') {
-            setShowPicker(false);
-        }
-        if (event.type === 'dismissed' || !selected) {
-            return;
-        }
-
-        setPickerDate(selected);
-        const hours = selected.getHours();
-        const minutes = selected.getMinutes();
-
-        const isPM = hours >= 12;
-        let h12 = hours % 12;
-        if (h12 === 0) h12 = 12;
-
-        setHour12(h12.toString().padStart(2, '0'));
-        setMinuteStr(minutes.toString().padStart(2, '0'));
-        setPeriod(isPM ? 'PM' : 'AM');
-    };
-
-    const handleOpenTimePicker = () => {
-        soundHapticService.triggerFeedback();
-        let h = parseInt(hour12, 10) || 12;
-        if (period === 'PM' && h < 12) h += 12;
-        if (period === 'AM' && h === 12) h = 0;
-        const m = parseInt(minuteStr, 10) || 0;
-
-        const d = new Date();
-        d.setHours(h);
-        d.setMinutes(m);
-        setPickerDate(d);
-        setShowPicker(true);
     };
 
     const handleSaveReminder = async () => {
@@ -237,14 +169,9 @@ export default function NotificationScreen({ navigation }: any) {
             return;
         }
 
-        let h = parseInt(hour12.trim(), 10) || 12;
-        h = Math.min(12, Math.max(1, h));
-        const m = Math.min(59, Math.max(0, parseInt(minuteStr.trim(), 10) || 0));
-
-        let h24 = h % 12;
-        if (period === 'PM') h24 += 12;
-
-        const displayTime = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')} ${period}`;
+        if (!selectedReminderTime) return;
+        const { hour: h24, minute: m } = selectedReminderTime;
+        const displayTime = formatClockTime(h24, m);
 
         let updated: ReminderSetting[];
 
@@ -557,36 +484,36 @@ export default function NotificationScreen({ navigation }: any) {
                                             {r.title}
                                         </Text>
                                         <Text style={[styles.reminderSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                            {r.subtitle}
+                                            {isUrdu ? 'روزانہ' : 'Daily at'} {formatClockTime(r.hour, r.minute)}
                                         </Text>
                                     </View>
                                 </View>
 
                                 <View style={styles.reminderRight}>
-                                    {/* Edit Timing Button */}
-                                    <TouchableOpacity
-                                        style={[styles.editTimingBtn, { borderColor: colors.border }]}
-                                        onPress={() => openEditModal(r)}
-                                        activeOpacity={0.7}
-                                    >
-                                        <Ionicons name="create-outline" size={16} color={colors.primary} />
-                                    </TouchableOpacity>
-
                                     <Switch
                                         value={r.enabled}
                                         onValueChange={() => handleToggleReminder(r.id)}
+                                        accessibilityLabel={isUrdu ? `یاد دہانی: ${r.title}` : `Reminder: ${r.title}`}
                                         trackColor={{ false: colors.border, true: colors.primaryLight }}
                                         thumbColor={r.enabled ? colors.primary : '#FFFFFF'}
                                     />
-
-                                    {/* Delete button on EVERY reminder card (both preset & custom) */}
                                     <TouchableOpacity
-                                        style={styles.deleteReminderBtn}
-                                        onPress={() => handleDeleteReminder(r)}
+                                        style={styles.reminderActionButton}
+                                        onPress={() => openEditModal(r)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={isUrdu ? `وقت تبدیل کریں: ${r.title}` : `Edit time: ${r.title}`}
                                         activeOpacity={0.7}
-                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                     >
-                                        <Ionicons name="trash-outline" size={18} color="#D32F2F" />
+                                        <Ionicons name="create-outline" size={19} color={colors.text} />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        style={styles.reminderActionButton}
+                                        onPress={() => handleDeleteReminder(r)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={isUrdu ? `یاد دہانی حذف کریں: ${r.title}` : `Delete reminder: ${r.title}`}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Ionicons name="trash-outline" size={19} color={colors.secondaryText} />
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -595,8 +522,8 @@ export default function NotificationScreen({ navigation }: any) {
                 )}
 
                 {/* Reminder Timing & Setup Modal */}
-                <Modal visible={modalVisible} transparent={true} animationType="fade">
-                    <View style={styles.modalOverlay}>
+                <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+                    <KeyboardAvoidingView behavior="padding" style={styles.modalOverlay}>
                         <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                             <View style={[styles.modalHeaderRow, { borderBottomColor: colors.borderLight }]}>
                                 <Text style={[styles.modalTitle, { color: colors.primary, fontFamily: fonts.bold }]}>
@@ -613,159 +540,59 @@ export default function NotificationScreen({ navigation }: any) {
                                 </TouchableOpacity>
                             </View>
 
-                            <Text style={[styles.fieldLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                {isUrdu ? 'یاد دہانی کا عنوان' : 'Reminder Title'}
-                            </Text>
-                            <TextInput
-                                style={[
-                                    styles.textInput,
-                                    {
-                                        backgroundColor: colors.background,
-                                        borderColor: colors.border,
-                                        color: colors.text,
-                                        fontFamily: fonts.medium,
-                                    },
-                                ]}
-                                placeholder={isUrdu ? 'مثلاً تہجد، سورہ کہف' : 'e.g. Morning Azkar, Tahajjud'}
-                                placeholderTextColor={colors.textPlaceholder}
-                                value={reminderTitle}
-                                onChangeText={setReminderTitle}
-                            />
-
-                            <Text style={[styles.fieldLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                {isUrdu ? 'وقت (گھنٹہ : منٹ) اور AM / PM' : 'Time (12-Hour Format)'}
-                            </Text>
-
-                            <View style={styles.timeEditorRow}>
-                                {/* Hour Input */}
+                            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                                <Text style={[styles.fieldLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                    {isUrdu ? 'یاد دہانی کا عنوان' : 'Reminder Title'}
+                                </Text>
                                 <TextInput
                                     style={[
-                                        styles.timeDigitInput,
+                                        styles.textInput,
                                         {
                                             backgroundColor: colors.background,
                                             borderColor: colors.border,
                                             color: colors.text,
-                                            fontFamily: fonts.bold,
+                                            fontFamily: fonts.medium,
                                         },
                                     ]}
-                                    keyboardType="numeric"
-                                    placeholder="07"
+                                    placeholder={isUrdu ? 'مثلاً تہجد، سورہ کہف' : 'e.g. Morning Azkar, Tahajjud'}
                                     placeholderTextColor={colors.textPlaceholder}
-                                    maxLength={2}
-                                    value={hour12}
-                                    onChangeText={(val) => setHour12(val.replace(/[^0-9]/g, '').slice(0, 2))}
+                                    value={reminderTitle}
+                                    onChangeText={setReminderTitle}
                                 />
 
-                                <Text style={[styles.timeSeparator, { color: colors.primary, fontFamily: fonts.bold }]}>:</Text>
+                                <Text style={[styles.fieldLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                    {isUrdu ? 'وقت (گھنٹہ : منٹ) اور AM / PM' : 'Time (12-Hour Format)'}
+                                </Text>
 
-                                {/* Minute Input */}
-                                <TextInput
-                                    style={[
-                                        styles.timeDigitInput,
-                                        {
-                                            backgroundColor: colors.background,
-                                            borderColor: colors.border,
-                                            color: colors.text,
-                                            fontFamily: fonts.bold,
-                                        },
-                                    ]}
-                                    keyboardType="numeric"
-                                    placeholder="00"
-                                    placeholderTextColor={colors.textPlaceholder}
-                                    maxLength={2}
-                                    value={minuteStr}
-                                    onChangeText={(val) => setMinuteStr(val.replace(/[^0-9]/g, '').slice(0, 2))}
-                                />
+                                {modalVisible && <ClockTimePicker value={reminderTime} onChange={setReminderTime} />}
 
-                                {/* AM / PM Segment Selector */}
-                                <View style={[styles.ampmContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                {/* Actions Row */}
+                                <View style={styles.modalActionRow}>
                                     <TouchableOpacity
-                                        style={[
-                                            styles.ampmBtn,
-                                            period === 'AM' && [styles.ampmBtnActive, { backgroundColor: colors.primary }],
-                                        ]}
-                                        onPress={() => {
-                                            soundHapticService.triggerFeedback();
-                                            setPeriod('AM');
-                                        }}
+                                        style={[styles.cancelBtn, { backgroundColor: colors.background }]}
+                                        onPress={() => setModalVisible(false)}
+                                        activeOpacity={0.7}
                                     >
-                                        <Text
-                                            style={[
-                                                styles.ampmBtnText,
-                                                { color: period === 'AM' ? '#FFFFFF' : colors.secondaryText, fontFamily: fonts.bold },
-                                            ]}
-                                        >
-                                            AM
+                                        <Text style={[styles.cancelBtnText, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
+                                            {t('cancel')}
                                         </Text>
                                     </TouchableOpacity>
 
                                     <TouchableOpacity
-                                        style={[
-                                            styles.ampmBtn,
-                                            period === 'PM' && [styles.ampmBtnActive, { backgroundColor: colors.primary }],
-                                        ]}
-                                        onPress={() => {
-                                            soundHapticService.triggerFeedback();
-                                            setPeriod('PM');
-                                        }}
+                                        style={[styles.saveReminderBtn, { backgroundColor: colors.primary, opacity: selectedReminderTime ? 1 : 0.5 }]}
+                                        onPress={handleSaveReminder}
+                                        disabled={!selectedReminderTime}
+                                        activeOpacity={0.85}
                                     >
-                                        <Text
-                                            style={[
-                                                styles.ampmBtnText,
-                                                { color: period === 'PM' ? '#FFFFFF' : colors.secondaryText, fontFamily: fonts.bold },
-                                            ]}
-                                        >
-                                            PM
+                                        <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                                        <Text style={[styles.saveReminderBtnText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
+                                            {isUrdu ? 'محفوظ کریں' : 'Save Reminder'}
                                         </Text>
                                     </TouchableOpacity>
                                 </View>
-
-                                {/* Native Clock Time Picker Button */}
-                                <TouchableOpacity
-                                    style={[styles.clockPickerBtn, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
-                                    onPress={handleOpenTimePicker}
-                                    activeOpacity={0.8}
-                                >
-                                    <Ionicons name="time-outline" size={24} color={colors.primary} />
-                                </TouchableOpacity>
-                            </View>
-
-                            {/* Render Native DateTimePicker if requested */}
-                            {showPicker && (
-                                <DateTimePicker
-                                    value={pickerDate}
-                                    mode="time"
-                                    is24Hour={false}
-                                    display="default"
-                                    onChange={handlePickerChange}
-                                />
-                            )}
-
-                            {/* Actions Row */}
-                            <View style={styles.modalActionRow}>
-                                <TouchableOpacity
-                                    style={[styles.cancelBtn, { backgroundColor: colors.background }]}
-                                    onPress={() => setModalVisible(false)}
-                                    activeOpacity={0.7}
-                                >
-                                    <Text style={[styles.cancelBtnText, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                        {t('cancel')}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={[styles.saveReminderBtn, { backgroundColor: colors.primary }]}
-                                    onPress={handleSaveReminder}
-                                    activeOpacity={0.85}
-                                >
-                                    <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                                    <Text style={[styles.saveReminderBtnText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                                        {isUrdu ? 'محفوظ کریں' : 'Save Reminder'}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
+                            </ScrollView>
                         </View>
-                    </View>
+                    </KeyboardAvoidingView>
                 </Modal>
             </View>
         </View>
@@ -944,18 +771,13 @@ const styles = StyleSheet.create({
     reminderRight: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: 2,
     },
-    editTimingBtn: {
-        padding: 6,
-        borderRadius: 6,
-        borderWidth: 1,
-    },
-    deleteReminderBtn: {
-        padding: 6,
+    reminderActionButton: {
+        width: 42,
+        height: 44,
         justifyContent: 'center',
         alignItems: 'center',
-        marginLeft: 2,
     },
     deleteCustomBtn: {
         padding: 6,
@@ -968,6 +790,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
     },
     modalCard: {
+        maxHeight: '92%',
         width: '100%',
         borderRadius: 18,
         padding: 20,
@@ -1000,48 +823,8 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         marginBottom: 12,
     },
-    timeEditorRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        marginBottom: 20,
-    },
-    timeDigitInput: {
-        width: 54,
-        height: 48,
-        borderRadius: 10,
-        borderWidth: 1,
-        textAlign: 'center',
-        fontSize: 18,
-    },
-    timeSeparator: {
-        fontSize: 20,
-    },
-    ampmContainer: {
-        flexDirection: 'row',
-        borderRadius: 10,
-        borderWidth: 1,
-        padding: 2,
-    },
-    ampmBtn: {
-        paddingVertical: 8,
-        paddingHorizontal: 10,
-        borderRadius: 8,
-    },
-    ampmBtnActive: {},
-    ampmBtnText: {
-        fontSize: 12,
-    },
-    clockPickerBtn: {
-        width: 48,
-        height: 48,
-        borderRadius: 10,
-        borderWidth: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginLeft: 4,
-    },
     modalActionRow: {
+        marginTop: 12,
         flexDirection: 'row',
         gap: 12,
     },
