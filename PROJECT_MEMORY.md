@@ -27,7 +27,7 @@
 ## 4. Known Issues & Remaining Tasks (In Priority Order)
 1. **Android Device Verification:** Install the preview APK and check exact-date prayer updates in Monthly Log, missed-prayer Qaza sync, notification sound logs, auth keyboard scrolling, reminder clock picker, walkthrough alignment, and the launcher icon on a real device.
 2. **Quran Visual Verification:** Inspect Abasa 80:3, several other Surahs, both Arabic font choices, Card and Mushaf modes, daily ayahs, Azkar Surah cards, and saved bookmarks. The automated Quran source check and TypeScript check pass; Android rendering still needs device verification.
-3. **Preview APK Build:** The requested EAS preview build has been started. Record the EAS build result and install link when available.
+3. **Preview APK Build:** The Android `preview` APK build started on December 6, 2026 and is in progress on EAS: https://expo.dev/accounts/alihaafzal/projects/my-deen-diary/builds/8b4c19d8-6da2-4145-8493-7b13fc4a77da. It uses the `preview` profile and commit `896fb7b`. Check the build page for completion and the APK install link.
 
 ## 5. Files & Folders Map (Quick Reference)
 - `frontend-mobile/`: Main Expo mobile app source code
