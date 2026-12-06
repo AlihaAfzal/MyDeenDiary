@@ -1,207 +1,66 @@
-# 🌙 My Deen Diary
+# My Deen Diary
 
-> An all-in-one Islamic spiritual companion and habit tracker designed to help Muslims build consistency in daily prayers, systematically fulfill missed (Qaza) prayers, engage in authentic remembrance (Azkar), and cultivate daily self-reflection.
+My Deen Diary is an Android focused Islamic companion for prayer tracking, Quran reading, Azkar, Qaza records, and personal reflection. The mobile app is built with React Native and Expo. Its FastAPI backend is hosted on Render and stores account data through Firebase.
 
----
+## What the app includes
 
-## 🌟 Key Features
+- Daily prayer tracking, previous day check-in, and a Monthly Log tied to the exact prayer date. Missed prayers feed the Qaza record.
+- Prayer times calculated for the selected location, with a separate city preview in Prayer Timings. Prayer and Azkar alerts can be configured per prayer or reminder.
+- Quran reading in Card and Mushaf modes, Surah and Juz navigation, Arabic font choices, translations, bookmarks, and daily ayahs.
+- Morning, evening, post Salah, and before sleep Azkar with recitation counters, progress, optional transliteration and translation, and daily Surah links.
+- Tasbih counting, Qibla Finder, Letters to Allah, custom routines, progress views, and monthly report export.
+- English and Urdu interfaces, theme options, contextual first visit walkthroughs, and Android clock style reminder time selection.
 
-### 1. 🕌 Daily Prayer & Habit Tracker
-- **Five Daily Prayers**: Interactive tracking for Fajr, Dhuhr, Asr, Maghrib, and Isha.
-- **Sunnah & Nawafil Habits**: Log Tahajjud, Ishraq, Duha, and daily Quran recitation.
-- **Morning & Evening Azkar**: One-tap toggles to maintain consistency in daily remembrance.
-- **Daily Reflection & Dua Journal**: Record spiritual reflections and personal supplications.
+The Arabic Quran reader data contains 6,236 verses checked against the retained [Tanzil Uthmani source](https://tanzil.net/). The source text and its notice are in `frontend-mobile/assets/Quran/tanzil-uthmani.txt`. Run the local integrity check after changing Quran data:
 
-### 2. 🧮 Qaza Tracker with Calculation Wizard
-- **Auto-Calculation Wizard**: Estimate total missed prayers based on age of puberty, current age, and estimated missed years/months.
-- **Prayer-by-Prayer Ledger**: Increment and decrement buttons for Fajr, Dhuhr, Asr, Maghrib, Isha, and Witr.
-- **Milestone Celebrations**: Encouraging feedback as debts are gradually fulfilled.
-- **Real-Time Cloud Synchronization**: Synced securely with Firestore backend.
-
-### 3. 📿 Digital Tasbeeh Counter
-- **Tactile Feedback**: Haptic vibrations and authentic audio click sound on every tap.
-- **Zikr Presets**: SubhanAllah, Alhamdulillah, Allahu Akbar, Astaghfirullah, and custom recitations.
-- **Custom Targets & Laps**: Set cycle limits (33, 99, 100, 1000) with auto-lap alerts.
-- **Accidental Reset Protection**: Safeguarded reset action with instant confirmation dialog.
-
-### 4. 📖 Authentic Duas & Azkar with Nastaleeq Typography
-- **Curated Masnoon Duas**: Authentic supplications for morning, evening, travel, illness, and protection.
-- **Urdu Nastaleeq Typography**: Native integration of *Jameel Noori Nastaleeq* and *Mehr Nastaleeq* with compressed vertical line clamping for optimal readability.
-- **Dual Arabic Mushaf Styles**: Switch freely between *PDMS Saleem Quran* (IndoPak Naskh) and *KFGQPC Uthman Taha* (Saudi Madani Mushaf) with custom font scaling.
-
-### 5. ⏰ Smart Notifications & Scheduled Reminders
-- **Native Android Heads-up Alerts**: High-priority notification channels (`MAX` importance) for prayer and Azkar times.
-- **Customizable Schedules**: Pre-configured Morning (07:00 AM) and Evening (05:30 PM) Azkar reminders plus custom alarm scheduling.
-- **Sound & Haptics Preferences**: App-level toggles for reminder tones and in-app sound effects.
-
-### 6. 📊 Progress Analytics & Report Export
-- **Monthly Matrix**: Heatmap visualizer displaying prayer fulfillment rates.
-- **Streak & Consistency Scoring**: Visual indicators of spiritual routine momentum.
-- **PDF Export**: Generate downloadable monthly spiritual progress summaries via `expo-print`.
-
----
-
-## 🏗️ Architecture & Project Structure
-
-My Deen Diary is organized as a unified monorepo:
-
-```
-MyDeenDiary/
-├── backend-api/                  # FastAPI Python Backend
-│   ├── main.py                   # REST endpoints, Auth & Firestore integration
-│   ├── requirements.txt          # Python dependencies
-│   ├── Procfile                  # Render.com deployment process runner
-│   └── .gitignore                # Protects venv, .env, and firebase keys
-│
-├── frontend-mobile/              # React Native / Expo Mobile Client
-│   ├── assets/                   # Fonts (Nastaleeq & IndoPak), audio & icons
-│   ├── components/               # Reusable UI components & drawers
-│   ├── constants/                # Typography, themes & color palettes
-│   ├── context/                  # Theme, Language, and Arabic script state
-│   ├── data/                     # Offline Azkar, Ayahs, and Masnoon duas
-│   ├── locales/                  # English and Urdu translation dictionaries
-│   ├── screens/                  # Application screens (Dashboard, Qaza, Tasbeeh, etc.)
-│   ├── services/                 # API wrapper with timeout & notification engine
-│   ├── app.json                  # Expo application configuration
-│   └── eas.json                  # EAS Build profiles (Standalone APK preview)
-│
-├── .vscode/                      # VS Code schema mappings (eas.json & app.json)
-├── .gitignore                    # Monorepo root ignore rules
-└── README.md                     # Project documentation
+```powershell
+node frontend-mobile/scripts/verifyQuranText.cjs
 ```
 
----
+## Project layout
 
-## 🛠️ Tech Stack
+| Path | Purpose |
+| --- | --- |
+| `frontend-mobile/` | Expo mobile app, local Quran and Azkar data, and EAS profiles |
+| `backend-api/` | FastAPI endpoints for account and synced app data |
+| `PROJECT_MEMORY.md` | Project decisions, completed work, and remaining verification |
 
-### Mobile Client (`frontend-mobile`)
-- **Framework**: [React Native](https://reactnative.dev/) (v0.88) with [Expo SDK 54](https://expo.dev/)
-- **Language**: TypeScript 5.8
-- **Navigation**: React Navigation (Bottom Tabs & Native Stack)
-- **State & Storage**: React Context + `@react-native-async-storage/async-storage`
-- **Typography**: `@expo-google-fonts/plus-jakarta-sans`, Jameel Noori Nastaleeq, PDMS Saleem Quran, KFGQPC Uthman Taha
-- **Hardware Integrations**: `expo-notifications`, `expo-audio`, `expo-image-picker`, `expo-print`, `expo-sharing`
-- **Build System**: Expo Application Services (EAS) with direct APK build profile
+## Development
 
-### Backend Service (`backend-api`)
-- **Framework**: [FastAPI](https://fastapi.tiangolo.com/) (Python 3.12)
-- **Server**: [Uvicorn](https://www.uvicorn.org/) (ASGI with standard workers)
-- **Database & Auth**: [Firebase Admin SDK](https://firebase.google.com/docs/admin/setup) (Authentication & Cloud Firestore)
-- **Validation**: [Pydantic v2](https://docs.pydantic.dev/) with `email-validator`
-- **Deployment**: [Render.com](https://render.com/) Web Service ready (via `Procfile`)
+The mobile app uses `https://mydeendiary.onrender.com` by default. You do not need to run the backend locally to test against the hosted service. `EXPO_PUBLIC_API_URL` can override that URL for local backend development.
 
----
+Install the mobile dependencies, then start Metro for an installed Android development build:
 
-## 🚀 Getting Started
+```powershell
+cd frontend-mobile
+npm.cmd install
+npx.cmd expo start --dev-client -c
+```
 
-### Prerequisites
-- Node.js (v18 or higher) & npm / yarn
-- Python 3.10+
-- Expo Go app or an Android physical device / emulator
-- Git
+For local backend work, install the Python packages from `backend-api/requirements.txt` and provide Firebase credentials through the ignored `backend-api/firebase-key.json` file or the `FIREBASE_CREDENTIALS` environment variable. Do not commit credentials. The backend can then be started from `backend-api/` with:
 
----
+```powershell
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
 
-### Backend Setup (`backend-api`)
+## Android builds
 
-1. **Navigate to the backend directory**:
-   ```bash
-   cd backend-api
-   ```
+The `development` and `preview` EAS profiles both produce installable APKs. The preview profile is the standalone build for evaluation:
 
-2. **Create and activate a virtual environment**:
-   ```bash
-   python -m venv venv
-   # On Windows (PowerShell):
-   .\venv\Scripts\Activate.ps1
-   # On macOS/Linux:
-   source venv/bin/activate
-   ```
+```powershell
+cd frontend-mobile
+eas.cmd build -p android --profile preview
+```
 
-3. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
+The Android launcher icon uses a separate adaptive foreground in `frontend-mobile/assets/adaptive-icon-v2.png` with a warm cream background. The splash screen retains the full logo.
 
-4. **Configure Firebase**:
-   - Place your `firebase-key.json` service account key inside `backend-api/` (it is gitignored).
-   - Alternatively, set the environment variable:
-     ```bash
-     export FIREBASE_CREDENTIALS='{"type": "service_account", ...}'
-     ```
+## Verification
 
-5. **Start the development server**:
-   ```bash
-   uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-   ```
-   The backend will be live at `http://localhost:8000` (or `http://<your-lan-ip>:8000`).
+Before distributing a preview APK, check the walkthrough highlights and arrow placement, Quran Arabic rendering in both font choices, exact date prayer updates and Qaza sync, notifications, and the launcher icon on a physical Android device. Run TypeScript and Quran source checks locally:
 
----
-
-### Mobile Setup (`frontend-mobile`)
-
-1. **Navigate to the frontend directory**:
-   ```bash
-   cd frontend-mobile
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Configure API URL**:
-   Create a `.env` file in `frontend-mobile/` (refer to `.env.example`):
-   ```bash
-   # For local Wi-Fi development:
-   EXPO_PUBLIC_API_URL=http://<your-lan-ip>:8000
-
-   # For production Render.com deployment:
-   EXPO_PUBLIC_API_URL=https://<your-service>.onrender.com
-   ```
-
-4. **Start the Expo Metro Bundler**:
-   ```bash
-   npx expo start
-   ```
-   Scan the generated QR code using the **Expo Go** app on Android or iOS.
-
----
-
-## 📦 Building Standalone Android APK
-
-To generate a standalone installable Android APK without Google Play Console overhead, use Expo Application Services:
-
-1. **Log in to EAS**:
-   ```bash
-   npm install -g eas-cli
-   eas login
-   ```
-
-2. **Run the APK preview build**:
-   ```bash
-   cd frontend-mobile
-   eas build --platform android --profile preview
-   ```
-   Upon completion, EAS provides a direct download link for the `.apk` file.
-
----
-
-## ☁️ Deploying Backend to Render.com
-
-1. Create a new **Web Service** on [Render.com](https://render.com/).
-2. Connect your GitHub repository (`AlihaAfzal/MyDeenDiary`).
-3. Set the configuration:
-   - **Root Directory**: `backend-api`
-   - **Environment**: `Python 3`
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-4. Add Firebase Secret File:
-   - Under **Environment** > **Secret Files**, add `firebase-key.json` with the contents of your service account JSON.
-   - Alternatively, add an Environment Variable `FIREBASE_CREDENTIALS` containing the raw JSON string.
-
----
-
-## 📄 License
-This project is licensed under the MIT License — see the LICENSE file for details.
-
+```powershell
+cd frontend-mobile
+node node_modules/typescript/bin/tsc --noEmit --pretty false -p tsconfig.json
+cd ..
+node frontend-mobile/scripts/verifyQuranText.cjs
+```

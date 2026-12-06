@@ -21,11 +21,13 @@
 - **Notifications & Time Picking:** Android notification channels no longer request a custom file named `default`. Reminder time controls use a consistent clock picker, and reminder schedule controls support editing. Soft tap audio was raised for audibility.
 - **Auth, Walkthrough & UI:** Login and Sign Up remain centered until the keyboard opens, then allow scrolling. Walkthroughs are scoped to first visits and now cover Azkar categories, Letters to Allah, and Qibla with refined targets, arrows, and tooltip styling. Tasbih, Quran, Azkar recitation, Settings, and Letters to Allah received requested UI refinements without intended backend changes.
 - **Quran Data Integrity:** Replaced all 6,236 Arabic reader verses with the verified Tanzil Uthmani text after finding truncated words, including Abasa 80:3. Kept the original Tanzil download and its notice at `frontend-mobile/assets/Quran/tanzil-uthmani.txt`. Removed Arabic character rewriting at load and display time. Daily ayahs, daily Surah copies, Azkar Surah recitation, Ayat al-Kursi, and saved bookmark text now use the verified verses. Run `node frontend-mobile/scripts/verifyQuranText.cjs` to check exact Arabic text across those copies. Existing translations and reader mode settings were preserved.
+- **Preview UI:** Refined the prayer alerts, Azkar, daily Surah, and prayer timing views. Reduced the home Azkar cards, adjusted walkthrough target sizing and tooltip color, and updated the Android adaptive icon and welcome screen alignment.
+- **Project Documentation:** Updated the root README to reflect the current app, development workflow, and Android preview build.
 
 ## 4. Known Issues & Remaining Tasks (In Priority Order)
-1. **Development Build Verification:** Check exact-date Alerts and previous-day prayer updates in Monthly Log, missed-prayer Qaza sync, notification sound logs, auth keyboard scrolling, reminder clock picker, and walkthrough alignment on a real Android device.
-2. **Quran Visual Verification:** Inspect Abasa 80:3, several other Surahs, both Arabic font choices, Card and Mushaf modes, daily ayahs, Azkar Surah cards, and saved bookmarks in the dev build. The automated source check and TypeScript check pass; Android rendering has not yet been inspected.
-3. **Final Preview APK Build:** After the development build checks, run `eas build -p android --profile preview` for evaluation.
+1. **Android Device Verification:** Install the preview APK and check exact-date prayer updates in Monthly Log, missed-prayer Qaza sync, notification sound logs, auth keyboard scrolling, reminder clock picker, walkthrough alignment, and the launcher icon on a real device.
+2. **Quran Visual Verification:** Inspect Abasa 80:3, several other Surahs, both Arabic font choices, Card and Mushaf modes, daily ayahs, Azkar Surah cards, and saved bookmarks. The automated Quran source check and TypeScript check pass; Android rendering still needs device verification.
+3. **Preview APK Build:** The requested EAS preview build has been started. Record the EAS build result and install link when available.
 
 ## 5. Files & Folders Map (Quick Reference)
 - `frontend-mobile/`: Main Expo mobile app source code
