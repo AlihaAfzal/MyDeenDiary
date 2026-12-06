@@ -204,6 +204,7 @@ export default function SurahReaderScreen() {
     const surahRef = useRef(surah);
     surahRef.current = surah;
     const saveLastReadTimerRef = useRef<any>(null);
+    const readerSettingsRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const readerBookmarkRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const readerSpotlight = useFirstWalkthrough('surah_reader');
 
@@ -999,6 +1000,7 @@ export default function SurahReaderScreen() {
                         </TouchableOpacity>
 
                         <TouchableOpacity
+                            ref={readerSettingsRef}
                             style={styles.headerIconButton}
                             onPress={() => {
                                 soundHapticService.triggerFeedback();
@@ -1400,6 +1402,7 @@ export default function SurahReaderScreen() {
                 {...readerSpotlight}
                 screenKey="surah_reader"
                 targetRefs={{
+                    settings: readerSettingsRef,
                     bookmark: readerBookmarkRef,
                 }}
             />

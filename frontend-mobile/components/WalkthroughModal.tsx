@@ -175,8 +175,17 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
     ],
     surah_reader: [
         {
+            id: 'reader_settings',
+            stepNumber: '1/2',
+            titleEn: 'Customize Script, Font & Colors',
+            titleUr: 'رسم الخط، فونٹ اور رنگ تبدیل کریں',
+            descEn: 'Tap the sliders icon to switch between Indo-Pak & Madani Uthmani scripts, resize text, or change reading colors.',
+            descUr: 'پاک و ہند یا مدنی رسم الخط، فونٹ کا سائز اور رنگ تبدیل کرنے کے لیے یہاں ٹیپ کریں۔',
+            targetKey: 'settings',
+        },
+        {
             id: 'reader_bookmark',
-            stepNumber: '1/1',
+            stepNumber: '2/2',
             titleEn: 'Save & Resume Bookmarks',
             titleUr: 'بک مارکس محفوظ کریں',
             descEn: 'Tap the bookmark icon or any verse to save your reading spot and jump back anytime.',
@@ -316,6 +325,7 @@ function WalkthroughContent({
     const { getTargetRef } = useWalkthrough();
 
     const rootRef = useRef<React.ComponentRef<typeof View>>(null);
+    const modalReadyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [viewport, setViewport] = useState({ width: 0, height: 0 });
     const [cardLayout, setCardLayout] = useState<{ stepId: string; width: number; height: number } | null>(null);
     const [currentStep, setCurrentStep] = useState(0);
@@ -333,6 +343,10 @@ function WalkthroughContent({
     const targetRef = targetKey ? targetRefs?.[targetKey] ||
         getTargetRef(`${screenKey}_${targetKey}`) ||
         getTargetRef(targetKey) : undefined;
+
+    useEffect(() => () => {
+        if (modalReadyTimer.current) clearTimeout(modalReadyTimer.current);
+    }, []);
 
     useEffect(() => {
         onStepChange?.(currentStep);
@@ -483,7 +497,9 @@ function WalkthroughContent({
             animationType="fade"
             onShow={() => {
                 void markAsSeen();
-                if (waitForModalShow) requestAnimationFrame(() => setModalReady(true));
+                if (waitForModalShow) {
+                    modalReadyTimer.current = setTimeout(() => setModalReady(true), 350);
+                }
             }}
             onRequestClose={handleFinish}
             statusBarTranslucent
