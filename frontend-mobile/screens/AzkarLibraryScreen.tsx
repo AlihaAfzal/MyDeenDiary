@@ -82,8 +82,8 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
     );
     const [counterState, setCounterState] = useState<Record<string, number>>({});
     const [showRecitationOptions, setShowRecitationOptions] = useState(false);
-    const [showTransliteration, setShowTransliteration] = useState(true);
-    const [showTranslation, setShowTranslation] = useState(true);
+    const [showTransliteration, setShowTransliteration] = useState(false);
+    const [showTranslation, setShowTranslation] = useState(false);
 
     // Daily Surahs States
     const [selectedSurah, setSelectedSurah] = useState<DailySurahItem | null>(null);
@@ -636,8 +636,10 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             {showTranslation && (
                                                 <Text style={[
                                                     styles.detailBody,
-                                                    { color: colors.text, fontFamily: fonts.regular },
+                                                    { fontFamily: fonts.regular },
                                                     isUrdu && getUrduStyle({ isMultiLine: true, tightPadding: true }),
+                                                    styles.translationBody,
+                                                    { color: isDark ? '#B9E4C8' : '#347452', backgroundColor: isDark ? '#20382A' : '#EDF7EF' },
                                                 ]}>
                                                     {isUrdu ? item.urdu : item.english}
                                                 </Text>
@@ -1670,6 +1672,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     detailBody: { fontSize: 13, lineHeight: 21 },
+    translationBody: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, overflow: 'hidden' },
     referenceText: { fontSize: 11, lineHeight: 17, marginTop: 2 },
     recitationMenuOverlay: {
         flex: 1,

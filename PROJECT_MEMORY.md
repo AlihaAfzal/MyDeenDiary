@@ -27,6 +27,7 @@
 - **Letters and Passwords:** Deleting a Letter to Allah requests removal of its synced reflection text, with offline retries. Password recovery requests a Firebase Authentication email reset link through the backend, without Resend. Settings verifies the current password before updating Firebase. Sign Up, Login, and Settings accept passwords from 6 to 12 characters and stop input after 12 characters. Firebase handles new passwords on its hosted reset page. The privacy draft reflects the email link flow.
 - **Azkar Arabic Font:** Azkar recitation text uses the shared Arabic font preference, whose default is the same Indo-Pak font as the Quran reader. Removed the stale Amiri fallback from its recitation text style.
 - **Arabic Text Size:** The shared Arabic text size now defaults to 24, matching the Quran reader. The Arabic font settings reset action restores 24. Saved user font sizes remain in effect.
+- **Azkar Display Defaults:** Transliteration and translation start hidden on Azkar recitation cards and remain available through the display option toggles. When shown, translation uses a light green treatment in both themes; references remain visible.
 
 ## 4. Known Issues & Remaining Tasks (In Priority Order)
 1. **Android Device Verification:** Install the preview APK and check exact-date prayer updates in Monthly Log, missed-prayer Qaza sync, notification sound logs, auth keyboard scrolling, reminder clock picker, walkthrough alignment, and the launcher icon on a real device.
