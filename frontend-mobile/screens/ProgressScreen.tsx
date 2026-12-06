@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -62,6 +62,13 @@ const DEFAULT_QAZA: QazaState = {
 
 export default function ProgressScreen({ navigation }: any) {
     const [showSpotlight, setShowSpotlight] = useState(false);
+    const progressScrollRef = useRef<any>(null);
+    const overviewTargetRef = useRef<React.ComponentRef<typeof View>>(null);
+    const chartsTargetRef = useRef<React.ComponentRef<typeof View>>(null);
+    const chartsTopRef = useRef(0);
+    const scrollToSpotlightStep = useCallback((step: number) => {
+        progressScrollRef.current?.scrollTo({ y: step === 0 ? 0 : chartsTopRef.current, animated: false });
+    }, []);
 
     useEffect(() => {
         const checkSpotlight = async () => {
@@ -287,7 +294,7 @@ export default function ProgressScreen({ navigation }: any) {
                     <ActivityIndicator size="large" color={colors.primary} />
                 </View>
             ) : (
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                <ScrollView ref={progressScrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                     {/* Subtitle / Insight */}
                     <Text style={[styles.screenSubtitle, { color: colors.secondaryText, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
                         {isUrdu
@@ -299,7 +306,7 @@ export default function ProgressScreen({ navigation }: any) {
                         SECTION 1: LIFETIME QAZA ANALYTICS
                        ========================================================================= */}
                     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <View style={styles.cardHeaderRow}>
+                        <View ref={overviewTargetRef} collapsable={false} style={styles.cardHeaderRow}>
                             <View style={[styles.cardIconBox, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
                                 <Ionicons name="pie-chart" size={18} color={colors.primary} />
                             </View>
@@ -472,8 +479,11 @@ export default function ProgressScreen({ navigation }: any) {
                     {/* =========================================================================
                         SECTION 2: LAST 30 DAYS ACTIVITY BAR CHART
                        ========================================================================= */}
-                    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <View style={styles.cardHeaderRow}>
+                    <View
+                        onLayout={({ nativeEvent }) => { chartsTopRef.current = nativeEvent.layout.y; }}
+                        style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    >
+                        <View ref={chartsTargetRef} collapsable={false} style={styles.cardHeaderRow}>
                             <View style={[styles.cardIconBox, { backgroundColor: colors.surface, borderColor: isDark ? '#2A3833' : '#E5E7EB' }]}>
                                 <Ionicons name="bar-chart" size={18} color="#B45309" />
                             </View>
@@ -737,9 +747,11 @@ export default function ProgressScreen({ navigation }: any) {
             )}
 
             <WalkthroughModal
-                visible={showSpotlight}
+                visible={showSpotlight && !loading}
                 screenKey="progress"
                 onClose={() => setShowSpotlight(false)}
+                targetRefs={{ overview: overviewTargetRef, charts: chartsTargetRef }}
+                onStepChange={scrollToSpotlightStep}
             />
         </View>
     );

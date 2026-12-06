@@ -40,8 +40,6 @@ const MORNING_SURAH_TITLES = [
     { en: 'An-Nas', ur: 'سورۃ الناس' },
 ];
 
-type RecitationDetail = 'transliteration' | 'translation' | 'reference';
-
 export interface CustomDuaItem {
     id: string;
     title: string;
@@ -83,7 +81,9 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
         initialCategory === 'morning' || initialCategory === 'evening' ? initialCategory : null
     );
     const [counterState, setCounterState] = useState<Record<string, number>>({});
-    const [expandedDetails, setExpandedDetails] = useState<Partial<Record<string, RecitationDetail>>>({});
+    const [showRecitationOptions, setShowRecitationOptions] = useState(false);
+    const [showTransliteration, setShowTransliteration] = useState(true);
+    const [showTranslation, setShowTranslation] = useState(true);
 
     // Daily Surahs States
     const [selectedSurah, setSelectedSurah] = useState<DailySurahItem | null>(null);
@@ -448,7 +448,17 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                         >
                             <Ionicons name="ellipsis-vertical" size={22} color="#FFFFFF" />
                         </TouchableOpacity>
-                    ) : activeTab === 'custom' && !selectedCategoryKey ? (
+                    ) : selectedCategoryKey ? (
+                        <TouchableOpacity
+                            style={styles.headerRightMenuBtn}
+                            onPress={() => setShowRecitationOptions(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={isUrdu ? 'تلاوت کے اختیارات' : 'Recitation display options'}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="ellipsis-vertical" size={22} color="#FFFFFF" />
+                        </TouchableOpacity>
+                    ) : activeTab === 'custom' ? (
                         <TouchableOpacity
                             style={styles.headerAddBtn}
                             onPress={() => setCustomModalVisible(true)}
@@ -532,16 +542,32 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                             </View>
                         </View>
 
+                        {(() => {
+                            const items = azkarCollections[selectedCategoryKey]?.items ?? [];
+                            const completed = items.filter(item => (counterState[item.id] || 0) >= item.repeat).length;
+                            const progress = items.length ? completed / items.length : 0;
+                            return (
+                                <View style={styles.recitationProgress}>
+                                    <View style={styles.recitationProgressHeading}>
+                                        <Text style={[styles.recitationProgressText, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                            {isUrdu ? 'مکمل اذکار' : 'Recitation progress'}
+                                        </Text>
+                                        <Text style={[styles.recitationProgressCount, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                            {completed} / {items.length}
+                                        </Text>
+                                    </View>
+                                    <View style={[styles.recitationProgressTrack, { backgroundColor: colors.borderLight }]}>
+                                        <View style={[styles.recitationProgressFill, { backgroundColor: colors.primary, width: `${progress * 100}%` }]} />
+                                    </View>
+                                </View>
+                            );
+                        })()}
+
                         {/* List of items */}
                         {(azkarCollections[selectedCategoryKey]?.items ?? []).map((item, index) => {
                             const current = counterState[item.id] || 0;
                             const isDone = current >= item.repeat;
                             const isMorningSurahCard = item.id === 'm_muawwidhat';
-                            const detailRows: { id: RecitationDetail; label: string; text: string }[] = [
-                                { id: 'transliteration', label: isUrdu ? 'تلفظ' : 'Transliteration', text: item.transliteration },
-                                { id: 'translation', label: isUrdu ? 'ترجمہ' : 'Translation', text: isUrdu ? item.urdu : item.english },
-                                { id: 'reference', label: isUrdu ? 'حوالہ' : 'Reference', text: item.reference },
-                            ];
                             const counterProgress = isUrdu
                                 ? `${item.repeat} میں سے ${current}`
                                 : `${current} of ${item.repeat}`;
@@ -600,44 +626,34 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                         <Text style={[styles.arabicScript, getArabicStyle()]}>{item.arabic}</Text>
                                     )}
 
-                                    <View style={[styles.recitationDetails, { borderColor: colors.borderLight }]}>
-                                        {detailRows.map(detail => {
-                                            const expanded = expandedDetails[item.id] === detail.id;
-                                            return (
-                                                <View key={detail.id}>
-                                                    <TouchableOpacity
-                                                        style={styles.detailHeading}
-                                                        onPress={() => setExpandedDetails(previous => ({
-                                                            ...previous,
-                                                            [item.id]: previous[item.id] === detail.id ? undefined : detail.id,
-                                                        }))}
-                                                        accessibilityRole="button"
-                                                        accessibilityState={{ expanded }}
-                                                        activeOpacity={0.75}
-                                                    >
-                                                        <Text style={[styles.detailLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                                            {detail.label}
-                                                        </Text>
-                                                        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={15} color={colors.secondaryText} />
-                                                    </TouchableOpacity>
-                                                    {expanded && (
-                                                        <Text style={[
-                                                            styles.detailBody,
-                                                            { color: colors.secondaryText, fontFamily: fonts.regular },
-                                                            isUrdu && detail.id === 'translation' && getUrduStyle({ isMultiLine: true, tightPadding: true }),
-                                                        ]}>
-                                                            {detail.text}
-                                                        </Text>
-                                                    )}
-                                                </View>
-                                            );
-                                        })}
-                                    </View>
+                                    {(showTransliteration || showTranslation || item.reference) && (
+                                        <View style={[styles.recitationDetails, { borderColor: colors.borderLight }]}>
+                                            {showTransliteration && Boolean(item.transliteration) && (
+                                                <Text style={[styles.detailBody, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                                    {item.transliteration}
+                                                </Text>
+                                            )}
+                                            {showTranslation && (
+                                                <Text style={[
+                                                    styles.detailBody,
+                                                    { color: colors.text, fontFamily: fonts.regular },
+                                                    isUrdu && getUrduStyle({ isMultiLine: true, tightPadding: true }),
+                                                ]}>
+                                                    {isUrdu ? item.urdu : item.english}
+                                                </Text>
+                                            )}
+                                            {Boolean(item.reference) && (
+                                                <Text style={[styles.referenceText, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
+                                                    {item.reference}
+                                                </Text>
+                                            )}
+                                        </View>
+                                    )}
 
                                     <TouchableOpacity
                                         style={[
                                             styles.tapCounterBtn,
-                                            { backgroundColor: isDone ? colors.background : colors.primary },
+                                            { backgroundColor: isDone ? colors.background : colors.primaryLight, borderColor: colors.primary },
                                         ]}
                                         onPress={() => handleIncrement(item.id, item.repeat)}
                                         accessibilityRole="button"
@@ -647,9 +663,9 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                         <Ionicons
                                             name={isDone ? 'checkmark-circle-outline' : 'add-circle-outline'}
                                             size={18}
-                                            color={isDone ? colors.primary : '#FFFFFF'}
+                                            color={colors.primary}
                                         />
-                                        <Text style={[styles.tapCounterText, { color: isDone ? colors.primary : '#FFFFFF', fontFamily: fonts.bold }]}>
+                                        <Text style={[styles.tapCounterText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
                                             {isDone ? (isUrdu ? 'مکمل' : 'Complete') : (isUrdu ? 'گننے کے لیے دبائیں' : 'Tap to count')} · {counterProgress}
                                         </Text>
                                         {isDone && <Ionicons name="refresh-outline" size={15} color={colors.secondaryText} />}
@@ -937,10 +953,9 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             style={[
                                                 styles.surahCard,
                                                 {
-                                                    backgroundColor: colors.surface,
-                                                    borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.06)',
+                                                    backgroundColor: 'transparent',
+                                                    borderColor: colors.borderLight,
                                                 },
-                                                isKahf && isFriday && { borderColor: '#DFB15B', borderWidth: 1.5 },
                                             ]}
                                             onPress={() => {
                                                 soundHapticService.triggerFeedback();
@@ -966,7 +981,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             </View>
 
                                             {/* Friday Badge for Surah Al-Kahf */}
-                                            {isKahf && (
+                                            {isKahf && isFriday && (
                                                 <View style={[styles.fridayBadge, { backgroundColor: isFriday ? 'rgba(223, 177, 91, 0.16)' : (isDark ? 'rgba(255,255,255,0.06)' : '#F5F7F5') }]}>
                                                     <Ionicons name="calendar-outline" size={14} color={isFriday ? '#B08832' : colors.primary} style={{ marginRight: 6 }} />
                                                     <Text style={[styles.fridayBadgeText, { color: isFriday ? '#B08832' : colors.primary, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 13 }]}>
@@ -974,10 +989,6 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                                     </Text>
                                                 </View>
                                             )}
-
-                                            <Text style={[styles.surahVirtueText, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 13.5, lineHeight: 19 }]}>
-                                                {isUrdu ? surah.virtueUr : surah.virtueEn}
-                                            </Text>
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -1458,6 +1469,29 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                 </KeyboardAvoidingView>
             </Modal>
 
+            <Modal visible={showRecitationOptions && selectedCategoryKey !== null} transparent animationType="fade" onRequestClose={() => setShowRecitationOptions(false)}>
+                <SafeAreaView style={styles.recitationMenuOverlay} edges={['top']}>
+                    <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setShowRecitationOptions(false)} />
+                    <View style={[styles.recitationMenu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <Text style={[styles.recitationMenuTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                            {isUrdu ? 'متن کی ترتیب' : 'Display options'}
+                        </Text>
+                        <View style={styles.recitationMenuRow}>
+                            <Text style={[styles.recitationMenuLabel, { color: colors.text, fontFamily: fonts.medium }]}>
+                                {isUrdu ? 'تلفظ دکھائیں' : 'Show transliteration'}
+                            </Text>
+                            <Switch value={showTransliteration} onValueChange={setShowTransliteration} trackColor={{ false: colors.border, true: colors.primaryLight }} thumbColor={showTransliteration ? colors.primary : '#FFFFFF'} />
+                        </View>
+                        <View style={styles.recitationMenuRow}>
+                            <Text style={[styles.recitationMenuLabel, { color: colors.text, fontFamily: fonts.medium }]}>
+                                {isUrdu ? 'ترجمہ دکھائیں' : 'Show translation'}
+                            </Text>
+                            <Switch value={showTranslation} onValueChange={setShowTranslation} trackColor={{ false: colors.border, true: colors.primaryLight }} thumbColor={showTranslation ? colors.primary : '#FFFFFF'} />
+                        </View>
+                    </View>
+                </SafeAreaView>
+            </Modal>
+
             <WalkthroughModal
                 {...azkarSpotlight}
                 screenKey={selectedCategoryKey ? 'azkar_category' : 'azkar'}
@@ -1584,6 +1618,27 @@ const styles = StyleSheet.create({
         fontSize: 15,
         flex: 1,
     },
+    recitationProgress: {
+        marginBottom: 18,
+        paddingHorizontal: 2,
+    },
+    recitationProgressHeading: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    recitationProgressText: { fontSize: 13 },
+    recitationProgressCount: { fontSize: 12 },
+    recitationProgressTrack: {
+        height: 6,
+        borderRadius: 3,
+        overflow: 'hidden',
+    },
+    recitationProgressFill: {
+        height: '100%',
+        borderRadius: 3,
+    },
     dhikrCard: {
         borderRadius: 14,
         padding: 16,
@@ -1611,27 +1666,46 @@ const styles = StyleSheet.create({
     surahSectionTitle: { fontSize: 14, marginBottom: 8 },
     recitationDetails: {
         borderTopWidth: StyleSheet.hairlineWidth,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        paddingVertical: 3,
-        marginTop: 6,
+        paddingTop: 12,
+        marginTop: 8,
+        gap: 8,
     },
-    detailHeading: {
-        minHeight: 42,
+    detailBody: { fontSize: 13, lineHeight: 21 },
+    referenceText: { fontSize: 11, lineHeight: 17, marginTop: 2 },
+    recitationMenuOverlay: {
+        flex: 1,
+        alignItems: 'flex-end',
+        paddingHorizontal: 14,
+        backgroundColor: 'rgba(0, 0, 0, 0.22)',
+    },
+    recitationMenu: {
+        width: 244,
+        marginTop: 52,
+        borderRadius: 14,
+        borderWidth: 1,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        elevation: 8,
+    },
+    recitationMenuTitle: { fontSize: 13, marginBottom: 6 },
+    recitationMenuRow: {
+        minHeight: 50,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
     },
-    detailLabel: { fontSize: 13 },
-    detailBody: { fontSize: 13, lineHeight: 21, paddingBottom: 10 },
+    recitationMenuLabel: { fontSize: 12.5, flex: 1 },
     tapCounterBtn: {
-        minHeight: 48,
-        marginTop: 14,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
-        borderRadius: 10,
+        minHeight: 38,
+        marginTop: 12,
+        paddingVertical: 7,
+        paddingHorizontal: 13,
+        borderRadius: 19,
+        borderWidth: 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        alignSelf: 'flex-end',
         gap: 7,
     },
     tapCounterText: { fontSize: 13, textAlign: 'center', flexShrink: 1 },
@@ -1670,15 +1744,9 @@ const styles = StyleSheet.create({
         fontSize: 12.5,
     },
     surahCard: {
-        padding: 14,
-        borderRadius: 14,
-        borderWidth: 1,
-        marginBottom: 12,
-        shadowColor: '#0F291E',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.06,
-        shadowRadius: 8,
-        elevation: 3,
+        paddingHorizontal: 4,
+        paddingVertical: 13,
+        borderBottomWidth: StyleSheet.hairlineWidth,
     },
     surahCardTop: {
         flexDirection: 'row',

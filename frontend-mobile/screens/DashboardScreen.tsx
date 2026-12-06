@@ -155,7 +155,7 @@ export default function DashboardScreen({ navigation, route }: any) {
             opened = true;
             setWalkthroughVisible(true);
             navigation.setParams({ startWalkthrough: undefined });
-        }, 600);
+        }, 150);
 
         return () => {
             clearTimeout(timer);
@@ -753,7 +753,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                         </View>
 
                         {/* Ayah of the Day Card */}
-                        <View ref={heroTargetRef} style={styles.ayahCard}>
+                        <View ref={heroTargetRef} collapsable={false} style={styles.ayahCard}>
                             <View style={styles.ayahHeaderRow}>
                                 <View style={styles.ayahTagPill}>
                                     <Text style={[styles.ayahTagText, { color: colors.goldLight, fontFamily: fonts.bold }]}>
@@ -797,7 +797,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                         )}
 
                         {/* Farz Prayers */}
-                        <View ref={prayersTargetRef}>
+                        <View ref={prayersTargetRef} collapsable={false}>
                             <View style={styles.sectionHeaderRow}>
                             <View style={{ flex: 1, marginRight: 8 }}>
                                 <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false, marginBottom: 0 }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
@@ -1096,7 +1096,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                         </View>
 
                         {/* 3-Column x 2-Row Square Feature Grid (6 Cards) */}
-                        <View ref={toolsTargetRef}>
+                        <View ref={toolsTargetRef} collapsable={false}>
                             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
                                 {isUrdu ? 'اہم خصوصیات' : 'Quick Access'}
                             </Text>
@@ -2219,12 +2219,12 @@ const styles = StyleSheet.create({
     },
     azkarSplitCard: {
         flex: 1,
-        borderRadius: 14,
-        borderWidth: 1,
-        paddingVertical: 14,
-        paddingHorizontal: 14,
+        borderRadius: 12,
+        borderWidth: 0,
+        paddingVertical: 9,
+        paddingHorizontal: 12,
         justifyContent: 'center',
-        minHeight: 82,
+        minHeight: 64,
         shadowColor: '#0F291E',
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.06,
@@ -2245,7 +2245,7 @@ const styles = StyleSheet.create({
         fontSize: 13.5,
     },
     azkarSplitBottomLink: {
-        marginTop: 6,
+        marginTop: 3,
         alignSelf: 'flex-start',
     },
     azkarCircularCheckbox: {
@@ -2267,7 +2267,7 @@ const styles = StyleSheet.create({
     },
     featureCard: {
         borderRadius: 16,
-        borderWidth: 1,
+        borderWidth: 0,
         paddingVertical: 14,
         paddingHorizontal: 6,
         alignItems: 'center',

@@ -1232,6 +1232,7 @@ export default function SurahReaderScreen() {
                                                     styles.fontPillText,
                                                     { color: active ? colors.primary : colors.text, fontFamily: fonts.semiBold },
                                                 ]}
+                                                numberOfLines={1}
                                             >
                                                 {isUrdu ? f.labelUr : f.labelEn}
                                             </Text>
@@ -1271,6 +1272,7 @@ export default function SurahReaderScreen() {
                                                     styles.fontPillText,
                                                     { color: active ? colors.primary : colors.text, fontFamily: f.fontFamily },
                                                 ]}
+                                                numberOfLines={1}
                                             >
                                                 {isUrdu ? f.nameUr : f.nameEn}
                                             </Text>
@@ -1756,8 +1758,10 @@ const styles = StyleSheet.create({
         paddingVertical: 4,
     },
     fontPill: {
+        width: 205,
+        height: 48,
         paddingHorizontal: 14,
-        paddingVertical: 8,
+        paddingVertical: 9,
         borderRadius: 20,
         borderWidth: 1,
         alignItems: 'center',
@@ -1765,7 +1769,9 @@ const styles = StyleSheet.create({
     },
     fontPillText: {
         fontSize: 13,
-        fontWeight: '600',
+        lineHeight: 18,
+        includeFontPadding: false,
+        textAlign: 'center',
     },
     colorPresetsRow: {
         flexDirection: 'row',

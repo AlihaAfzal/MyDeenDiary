@@ -7,7 +7,7 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     RefreshControl,
-    Platform,
+    Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -23,6 +23,7 @@ import {
     getCalculationParameters,
 } from '../services/prayerTimeService';
 import { getHijriDateString } from './ReflectionDiaryScreen';
+import { QIBLA_PRESET_CITIES, QiblaCity } from './QiblaFinderScreen';
 
 interface TimingWindowItem {
     id: string;
@@ -49,6 +50,9 @@ export default function PrayerTimingsScreen() {
     const [scheduleItems, setScheduleItems] = useState<TimingWindowItem[]>([]);
     const [currentWindowId, setCurrentWindowId] = useState<string | null>(null);
     const [currentTime, setCurrentTime] = useState(new Date());
+    const [previewCity, setPreviewCity] = useState<QiblaCity | null>(null);
+    const [cityPickerVisible, setCityPickerVisible] = useState(false);
+    const [expandedWindowId, setExpandedWindowId] = useState<string | null>(null);
 
     const formatClockTime = useCallback((date: Date): string => {
         return date.toLocaleTimeString('en-US', {
@@ -66,7 +70,10 @@ export default function PrayerTimingsScreen() {
 
     const calculateDailyWindows = useCallback(async () => {
         try {
-            const { coords, locationName } = await resolveLocation();
+            const resolved = previewCity
+                ? { coords: { latitude: previewCity.latitude, longitude: previewCity.longitude }, locationName: previewCity.nameEn }
+                : await resolveLocation();
+            const { coords, locationName } = resolved;
             setLocationCity(locationName);
 
             const calcMethodPref = (await AsyncStorage.getItem('calcMethod')) || (await AsyncStorage.getItem('prayerCalcMethod')) || 'karachi';
@@ -275,7 +282,7 @@ export default function PrayerTimingsScreen() {
             setLoading(false);
             setRefreshing(false);
         }
-    }, []);
+    }, [previewCity]);
 
     useEffect(() => {
         calculateDailyWindows();
@@ -355,7 +362,13 @@ export default function PrayerTimingsScreen() {
                 >
                     {/* Location & Date Hero Card */}
                     <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
-                        <View style={styles.locationRow}>
+                        <TouchableOpacity
+                            style={styles.locationRow}
+                            onPress={() => setCityPickerVisible(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={isUrdu ? 'شہر منتخب کریں' : 'Choose a city to preview timings'}
+                            activeOpacity={0.75}
+                        >
                             <View style={[styles.locationIconCircle, { backgroundColor: isDark ? '#1C2E24' : '#E8F5EE' }]}>
                                 <Ionicons name="location-outline" size={18} color={colors.primary} />
                             </View>
@@ -364,10 +377,11 @@ export default function PrayerTimingsScreen() {
                                     {locationCity}
                                 </Text>
                                 <Text style={[styles.locationSub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                    {isUrdu ? 'حنفی مسلک • فلکیاتی حسابی اوقات' : 'Hanafi Juristic • Live Calculated Schedule'}
+                                    {isUrdu ? 'دوسرے شہر کے اوقات دیکھنے کے لیے دبائیں' : 'Tap to view another city'}
                                 </Text>
                             </View>
-                        </View>
+                            <Ionicons name="chevron-forward" size={18} color={colors.secondaryText} />
+                        </TouchableOpacity>
 
                         <View style={[styles.heroDivider, { backgroundColor: colors.borderLight }]} />
 
@@ -399,122 +413,98 @@ export default function PrayerTimingsScreen() {
                         </Text>
                     </View>
 
-                    {/* 10 Chronological Daily Schedule Items */}
-                    {scheduleItems.map((item, index) => {
-                        const isActive = currentWindowId === item.id;
-                        const isForbidden = item.type === 'forbidden';
-                        const isFarz = item.type === 'farz';
-
-                        return (
-                            <View
-                                key={item.id}
-                                style={[
-                                    styles.windowCard,
-                                    {
-                                        backgroundColor: isActive
-                                            ? (isDark ? '#1C2922' : '#F0FDF4')
-                                            : colors.surface,
-                                        borderColor: isActive
-                                            ? colors.primary
-                                            : isForbidden
-                                            ? (isDark ? '#422006' : '#FED7AA')
-                                            : (isDark ? colors.border : 'rgba(15, 41, 30, 0.05)'),
-                                        borderWidth: isActive ? 1.5 : 1,
-                                    },
-                                ]}
-                            >
-                                <View style={styles.cardHeaderRow}>
-                                    {/* Icon Badge */}
-                                    <View
-                                        style={[
-                                            styles.windowIconBadge,
-                                            {
-                                                backgroundColor: isForbidden
-                                                    ? (isDark ? '#3E1F11' : '#FFEDD5')
-                                                    : isActive
-                                                    ? (isDark ? '#23382C' : '#DCFCE7')
-                                                    : isDark
-                                                    ? '#1E2922'
-                                                    : '#F1F5F2',
-                                            },
-                                        ]}
+                    {/* Compact time rows with optional details */}
+                    <View style={[styles.scheduleList, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}>
+                        {scheduleItems.map((item) => {
+                            const isActive = currentWindowId === item.id;
+                            const expanded = expandedWindowId === item.id;
+                            const isForbidden = item.type === 'forbidden';
+                            return (
+                                <View key={item.id} style={[styles.scheduleRow, { borderBottomColor: colors.borderLight }]}>
+                                    <TouchableOpacity
+                                        style={styles.scheduleRowButton}
+                                        onPress={() => setExpandedWindowId(expanded ? null : item.id)}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ expanded }}
+                                        activeOpacity={0.75}
                                     >
-                                        <Ionicons
-                                            name={item.icon}
-                                            size={20}
-                                            color={isForbidden ? '#EA580C' : colors.primary}
-                                        />
-                                    </View>
-
-                                    {/* Titles */}
-                                    <View style={{ flex: 1, marginLeft: 12 }}>
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                                            <Text
-                                                style={[
-                                                    styles.windowTitle,
-                                                    {
-                                                        color: isForbidden ? '#C2410C' : colors.text,
-                                                        fontFamily: fonts.bold,
-                                                    },
-                                                    isUrdu && { fontSize: 16.5 },
-                                                ]}
-                                            >
+                                        <View style={[styles.scheduleMarker, { backgroundColor: isActive ? colors.primary : isForbidden ? '#C47B43' : colors.border }]} />
+                                        <View style={styles.scheduleNameGroup}>
+                                            <Text style={[styles.scheduleName, { color: colors.text, fontFamily: isActive ? fonts.bold : fonts.semiBold }]} numberOfLines={1}>
                                                 {isUrdu ? item.titleUr : item.titleEn}
                                             </Text>
-
-                                            {/* Status Badge */}
-                                            {isActive ? (
-                                                <View style={[styles.activePill, { backgroundColor: colors.primary }]}>
-                                                    <Text style={[styles.activePillText, { fontFamily: fonts.bold }]}>
-                                                        {isUrdu ? 'جاری وقت' : 'ACTIVE NOW'}
-                                                    </Text>
-                                                </View>
-                                            ) : isForbidden ? (
-                                                <View style={[styles.forbiddenPill, { backgroundColor: isDark ? '#431407' : '#FFEDD5', borderColor: '#EA580C' }]}>
-                                                    <Text style={[styles.forbiddenPillText, { fontFamily: fonts.bold, color: '#C2410C' }]}>
-                                                        {isUrdu ? 'مکروہ وقت' : 'FORBIDDEN'}
-                                                    </Text>
-                                                </View>
-                                            ) : isFarz ? (
-                                                <View style={[styles.typePill, { backgroundColor: isDark ? '#143826' : '#E8F5EE', borderColor: colors.primary }]}>
-                                                    <Text style={[styles.typePillText, { fontFamily: fonts.semiBold, color: colors.primary }]}>
-                                                        {isUrdu ? 'فرض نماز' : 'FARZ'}
-                                                    </Text>
-                                                </View>
-                                            ) : (
-                                                <View style={[styles.typePill, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderColor: colors.borderLight }]}>
-                                                    <Text style={[styles.typePillText, { fontFamily: fonts.medium, color: colors.secondaryText }]}>
-                                                        {isUrdu ? 'مستحب / نفل' : 'NAFL'}
-                                                    </Text>
-                                                </View>
-                                            )}
+                                            {isActive && <Text style={[styles.scheduleActiveText, { color: colors.primary, fontFamily: fonts.medium }]}>{isUrdu ? 'ابھی' : 'Now'}</Text>}
                                         </View>
-
-                                        {/* Time Window Range */}
-                                        <Text style={[styles.windowRangeText, { color: isForbidden ? '#9A3412' : colors.primary, fontFamily: fonts.bold }]}>
-                                            {formatWindowRange(item.start, item.end)}
+                                        <Text style={[styles.scheduleTime, { color: isActive ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold }]}>
+                                            {formatClockTime(item.start)}
                                         </Text>
-                                    </View>
-                                </View>
-
-                                {/* Description / Note */}
-                                <View style={[styles.cardNoteBox, { borderTopColor: isDark ? '#26332C' : 'rgba(0,0,0,0.05)' }]}>
-                                    <Text style={[styles.cardNoteText, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 13, lineHeight: 18 }]}>
-                                        {isUrdu ? item.descriptionUr : item.descriptionEn}
-                                    </Text>
-                                    {Boolean(item.noteEn) && (
-                                        <Text style={[styles.cardSubNoteText, { color: isForbidden ? '#C2410C' : colors.secondaryText, fontFamily: fonts.medium }, isUrdu && { fontSize: 12 }]}>
-                                            {isUrdu ? item.noteUr : item.noteEn}
-                                        </Text>
+                                        <Ionicons name={expanded ? 'chevron-down' : 'chevron-forward'} size={17} color={colors.secondaryText} />
+                                    </TouchableOpacity>
+                                    {expanded && (
+                                        <View style={styles.scheduleDetail}>
+                                            <Text style={[styles.scheduleDetailRange, { color: colors.primary, fontFamily: fonts.semiBold }]}>
+                                                {formatWindowRange(item.start, item.end)}
+                                            </Text>
+                                            <Text style={[styles.scheduleDetailText, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                                {isUrdu ? item.descriptionUr : item.descriptionEn}
+                                            </Text>
+                                            {item.noteEn ? (
+                                                <Text style={[styles.scheduleDetailText, { color: isForbidden ? '#C47B43' : colors.secondaryText, fontFamily: fonts.regular }]}>
+                                                    {isUrdu ? item.noteUr : item.noteEn}
+                                                </Text>
+                                            ) : null}
+                                        </View>
                                     )}
                                 </View>
-                            </View>
-                        );
-                    })}
+                            );
+                        })}
+                    </View>
 
                     <View style={{ height: 32 }} />
                 </ScrollView>
             )}
+            <Modal visible={cityPickerVisible} transparent animationType="fade" onRequestClose={() => setCityPickerVisible(false)}>
+                <View style={styles.cityModalOverlay}>
+                    <View style={[styles.cityModalCard, { backgroundColor: colors.surface }]}>
+                        <View style={styles.cityModalHeader}>
+                            <View>
+                                <Text style={[styles.cityModalTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'شہر منتخب کریں' : 'View another city'}
+                                </Text>
+                                <Text style={[styles.cityModalSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                    {isUrdu ? 'صرف اس صفحے کے اوقات بدلیں گے' : 'Only the times on this page will change'}
+                                </Text>
+                            </View>
+                            <TouchableOpacity onPress={() => setCityPickerVisible(false)} accessibilityLabel="Close city picker">
+                                <Ionicons name="close" size={22} color={colors.secondaryText} />
+                            </TouchableOpacity>
+                        </View>
+                        <ScrollView showsVerticalScrollIndicator={false}>
+                            <TouchableOpacity
+                                style={[styles.cityOption, { borderBottomColor: colors.borderLight }]}
+                                onPress={() => { setPreviewCity(null); setCityPickerVisible(false); }}
+                            >
+                                <Text style={[styles.cityOptionText, { color: colors.text, fontFamily: fonts.medium }]}>
+                                    {isUrdu ? 'موجودہ مقام' : 'Current location'}
+                                </Text>
+                                {!previewCity && <Ionicons name="checkmark" size={18} color={colors.primary} />}
+                            </TouchableOpacity>
+                            {QIBLA_PRESET_CITIES.map(city => (
+                                <TouchableOpacity
+                                    key={city.nameEn}
+                                    style={[styles.cityOption, { borderBottomColor: colors.borderLight }]}
+                                    onPress={() => { setPreviewCity(city); setCityPickerVisible(false); }}
+                                >
+                                    <Text style={[styles.cityOptionText, { color: colors.text, fontFamily: fonts.medium }]}>
+                                        {isUrdu ? city.nameUr : city.nameEn}
+                                    </Text>
+                                    {previewCity?.nameEn === city.nameEn && <Ionicons name="checkmark" size={18} color={colors.primary} />}
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 }
@@ -627,78 +617,62 @@ const styles = StyleSheet.create({
         fontSize: 12,
         marginTop: 2,
     },
-    windowCard: {
-        borderRadius: 14,
-        padding: 14,
-        marginBottom: 10,
-        borderWidth: 1,
-        shadowColor: '#0F291E',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.06,
-        shadowRadius: 8,
-        elevation: 3,
-    },
-    cardHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-    },
-    windowIconBadge: {
-        width: 42,
-        height: 42,
-        borderRadius: 21,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    windowTitle: {
-        fontSize: 15,
-        flex: 1,
-        marginRight: 8,
-    },
-    windowRangeText: {
-        fontSize: 13.5,
-        marginTop: 4,
-    },
-    activePill: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 8,
-    },
-    activePillText: {
-        fontSize: 10,
-        color: '#FFFFFF',
-        letterSpacing: 0.5,
-    },
-    forbiddenPill: {
-        paddingHorizontal: 8,
-        paddingVertical: 2.5,
-        borderRadius: 8,
-        borderWidth: 1,
-    },
-    forbiddenPillText: {
-        fontSize: 10,
-        letterSpacing: 0.5,
-    },
-    typePill: {
-        paddingHorizontal: 8,
-        paddingVertical: 2.5,
-        borderRadius: 8,
-        borderWidth: 1,
-    },
-    typePillText: {
-        fontSize: 10,
-        letterSpacing: 0.3,
-    },
-    cardNoteBox: {
-        marginTop: 10,
-        paddingTop: 8,
+    scheduleList: {
         borderTopWidth: StyleSheet.hairlineWidth,
     },
-    cardNoteText: {
-        fontSize: 12,
+    scheduleRow: {
+        borderBottomWidth: StyleSheet.hairlineWidth,
     },
-    cardSubNoteText: {
-        fontSize: 11.5,
-        marginTop: 3,
+    scheduleRowButton: {
+        minHeight: 64,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        gap: 12,
     },
+    scheduleMarker: {
+        width: 4,
+        height: 26,
+        borderRadius: 2,
+    },
+    scheduleNameGroup: { flex: 1 },
+    scheduleName: { fontSize: 14 },
+    scheduleActiveText: { fontSize: 11, marginTop: 2 },
+    scheduleTime: { fontSize: 13 },
+    scheduleDetail: {
+        paddingLeft: 30,
+        paddingRight: 16,
+        paddingBottom: 15,
+        gap: 5,
+    },
+    scheduleDetailRange: { fontSize: 12.5 },
+    scheduleDetailText: { fontSize: 12.5, lineHeight: 19 },
+    cityModalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
+        justifyContent: 'center',
+        padding: 22,
+    },
+    cityModalCard: {
+        maxHeight: '78%',
+        borderRadius: 18,
+        padding: 18,
+    },
+    cityModalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 12,
+    },
+    cityModalTitle: { fontSize: 17 },
+    cityModalSubtitle: { fontSize: 12, marginTop: 3 },
+    cityOption: {
+        minHeight: 46,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    cityOptionText: { fontSize: 14 },
 });
 

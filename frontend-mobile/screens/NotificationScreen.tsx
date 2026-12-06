@@ -370,8 +370,8 @@ export default function NotificationScreen({ navigation }: any) {
                                     key={item.id}
                                     style={[
                                         styles.notifCard,
-                                        { backgroundColor: colors.surface, borderColor: colors.border },
-                                        !item.read && { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+                                        { backgroundColor: colors.surface, borderColor: colors.borderLight },
+                                        !item.read && { borderLeftColor: colors.primary, backgroundColor: colors.primaryLight },
                                     ]}
                                     onPress={() => {
                                         soundHapticService.triggerFeedback();
@@ -387,7 +387,7 @@ export default function NotificationScreen({ navigation }: any) {
                                     }}
                                     activeOpacity={0.8}
                                 >
-                                    <View style={[styles.notifIconCircle, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                    <View style={[styles.notifIconCircle, { backgroundColor: colors.primaryLight }]}>
                                         <Ionicons name={getIconForType(item.type) as any} size={20} color={colors.primary} />
                                     </View>
 
@@ -684,10 +684,12 @@ const styles = StyleSheet.create({
     },
     notifCard: {
         flexDirection: 'row',
-        borderRadius: 14,
-        padding: 14,
-        borderWidth: 1,
-        marginBottom: 10,
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 15,
+        borderLeftWidth: 3,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        marginBottom: 8,
         gap: 12,
     },
     notifIconCircle: {
@@ -696,7 +698,6 @@ const styles = StyleSheet.create({
         borderRadius: 19,
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 1,
     },
     notifCardHeader: {
         flexDirection: 'row',

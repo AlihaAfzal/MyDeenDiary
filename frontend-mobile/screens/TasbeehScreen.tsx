@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
     View,
     Text,
@@ -125,6 +125,7 @@ const VibrationIcon = ({ size = 22, color = '#0D5C3A', active = true }: { size?:
 
 export default function TasbeehScreen({ navigation }: any) {
     const [showSpotlight, setShowSpotlight] = useState(false);
+    const counterTargetRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
 
     useEffect(() => {
         const checkSpotlight = async () => {
@@ -585,6 +586,7 @@ export default function TasbeehScreen({ navigation }: any) {
                                 elevation: 3,
                             },
                         ]}
+                        ref={counterTargetRef}
                         onPress={handleDialTap}
                         activeOpacity={0.88}
                     >
@@ -1048,6 +1050,7 @@ export default function TasbeehScreen({ navigation }: any) {
                 visible={showSpotlight}
                 screenKey="tasbeeh"
                 onClose={() => setShowSpotlight(false)}
+                targetRefs={{ counter: counterTargetRef }}
             />
         </View>
     );

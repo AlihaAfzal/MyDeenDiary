@@ -196,8 +196,8 @@ export default function PrayerAlertsSheet({
                     </View>
                     <Text style={[styles.sheetSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && styles.sheetSubtitleUrdu]}>
                         {isUrdu
-                            ? 'ہر نماز کے لیے انفرادی طور پر اذان کی آواز، معیاری ٹون یا خاموش الرٹ سیٹ کریں۔'
-                            : 'Set custom Adhan sound, standard tone, silent banner, or turn off alerts for each prayer.'}
+                            ? 'ہر نماز کے لیے اطلاع کا انداز منتخب کریں۔'
+                            : 'Choose how prayer alerts appear and sound.'}
                     </Text>
                 </View>
 
@@ -213,71 +213,40 @@ export default function PrayerAlertsSheet({
                 )}
             </View>
 
-            {/* 3 Clean Global Mode Cards (Default View) */}
-            <View style={{ gap: 8, marginBottom: 14 }}>
+            <Text style={[styles.modeSectionLabel, { color: colors.secondaryText, fontFamily: fonts.semiBold }]}>
+                {isUrdu ? 'پانچوں نمازوں کے لیے' : 'FOR ALL FIVE PRAYERS'}
+            </Text>
+            <View style={styles.globalModeRow}>
                 {[
-                    {
-                        id: 'adhan' as PrayerNotificationAlertMode,
-                        titleEn: 'Adhan Sound',
-                        titleUr: 'اذان کی آواز',
-                        descEn: 'Hear the call to prayer for all 5 daily prayers',
-                        descUr: 'پانچوں نمازوں پر اذان کی آواز سنیں',
-                        icon: 'volume-high-outline' as const,
-                    },
-                    {
-                        id: 'silent' as PrayerNotificationAlertMode,
-                        titleEn: 'Silent',
-                        titleUr: 'خاموش',
-                        descEn: 'Quiet visual notification banner without sound',
-                        descUr: 'بغیر آواز کے صرف خاموش نوٹیفکیشن بینر',
-                        icon: 'notifications-off-outline' as const,
-                    },
-                    {
-                        id: 'off' as PrayerNotificationAlertMode,
-                        titleEn: 'Off',
-                        titleUr: 'بند',
-                        descEn: 'Turn off prayer alert notifications',
-                        descUr: 'نماز کے نوٹیفکیشن الرٹس بند رکھیں',
-                        icon: 'close-circle-outline' as const,
-                    },
-                ].map((opt) => {
-                    const allMatch = Object.values(alertModes).every((m) => m === opt.id);
+                    { id: 'adhan' as PrayerNotificationAlertMode, titleEn: 'Adhan', titleUr: 'اذان', icon: 'volume-high-outline' as const },
+                    { id: 'silent' as PrayerNotificationAlertMode, titleEn: 'Silent', titleUr: 'خاموش', icon: 'notifications-off-outline' as const },
+                    { id: 'off' as PrayerNotificationAlertMode, titleEn: 'Off', titleUr: 'بند', icon: 'close-circle-outline' as const },
+                ].map(opt => {
+                    const allMatch = Object.values(alertModes).every(mode => mode === opt.id);
                     return (
                         <TouchableOpacity
                             key={opt.id}
                             style={[
-                                styles.prayerRowCard,
-                                {
-                                    backgroundColor: allMatch ? (isDark ? 'rgba(13, 92, 58, 0.22)' : '#F0FDF4') : (isDark ? '#17221B' : '#FFFFFF'),
-                                    borderColor: allMatch ? colors.primary : colors.border,
-                                    paddingVertical: 11,
-                                },
+                                styles.globalModeButton,
+                                { backgroundColor: allMatch ? colors.primaryLight : colors.surface, borderColor: allMatch ? colors.primary : colors.borderLight },
                             ]}
                             onPress={() => handleApplyAll(opt.id)}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: allMatch }}
                             activeOpacity={0.75}
                         >
-                            <View style={[styles.prayerInfoLeft, { flex: 1 }]}>
-                                <View style={[styles.prayerMiniIconBox, { backgroundColor: allMatch ? colors.primary : (isDark ? 'rgba(52, 211, 153, 0.1)' : 'rgba(13, 92, 58, 0.08)') }]}>
-                                    <Ionicons name={opt.icon} size={17} color={allMatch ? '#FFFFFF' : colors.primary} />
-                                </View>
-                                <View style={{ flex: 1, marginLeft: 10 }}>
-                                    <Text style={[styles.prayerRowName, { color: colors.text, fontFamily: allMatch ? fonts.bold : fonts.semiBold }, isUrdu && styles.prayerRowNameUrdu]}>
-                                        {isUrdu ? opt.titleUr : opt.titleEn}
-                                    </Text>
-                                    <Text style={{ fontSize: 11.5, color: colors.secondaryText, fontFamily: fonts.regular, marginTop: 1 }} numberOfLines={1}>
-                                        {isUrdu ? opt.descUr : opt.descEn}
-                                    </Text>
-                                </View>
-                            </View>
-                            <Ionicons
-                                name={allMatch ? 'checkmark-circle' : 'ellipse-outline'}
-                                size={20}
-                                color={allMatch ? colors.primary : colors.secondaryText}
-                            />
+                            <Ionicons name={opt.icon} size={20} color={allMatch ? colors.primary : colors.secondaryText} />
+                            <Text style={[styles.globalModeText, { color: allMatch ? colors.primary : colors.text, fontFamily: allMatch ? fonts.bold : fonts.medium }]}>
+                                {isUrdu ? opt.titleUr : opt.titleEn}
+                            </Text>
+                            {allMatch && <Ionicons name="checkmark-circle" size={14} color={colors.primary} style={styles.globalModeCheck} />}
                         </TouchableOpacity>
                     );
                 })}
             </View>
+            <Text style={[styles.modeHint, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                {isUrdu ? 'ہر نماز کی ترتیب نیچے الگ سے بدل سکتے ہیں۔' : 'Use Advanced Settings below to choose a different alert for each prayer.'}
+            </Text>
 
             {/* Audio Preview Action Card (Visible when Adhan is active) */}
             {Object.values(alertModes).some((m) => m === 'adhan') && (
@@ -590,6 +559,27 @@ const styles = StyleSheet.create({
         fontSize: 12.5,
         lineHeight: 19,
     },
+    modeSectionLabel: {
+        fontSize: 10.5,
+        letterSpacing: 0.9,
+        marginBottom: 9,
+    },
+    globalModeRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    globalModeButton: {
+        flex: 1,
+        minHeight: 72,
+        borderRadius: 12,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+    },
+    globalModeText: { fontSize: 12 },
+    globalModeCheck: { position: 'absolute', top: 6, right: 6 },
+    modeHint: { fontSize: 11.5, lineHeight: 17, marginTop: 9, marginBottom: 16 },
     closeIconButton: {
         width: 32,
         height: 32,

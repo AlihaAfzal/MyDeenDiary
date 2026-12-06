@@ -13,14 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { useWalkthrough } from '../context/WalkthroughContext';
 import { soundHapticService } from '../services/soundHapticsService';
 
 const CARD_MARGIN = 18;
 const DASHBOARD_HIGHLIGHT_PADDING_X = 8;
-const CARD_BACKGROUND = '#1A2622';
-const CARD_TEXT = '#FFFFFF';
-const CARD_SECONDARY_TEXT = '#C9D8D1';
 const SCRIM_COLOR = 'rgba(0, 0, 0, 0.72)';
 const ARROW_HALF_WIDTH = 10;
 const ARROW_HEIGHT = 10;
@@ -290,7 +288,7 @@ export function useFirstWalkthrough(visitKey: string | null) {
             const email = await AsyncStorage.getItem('userEmail');
             const seen = await AsyncStorage.getItem(getSpotlightStorageKey(visitKey, email));
             if (active && !seen) {
-                timer = setTimeout(() => setVisibleKey(visitKey), 350);
+                timer = setTimeout(() => setVisibleKey(visitKey), 50);
             }
         };
         void checkSeen().catch(() => {});
@@ -322,6 +320,9 @@ function WalkthroughContent({
 }: WalkthroughModalProps) {
     const insets = useSafeAreaInsets();
     const { isUrdu, fonts } = useLanguage();
+    const { colors, isDark } = useTheme();
+    const cardText = isDark ? '#F5FBF7' : '#173D2A';
+    const cardSecondaryText = isDark ? '#C9D8D1' : '#48665A';
     const { getTargetRef } = useWalkthrough();
 
     const rootRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -382,7 +383,7 @@ function WalkthroughContent({
         };
 
         // Screens with a step callback can scroll the target before it is measured.
-        const scrollDelay = scrollsOnStepChange ? 350 : 0;
+        const scrollDelay = scrollsOnStepChange ? (currentStep === 0 ? 180 : 280) : 0;
         const fallbackTimer = setTimeout(() => finishMeasurement(null, false), scrollDelay + 500);
         if (scrollDelay) {
             timer = setTimeout(() => measureTarget(true), scrollDelay);
@@ -394,7 +395,7 @@ function WalkthroughContent({
             clearTimeout(timer);
             clearTimeout(fallbackTimer);
         };
-    }, [step.id, targetRef, viewport.width, viewport.height, scrollsOnStepChange]);
+    }, [step.id, currentStep, targetRef, viewport.width, viewport.height, scrollsOnStepChange]);
 
     const seenWrite = useRef<Promise<void> | null>(null);
     const markAsSeen = () => {
@@ -544,17 +545,17 @@ function WalkthroughContent({
                                 points={isBelow
                                     ? `0,${ARROW_HEIGHT} ${ARROW_HALF_WIDTH},0 ${ARROW_HALF_WIDTH * 2},${ARROW_HEIGHT}`
                                     : `0,0 ${ARROW_HALF_WIDTH},${ARROW_HEIGHT} ${ARROW_HALF_WIDTH * 2},0`}
-                                fill={CARD_BACKGROUND}
+                                fill={colors.primaryLight}
                             />
                         </Svg>
                     )}
 
                     {/* Speech Bubble Card Container */}
-                    <View style={styles.speechBubbleCard}>
+                    <View style={[styles.speechBubbleCard, { backgroundColor: colors.primaryLight }]}>
                         {/* Header Row: Step Pill and Skip Tour */}
                         <View style={styles.cardHeaderRow}>
-                            <View style={styles.stepBadgePill}>
-                                <Text style={[styles.stepBadgeText, { color: CARD_TEXT, fontFamily: fonts.bold }]}>
+                            <View style={[styles.stepBadgePill, { backgroundColor: isDark ? '#2C5942' : '#D8EBE0' }]}>
+                                <Text style={[styles.stepBadgeText, { color: cardText, fontFamily: fonts.bold }]}>
                                     {step.stepNumber}
                                 </Text>
                             </View>
@@ -565,7 +566,7 @@ function WalkthroughContent({
                                 activeOpacity={0.7}
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                             >
-                                <Text style={[styles.skipText, { color: CARD_SECONDARY_TEXT, fontFamily: fonts.medium }]}>
+                                <Text style={[styles.skipText, { color: cardSecondaryText, fontFamily: fonts.medium }]}>
                                     {isUrdu ? 'چھوڑیں' : 'Skip'}
                                 </Text>
                             </TouchableOpacity>
@@ -575,7 +576,7 @@ function WalkthroughContent({
                         <Text
                             style={[
                                 styles.cardTitleText,
-                                { color: CARD_TEXT, fontFamily: fonts.bold },
+                                { color: cardText, fontFamily: fonts.bold },
                                 isUrdu && { textAlign: 'right', fontSize: 17 },
                             ]}
                         >
@@ -586,7 +587,7 @@ function WalkthroughContent({
                         <Text
                             style={[
                                 styles.cardDescText,
-                                { color: CARD_SECONDARY_TEXT, fontFamily: fonts.regular },
+                                { color: cardSecondaryText, fontFamily: fonts.regular },
                                 isUrdu && { textAlign: 'right', fontSize: 13, lineHeight: 20 },
                             ]}
                         >
@@ -597,12 +598,12 @@ function WalkthroughContent({
                         <View style={styles.cardActionsRow}>
                             {currentStep > 0 ? (
                                 <TouchableOpacity
-                                    style={styles.backButton}
+                                    style={[styles.backButton, { borderColor: isDark ? '#637D71' : '#9DC5AA' }]}
                                     onPress={handlePrev}
                                     activeOpacity={0.7}
                                 >
-                                    <Ionicons name="arrow-back" size={15} color={CARD_TEXT} />
-                                    <Text style={[styles.backButtonText, { color: CARD_TEXT, fontFamily: fonts.medium }]}>
+                                    <Ionicons name="arrow-back" size={15} color={cardText} />
+                                    <Text style={[styles.backButtonText, { color: cardText, fontFamily: fonts.medium }]}>
                                         {isUrdu ? 'پیچھے' : 'Back'}
                                     </Text>
                                 </TouchableOpacity>
@@ -655,7 +656,6 @@ const styles = StyleSheet.create({
         zIndex: 1,
     },
     speechBubbleCard: {
-        backgroundColor: CARD_BACKGROUND,
         borderRadius: 16,
         paddingHorizontal: 18,
         paddingTop: 14,

@@ -1257,7 +1257,7 @@ const styles = StyleSheet.create({
     visualHeroWrap: {
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 14,
+        marginBottom: 2,
     },
     visualCompactWrap: {
         alignItems: 'center',

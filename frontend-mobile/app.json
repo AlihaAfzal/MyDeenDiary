@@ -18,8 +18,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/logo.png",
-        "backgroundColor": "#F9F8F4"
+        "foregroundImage": "./assets/adaptive-icon-v2.png",
+        "backgroundColor": "#F2EBDD"
       },
       "package": "com.alihaafzal.mydeendiary"
     },
