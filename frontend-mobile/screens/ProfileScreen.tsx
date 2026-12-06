@@ -2432,7 +2432,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 onChangeText={setNewPassword}
                                 secureTextEntry
                                 maxLength={PASSWORD_MAX_LENGTH}
-                                placeholder={isUrdu ? 'نیا پاس ورڈ درج کریں (۶ تا ۶۴ حروف)' : 'Enter new password (6 to 64 characters)'}
+                                placeholder={isUrdu ? 'نیا پاس ورڈ درج کریں (۶ تا ۱۲ حروف)' : 'Enter new password (6 to 12 characters)'}
                                 placeholderTextColor={colors.textPlaceholder}
                             />
 

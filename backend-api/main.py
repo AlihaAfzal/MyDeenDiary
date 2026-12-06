@@ -57,7 +57,7 @@ db = firestore.client() if firebase_admin._apps else None
 
 FIREBASE_WEB_API_KEY = "AIzaSyAkeZpPOordOy9C_mC35i3RmlQOLJaCSFI"
 PASSWORD_MIN_LENGTH = 6
-PASSWORD_MAX_LENGTH = 64
+PASSWORD_MAX_LENGTH = 12
 # ----------------------------------------------------
 # DATA SCHEMAS
 # ----------------------------------------------------

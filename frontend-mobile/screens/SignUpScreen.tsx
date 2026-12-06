@@ -181,7 +181,7 @@ export default function SignUpScreen({ navigation }: any) {
                         <View style={styles.passwordContainer}>
                             <TextInput
                                 style={styles.passwordInput}
-                                placeholder="Enter 6 to 64 characters"
+                                placeholder="Enter 6 to 12 characters"
                                 placeholderTextColor={COLORS.textPlaceholder}
                                 secureTextEntry={!showPassword}
                                 value={password}

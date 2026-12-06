@@ -144,7 +144,7 @@ export default function LoginScreen({ navigation }: any) {
                         <View style={styles.passwordContainer}>
                             <TextInput
                                 style={styles.passwordInput}
-                                placeholder="Enter password (6 to 64 characters)"
+                                placeholder="Enter password (6 to 12 characters)"
                                 placeholderTextColor={COLORS.textPlaceholder}
                                 secureTextEntry={!showPassword}
                                 value={password}

@@ -1651,7 +1651,6 @@ const styles = StyleSheet.create({
         elevation: 3,
     },
     arabicScript: {
-        fontFamily: 'Amiri_400Regular',
         fontSize: 22,
         textAlign: 'right',
         lineHeight: 40,
