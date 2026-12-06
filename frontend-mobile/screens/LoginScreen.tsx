@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, fetchWithTimeout } from './config';
 import { FONTS, COLORS } from '../constants/theme';
-import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
+import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_INPUT_MAX_LENGTH } from '../constants/passwordRules';
 import { clearSessionOnSignOut } from '../services/trackingService';
 
 export default function LoginScreen({ navigation }: any) {
@@ -144,12 +144,12 @@ export default function LoginScreen({ navigation }: any) {
                         <View style={styles.passwordContainer}>
                             <TextInput
                                 style={styles.passwordInput}
-                                placeholder="Enter password"
+                                placeholder="Enter 6-character password"
                                 placeholderTextColor={COLORS.textPlaceholder}
                                 secureTextEntry={!showPassword}
                                 value={password}
                                 onChangeText={setPassword}
-                                maxLength={PASSWORD_MAX_LENGTH}
+                                maxLength={PASSWORD_INPUT_MAX_LENGTH}
                             />
                             <TouchableOpacity
                                 style={styles.eyeBtn}

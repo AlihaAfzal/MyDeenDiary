@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
     View,
     Text,
@@ -135,7 +135,6 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
     // Search query
     const [searchQuery, setSearchQuery] = useState<string>('');
-    const composeRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const lettersSpotlight = useFirstWalkthrough(modalVisible || readingEntry ? null : 'letters');
 
     const getStorageKey = (email: string) => `userReflections_${email || 'guest'}`;
@@ -577,7 +576,6 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         </Text>
                     </View>
                     <TouchableOpacity
-                        ref={composeRef}
                         style={styles.addHeaderBtn}
                         onPress={() => handleOpenAddModal()}
                         accessibilityRole="button"
@@ -701,7 +699,6 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             <WalkthroughModal
                 {...lettersSpotlight}
                 screenKey="letters"
-                targetRefs={{ compose: composeRef }}
             />
 
             <Modal

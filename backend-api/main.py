@@ -60,7 +60,7 @@ db = firestore.client() if firebase_admin._apps else None
 
 FIREBASE_WEB_API_KEY = "AIzaSyAkeZpPOordOy9C_mC35i3RmlQOLJaCSFI"
 PASSWORD_MIN_LENGTH = 6
-PASSWORD_MAX_LENGTH = 128
+PASSWORD_MAX_LENGTH = 6
 RESET_CODE_LIFETIME = timedelta(minutes=15)
 RESET_CODE_MAX_ATTEMPTS = 5
 # ----------------------------------------------------

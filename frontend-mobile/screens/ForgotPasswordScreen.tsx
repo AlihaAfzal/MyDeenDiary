@@ -13,7 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE_URL, fetchWithTimeout } from './config';
 import { FONTS, COLORS } from '../constants/theme';
-import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
+import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_INPUT_MAX_LENGTH } from '../constants/passwordRules';
 
 export default function ForgotPasswordScreen({ navigation }: any) {
     const [email, setEmail] = useState('');
@@ -185,12 +185,12 @@ export default function ForgotPasswordScreen({ navigation }: any) {
                             <Text style={styles.label}>New Password</Text>
                             <TextInput
                                 style={styles.input}
-                                placeholder="6 to 128 characters"
+                                placeholder="Exactly 6 characters"
                                 placeholderTextColor={COLORS.textPlaceholder}
                                 value={newPassword}
                                 onChangeText={setNewPassword}
                                 secureTextEntry
-                                maxLength={PASSWORD_MAX_LENGTH}
+                                maxLength={PASSWORD_INPUT_MAX_LENGTH}
                             />
                             <Text style={styles.label}>Confirm New Password</Text>
                             <TextInput
@@ -200,7 +200,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
                                 value={confirmPassword}
                                 onChangeText={setConfirmPassword}
                                 secureTextEntry
-                                maxLength={PASSWORD_MAX_LENGTH}
+                                maxLength={PASSWORD_INPUT_MAX_LENGTH}
                             />
                             <TouchableOpacity style={styles.buttonGold} onPress={handleResetPassword} disabled={loading} activeOpacity={0.85}>
                                 {loading ? (

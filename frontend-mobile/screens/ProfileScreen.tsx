@@ -24,7 +24,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
 import { API_BASE_URL, fetchWithTimeout } from './config';
-import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
+import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_INPUT_MAX_LENGTH } from '../constants/passwordRules';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
@@ -2418,7 +2418,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 value={currentPassword}
                                 onChangeText={setCurrentPassword}
                                 secureTextEntry
-                                maxLength={PASSWORD_MAX_LENGTH}
+                                maxLength={PASSWORD_INPUT_MAX_LENGTH}
                                 placeholder={isUrdu ? 'موجودہ پاس ورڈ درج کریں' : 'Enter current password'}
                                 placeholderTextColor={colors.textPlaceholder}
                             />
@@ -2431,8 +2431,8 @@ export default function ProfileScreen({ navigation }: any) {
                                 value={newPassword}
                                 onChangeText={setNewPassword}
                                 secureTextEntry
-                                maxLength={PASSWORD_MAX_LENGTH}
-                                placeholder={isUrdu ? 'نیا پاس ورڈ درج کریں (کم از کم ۶ حروف)' : 'Enter new password (min. 6 characters)'}
+                                maxLength={PASSWORD_INPUT_MAX_LENGTH}
+                                placeholder={isUrdu ? 'نیا پاس ورڈ درج کریں (بالکل ۶ حروف)' : 'Enter new password (exactly 6 characters)'}
                                 placeholderTextColor={colors.textPlaceholder}
                             />
 
@@ -2444,7 +2444,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 value={confirmPassword}
                                 onChangeText={setConfirmPassword}
                                 secureTextEntry
-                                maxLength={PASSWORD_MAX_LENGTH}
+                                maxLength={PASSWORD_INPUT_MAX_LENGTH}
                                 placeholder={isUrdu ? 'نئے پاس ورڈ کی دوبارہ تصدیق کریں' : 'Confirm new password'}
                                 placeholderTextColor={colors.textPlaceholder}
                             />

@@ -175,17 +175,8 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
     ],
     surah_reader: [
         {
-            id: 'reader_settings',
-            stepNumber: '1/2',
-            titleEn: 'Customize Script, Font & Colors',
-            titleUr: 'رسم الخط، فونٹ اور رنگ تبدیل کریں',
-            descEn: 'Tap the sliders icon to switch between Indo-Pak & Madani Uthmani scripts, resize text, or change reading colors.',
-            descUr: 'پاک و ہند یا مدنی رسم الخط، فونٹ کا سائز اور رنگ تبدیل کرنے کے لیے یہاں ٹیپ کریں۔',
-            targetKey: 'settings',
-        },
-        {
             id: 'reader_bookmark',
-            stepNumber: '2/2',
+            stepNumber: '1/1',
             titleEn: 'Save & Resume Bookmarks',
             titleUr: 'بک مارکس محفوظ کریں',
             descEn: 'Tap the bookmark icon or any verse to save your reading spot and jump back anytime.',
@@ -242,7 +233,6 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
             titleUr: 'اللہ کے حضور خطوط',
             descEn: 'Tap the compose button to write a letter about a dua, a worry, or something you are grateful for. Try a prompt if you need help getting started.',
             descUr: 'دعا، فکر یا شکر کے کسی موضوع پر خط لکھنے کے لیے قلم کے بٹن پر ٹیپ کریں۔ آغاز کے لیے کوئی تجویز منتخب کر سکتے ہیں۔',
-            targetKey: 'compose',
         },
     ],
     qibla: [
@@ -338,7 +328,7 @@ function WalkthroughContent({
     const steps = SCREEN_STEPS[screenKey];
     const step = steps[currentStep];
     const targetKey = step.targetKey;
-    const waitForModalShow = currentStep === 0 && (screenKey === 'letters' || screenKey === 'surah_reader');
+    const waitForModalShow = currentStep === 0 && screenKey === 'surah_reader';
     const scrollsOnStepChange = Boolean(onStepChange);
     const targetRef = targetKey ? targetRefs?.[targetKey] ||
         getTargetRef(`${screenKey}_${targetKey}`) ||
