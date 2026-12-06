@@ -388,8 +388,10 @@ function WalkthroughContent({
             });
         };
 
-        // Screens with a step callback can scroll the target before it is measured.
-        const scrollDelay = scrollsOnStepChange ? (currentStep === 0 ? 180 : 280) : 0;
+        // Let scrolling targets and the reader bookmark settle before measuring.
+        const scrollDelay = scrollsOnStepChange
+            ? (currentStep === 0 ? 180 : 280)
+            : screenKey === 'surah_reader' && step.id === 'reader_bookmark' ? 120 : 0;
         const fallbackTimer = setTimeout(() => finishMeasurement(null, false), scrollDelay + 500);
         if (scrollDelay) {
             timer = setTimeout(() => measureTarget(true), scrollDelay);
