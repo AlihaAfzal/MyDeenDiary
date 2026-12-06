@@ -139,6 +139,26 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const lettersSpotlight = useFirstWalkthrough(modalVisible || readingEntry ? null : 'letters');
 
     const getStorageKey = (email: string) => `userReflections_${email || 'guest'}`;
+    const getPendingDeletionKey = (email: string) => `pendingReflectionDeletes_${email}`;
+
+    const readPendingDeletions = async (email: string): Promise<string[]> => {
+        try {
+            const raw = await AsyncStorage.getItem(getPendingDeletionKey(email));
+            const dates = raw ? JSON.parse(raw) : [];
+            return Array.isArray(dates) ? dates.filter((date): date is string => typeof date === 'string') : [];
+        } catch {
+            return [];
+        }
+    };
+
+    const deleteSyncedReflection = async (email: string, date: string): Promise<void> => {
+        const response = await fetchWithTimeout(
+            `${API_BASE_URL}/reflections/${encodeURIComponent(email)}/${encodeURIComponent(date)}`,
+            { method: 'DELETE' },
+            5000
+        );
+        if (!response.ok) throw new Error('Cloud deletion failed');
+    };
 
     useEffect(() => {
         loadReflections();
@@ -162,8 +182,21 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 }
             }
 
-            // 2. Fetch from cloud backend if available
+            // Retry offline deletions before merging cloud entries back into local storage.
             if (email) {
+                const pendingDates = await readPendingDeletions(email);
+                const remainingDates: string[] = [];
+                for (const date of pendingDates) {
+                    try {
+                        await deleteSyncedReflection(email, date);
+                    } catch {
+                        remainingDates.push(date);
+                    }
+                }
+                if (remainingDates.length !== pendingDates.length) {
+                    await AsyncStorage.setItem(getPendingDeletionKey(email), JSON.stringify(remainingDates));
+                }
+
                 try {
                     const res = await fetchWithTimeout(`${API_BASE_URL}/reflections/${email}`, {}, 5000);
                     if (res.ok) {
@@ -181,7 +214,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             const mergedMap = new Map<string, ReflectionEntry>();
                             localList.forEach((e) => mergedMap.set(e.date, e));
                             cloudEntries.forEach((e) => {
-                                if (!mergedMap.has(e.date)) {
+                                if (!remainingDates.includes(e.date) && !mergedMap.has(e.date)) {
                                     mergedMap.set(e.date, e);
                                 }
                             });
@@ -314,6 +347,16 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             await persistEntries(updatedList);
 
             if (userEmail) {
+                const pendingDates = await readPendingDeletions(userEmail);
+                if (pendingDates.includes(todayStr)) {
+                    await AsyncStorage.setItem(
+                        getPendingDeletionKey(userEmail),
+                        JSON.stringify(pendingDates.filter(date => date !== todayStr))
+                    );
+                }
+            }
+
+            if (userEmail) {
                 try {
                     await fetchWithTimeout(
                         `${API_BASE_URL}/save-progress`,
@@ -358,12 +401,41 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                     text: isUrdu ? 'حذف کریں' : 'Delete',
                     style: 'destructive',
                     onPress: async () => {
-                        const updated = entries.filter((e) => e.id !== entryId);
-                        await persistEntries(updated);
-                        if (readingEntry && readingEntry.id === entryId) {
-                            setReadingEntry(null);
+                        const entry = entries.find((item) => item.id === entryId);
+                        if (!entry) return;
+
+                        try {
+                            if (userEmail) {
+                                const pendingDates = await readPendingDeletions(userEmail);
+                                if (!pendingDates.includes(entry.date)) {
+                                    await AsyncStorage.setItem(
+                                        getPendingDeletionKey(userEmail),
+                                        JSON.stringify([...pendingDates, entry.date])
+                                    );
+                                }
+                            }
+
+                            const updated = entries.filter((item) => item.id !== entryId);
+                            await AsyncStorage.setItem(getStorageKey(userEmail), JSON.stringify(updated));
+                            setEntries(updated);
+                            if (readingEntry?.id === entryId) setReadingEntry(null);
+                            soundHapticService.triggerFeedback();
+
+                            if (userEmail) {
+                                try {
+                                    await deleteSyncedReflection(userEmail, entry.date);
+                                    const pendingDates = await readPendingDeletions(userEmail);
+                                    await AsyncStorage.setItem(
+                                        getPendingDeletionKey(userEmail),
+                                        JSON.stringify(pendingDates.filter(date => date !== entry.date))
+                                    );
+                                } catch {
+                                    Alert.alert('Letter removed on this device', 'Cloud deletion will retry when you next open Letters to Allah with an internet connection.');
+                                }
+                            }
+                        } catch {
+                            Alert.alert('Could not delete letter', 'Please try again.');
                         }
-                        soundHapticService.triggerFeedback();
                     },
                 },
             ]

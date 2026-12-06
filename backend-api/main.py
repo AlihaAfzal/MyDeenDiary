@@ -8,8 +8,7 @@ import firebase_admin
 from firebase_admin import credentials, auth, firestore
 from pydantic import BaseModel, EmailStr
 from typing import Optional, Dict, Any
-import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 # Load environment variables (.env)
 load_dotenv()
@@ -261,27 +260,10 @@ def login_user(user_data: UserRegisterSchema):
 # ----------------------------------------------------
 @app.post("/forgot-password")
 def request_password_reset(request_data: ForgotPasswordRequest):
-    try:
-        generated_code = str(random.randint(100000, 999999))
-        expiration_limit = datetime.now(timezone.utc) + timedelta(minutes=15)
-        
-        db.collection("otps").document(request_data.email).set({
-            "code": generated_code,
-            "expires_at": expiration_limit.isoformat()
-        })
-        
-        print("\n" + "📩 " + "="*45)
-        print(f"OUTGOING EMAIL SIMULATION DISPATCHED TO: {request_data.email}")
-        print(f"YOUR SECURITY 6-DIGIT OTP RESET CODE IS: {generated_code}")
-        print(f"VALIDITY PERIOD: 15 MINUTES (EXPIRES AT: {expiration_limit.strftime('%H:%M:%S')} UTC)")
-        print("="*48 + "\n")
-        
-        return {
-            "status": "success", 
-            "message": "Security verification code successfully dispatched to terminal log lines."
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    raise HTTPException(
+        status_code=503,
+        detail="Password recovery is temporarily unavailable. Please contact support."
+    )
 
 @app.post("/verify-otp")
 def verify_user_otp(verification_data: VerifyOTPRequest):
@@ -395,6 +377,18 @@ def get_user_reflections(email: str):
                 })
         reflections.sort(key=lambda r: r["date"], reverse=True)
         return {"status": "success", "reflections": reflections}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.delete("/reflections/{email}/{date_str}")
+def delete_user_reflection(email: str, date_str: str):
+    try:
+        clean_email = email.strip().lower()
+        document = db.collection("user_tracking").document(f"{clean_email}_{date_str}")
+        snapshot = document.get()
+        if snapshot.exists and "reflection_text" in (snapshot.to_dict() or {}):
+            document.update({"reflection_text": firestore.DELETE_FIELD})
+        return {"status": "success"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
