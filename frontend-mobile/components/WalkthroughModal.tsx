@@ -329,6 +329,7 @@ function WalkthroughContent({
     const [viewport, setViewport] = useState({ width: 0, height: 0 });
     const [cardLayout, setCardLayout] = useState<{ stepId: string; width: number; height: number } | null>(null);
     const [currentStep, setCurrentStep] = useState(0);
+    const [modalReady, setModalReady] = useState(false);
     const [measurement, setMeasurement] = useState<{
         stepId: string;
         layout: WalkthroughTargetLayout | null;
@@ -337,6 +338,7 @@ function WalkthroughContent({
     const steps = SCREEN_STEPS[screenKey];
     const step = steps[currentStep];
     const targetKey = step.targetKey;
+    const waitForModalShow = currentStep === 0 && (screenKey === 'letters' || screenKey === 'surah_reader');
     const scrollsOnStepChange = Boolean(onStepChange);
     const targetRef = targetKey ? targetRefs?.[targetKey] ||
         getTargetRef(`${screenKey}_${targetKey}`) ||
@@ -347,7 +349,7 @@ function WalkthroughContent({
     }, [currentStep, onStepChange]);
 
     useEffect(() => {
-        if (!targetRef || viewport.width <= 0 || viewport.height <= 0) return;
+        if (!targetRef || viewport.width <= 0 || viewport.height <= 0 || (waitForModalShow && !modalReady)) return;
 
         let active = true;
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -395,7 +397,7 @@ function WalkthroughContent({
             clearTimeout(timer);
             clearTimeout(fallbackTimer);
         };
-    }, [step.id, currentStep, targetRef, viewport.width, viewport.height, scrollsOnStepChange]);
+    }, [step.id, currentStep, targetRef, viewport.width, viewport.height, scrollsOnStepChange, waitForModalShow, modalReady]);
 
     const seenWrite = useRef<Promise<void> | null>(null);
     const markAsSeen = () => {
@@ -489,7 +491,10 @@ function WalkthroughContent({
             visible
             transparent
             animationType="fade"
-            onShow={() => { void markAsSeen(); }}
+            onShow={() => {
+                void markAsSeen();
+                if (waitForModalShow) requestAnimationFrame(() => setModalReady(true));
+            }}
             onRequestClose={handleFinish}
             statusBarTranslucent
             navigationBarTranslucent
