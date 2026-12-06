@@ -91,7 +91,7 @@ export default function FontsAndSizeScreen({ navigation }: any) {
         soundHapticService.triggerFeedback();
         if (selectedTab === 'arabic') {
             await setArabicFont('PDMS_Saleem_Quran');
-            await setArabicFontSize(30);
+            await setArabicFontSize(24);
             await setArabicColor('default');
         } else {
             await setUrduFont('Nafees');

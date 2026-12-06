@@ -151,7 +151,7 @@ const ArabicContext = createContext<ArabicContextType>({
     setArabicFont: async () => {},
     urduFont: 'Nafees',
     setUrduFont: async () => {},
-    arabicFontSize: 30,
+    arabicFontSize: 24,
     setArabicFontSize: async () => {},
     urduFontSize: 20,
     setUrduFontSize: async () => {},
@@ -168,8 +168,8 @@ const ArabicContext = createContext<ArabicContextType>({
     urduSize: 'medium',
     setUrduSize: async () => {},
     fontFamily: 'PDMS_Saleem_Quran',
-    fontSize: 30,
-    lineHeight: 54,
+    fontSize: 24,
+    lineHeight: 43,
 });
 
 export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -178,7 +178,7 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const [urduFont, setUrduFontState] = useState<UrduFontOption>('Nafees');
 
     // Font Sizes (16 to 40)
-    const [arabicFontSize, setArabicFontSizeState] = useState<number>(30);
+    const [arabicFontSize, setArabicFontSizeState] = useState<number>(24);
     const [urduFontSize, setUrduFontSizeState] = useState<number>(20);
 
     // Text Colors
