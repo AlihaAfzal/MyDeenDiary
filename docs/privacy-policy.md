@@ -25,13 +25,13 @@ If you choose to save a monthly summary image, the app may request access to sav
 
 ## How information is used and stored
 
-We use account information to create and access your account, display your profile, and support password recovery. If password recovery email delivery is configured, a verification code is sent to your account email address through Resend. The code expires after 15 minutes. We use prayer, Qaza, and reflection records to show your history and sync supported records between app sessions. We use location information to calculate prayer times and Qibla direction. We use notification settings to schedule reminders you enable.
+We use account information to create and access your account, display your profile, and support password recovery. Firebase Authentication sends a password reset link to your account email address when you request it. We use prayer, Qaza, and reflection records to show your history and sync supported records between app sessions. We use location information to calculate prayer times and Qibla direction. We use notification settings to schedule reminders you enable.
 
 The app stores some information locally using device storage. Its backend is hosted on Render and uses Firebase Authentication and Cloud Firestore for account and synced records. Data sent to the production backend uses HTTPS. Device storage, operating system backups, and data processed by Render, Google Firebase, and device services are subject to those providers' systems and settings. The current code does not include an advertising or analytics SDK.
 
 ## Retention and deletion
 
-Local information remains on your device until you remove it in the app, clear app data, uninstall the app, or delete your account, depending on the data type. Synced account records remain in the backend until they are deleted through the app's account deletion flow. That flow requests deletion of the Firebase Authentication account and the backend's profile, Qaza, verification code, and daily tracking records. It also clears several account records stored on the device.
+Local information remains on your device until you remove it in the app, clear app data, uninstall the app, or delete your account, depending on the data type. Synced account records remain in the backend until they are deleted through the app's account deletion flow. That flow requests deletion of the Firebase Authentication account and the backend's profile, Qaza, legacy verification code, and daily tracking records. It also clears several account records stored on the device.
 
 Deleting an individual Letter to Allah removes it from the device and requests deletion of its synced reflection text from the backend. If the device is offline or that request fails, the app keeps the deletion pending and retries when you next open Letters to Allah. The current code does not define an automatic retention period for other synced records.
 

@@ -13,19 +13,14 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE_URL, fetchWithTimeout } from './config';
 import { FONTS, COLORS } from '../constants/theme';
-import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 
 export default function ForgotPasswordScreen({ navigation }: any) {
     const [email, setEmail] = useState('');
-    const [otpCode, setOtpCode] = useState('');
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    const [step, setStep] = useState(1);
     const [infoMsg, setInfoMsg] = useState('');
     const [isError, setIsError] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    const handleRequestOTP = async () => {
+    const handleRequestResetLink = async () => {
         const cleanEmail = email.replace(/[\s,]/g, '').trim();
         const emailRegex = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
 
@@ -50,72 +45,14 @@ export default function ForgotPasswordScreen({ navigation }: any) {
 
             if (response.ok) {
                 setIsError(false);
-                setInfoMsg('If this account exists, check your email for a code valid for 15 minutes.');
-                setOtpCode('');
-                setStep(2);
+                setInfoMsg('If this account exists, check your email for a password reset link.');
             } else {
                 setIsError(true);
-                setInfoMsg(data.detail || 'Could not generate reset code.');
+                setInfoMsg(data.detail || 'Could not send reset email.');
             }
         } catch {
             setIsError(true);
             setInfoMsg('Network error. Unable to reach server.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleResetPassword = async () => {
-        const cleanOtp = otpCode.replace(/\D/g, '').slice(0, 6);
-        if (cleanOtp.length !== 6) {
-            setIsError(true);
-            setInfoMsg('Please enter the complete 6-digit verification code.');
-            return;
-        }
-        if (!isValidPassword(newPassword)) {
-            setIsError(true);
-            setInfoMsg(PASSWORD_LENGTH_MESSAGE);
-            return;
-        }
-        if (newPassword !== confirmPassword) {
-            setIsError(true);
-            setInfoMsg('New passwords do not match.');
-            return;
-        }
-
-        setLoading(true);
-        setInfoMsg('');
-        setIsError(false);
-
-        try {
-            const response = await fetchWithTimeout(`${API_BASE_URL}/reset-password`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email: email.trim(),
-                    otp_code: cleanOtp,
-                    new_password: newPassword,
-                }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                setIsError(false);
-                setInfoMsg('Password updated. Returning to login...');
-                setOtpCode('');
-                setNewPassword('');
-                setConfirmPassword('');
-                setTimeout(() => {
-                    navigation.navigate('Login');
-                }, 1500);
-            } else {
-                setIsError(true);
-                setInfoMsg(data.detail || 'Invalid or expired verification code.');
-            }
-        } catch {
-            setIsError(true);
-            setInfoMsg('Network error during verification.');
         } finally {
             setLoading(false);
         }
@@ -144,77 +81,26 @@ export default function ForgotPasswordScreen({ navigation }: any) {
                 )}
 
                 <View style={styles.cardContainer}>
-                    {step === 1 ? (
-                        <View>
-                            <Text style={styles.subtitleText}>
-                                Enter your registered email address to request a 6-digit verification code valid for 15 minutes.
-                            </Text>
-                            <Text style={styles.label}>Registered Email</Text>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="name@domain.com"
-                                placeholderTextColor={COLORS.textPlaceholder}
-                                value={email}
-                                onChangeText={(val) => setEmail(val.replace(/[\s,]/g, ''))}
-                                keyboardType="email-address"
-                                autoCapitalize="none"
-                            />
-                            <TouchableOpacity style={styles.button} onPress={handleRequestOTP} disabled={loading} activeOpacity={0.85}>
-                                {loading ? (
-                                    <ActivityIndicator color={COLORS.card} />
-                                ) : (
-                                    <Text style={styles.buttonText}>Send Verification Code</Text>
-                                )}
-                            </TouchableOpacity>
-                        </View>
-                    ) : (
-                        <View>
-                            <Text style={styles.subtitleText}>
-                                Enter the emailed 6-digit code and choose a new password.
-                            </Text>
-                            <Text style={styles.label}>Security Code</Text>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="6-digit code"
-                                placeholderTextColor={COLORS.textPlaceholder}
-                                value={otpCode}
-                                onChangeText={(val) => setOtpCode(val.replace(/\D/g, '').slice(0, 6))}
-                                keyboardType="number-pad"
-                                maxLength={6}
-                            />
-                            <Text style={styles.label}>New Password</Text>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Exactly 6 characters"
-                                placeholderTextColor={COLORS.textPlaceholder}
-                                value={newPassword}
-                                onChangeText={setNewPassword}
-                                secureTextEntry
-                                maxLength={PASSWORD_MAX_LENGTH}
-                            />
-                            <Text style={styles.label}>Confirm New Password</Text>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Re-enter new password"
-                                placeholderTextColor={COLORS.textPlaceholder}
-                                value={confirmPassword}
-                                onChangeText={setConfirmPassword}
-                                secureTextEntry
-                                maxLength={PASSWORD_MAX_LENGTH}
-                            />
-                            <TouchableOpacity style={styles.buttonGold} onPress={handleResetPassword} disabled={loading} activeOpacity={0.85}>
-                                {loading ? (
-                                    <ActivityIndicator color={COLORS.card} />
-                                ) : (
-                                    <Text style={styles.buttonText}>Reset Password</Text>
-                                )}
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={handleRequestOTP} disabled={loading} style={styles.backButton}>
-                                <Text style={styles.backButtonText}>Send a new code</Text>
-                            </TouchableOpacity>
-                        </View>
-                    )}
-
+                    <Text style={styles.subtitleText}>
+                        Enter your registered email address. Open the email link to choose a new password.
+                    </Text>
+                    <Text style={styles.label}>Registered Email</Text>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="name@domain.com"
+                        placeholderTextColor={COLORS.textPlaceholder}
+                        value={email}
+                        onChangeText={(val) => setEmail(val.replace(/[\s,]/g, ''))}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                    />
+                    <TouchableOpacity style={styles.button} onPress={handleRequestResetLink} disabled={loading} activeOpacity={0.85}>
+                        {loading ? (
+                            <ActivityIndicator color={COLORS.card} />
+                        ) : (
+                            <Text style={styles.buttonText}>Send Reset Link</Text>
+                        )}
+                    </TouchableOpacity>
                     <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.backButton}>
                         <Text style={styles.backButtonText}>Cancel and Return to Login</Text>
                     </TouchableOpacity>
