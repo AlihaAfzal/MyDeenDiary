@@ -1,14 +1,17 @@
 import os
 import json
+import hashlib
+import hmac
+import secrets
 import requests
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import firebase_admin
 from firebase_admin import credentials, auth, firestore
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional, Dict, Any
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 # Load environment variables (.env)
 load_dotenv()
@@ -56,19 +59,29 @@ if not firebase_admin._apps:
 db = firestore.client() if firebase_admin._apps else None
 
 FIREBASE_WEB_API_KEY = "AIzaSyAkeZpPOordOy9C_mC35i3RmlQOLJaCSFI"
+PASSWORD_MIN_LENGTH = 6
+PASSWORD_MAX_LENGTH = 128
+RESET_CODE_LIFETIME = timedelta(minutes=15)
+RESET_CODE_MAX_ATTEMPTS = 5
 # ----------------------------------------------------
 # DATA SCHEMAS
 # ----------------------------------------------------
 class UserRegisterSchema(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
-class VerifyOTPRequest(BaseModel):
+class ResetPasswordRequest(BaseModel):
     email: EmailStr
     otp_code: str
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
+
+class ChangePasswordRequest(BaseModel):
+    email: EmailStr
+    current_password: str
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 class ProgressTrackerSchema(BaseModel):
     email: EmailStr
@@ -256,36 +269,136 @@ def login_user(user_data: UserRegisterSchema):
             raise HTTPException(status_code=400, detail="Authentication failed. Please verify your credentials.")
 
 # ----------------------------------------------------
-# 4. FORGOT PASSWORD & OTP ENDPOINTS
+# 4. PASSWORD RECOVERY AND CHANGE ENDPOINTS
 # ----------------------------------------------------
 @app.post("/forgot-password")
 def request_password_reset(request_data: ForgotPasswordRequest):
-    raise HTTPException(
-        status_code=503,
-        detail="Password recovery is temporarily unavailable. Please contact support."
-    )
+    resend_key = os.getenv("RESEND_API_KEY")
+    sender = os.getenv("PASSWORD_RESET_FROM_EMAIL")
+    if not resend_key or not sender:
+        raise HTTPException(status_code=503, detail="Email password recovery is not configured yet. Please contact support.")
 
-@app.post("/verify-otp")
-def verify_user_otp(verification_data: VerifyOTPRequest):
-    saved_otp_doc = db.collection("otps").document(verification_data.email).get()
-    
-    if not saved_otp_doc.exists:
-        raise HTTPException(status_code=400, detail="No active code transaction found for this account profile.")
-        
-    otp_record_dict = saved_otp_doc.to_dict()
-    
-    if otp_record_dict["code"] != verification_data.otp_code:
-        raise HTTPException(status_code=400, detail="Invalid verification code sequence. Access denied.")
-        
-    current_time_utc = datetime.now(timezone.utc)
-    expiration_time_utc = datetime.fromisoformat(otp_record_dict["expires_at"])
-    
-    if current_time_utc > expiration_time_utc:
-        db.collection("otps").document(verification_data.email).delete()
-        raise HTTPException(status_code=400, detail="This security code has expired (15-minute limit reached).")
-        
-    db.collection("otps").document(verification_data.email).delete()
-    return {"status": "success", "message": "OTP verified successfully! Access granted."}
+    email = request_data.email.strip().lower()
+    try:
+        auth.get_user_by_email(email)
+    except auth.UserNotFoundError:
+        return {"status": "success", "message": "If this account exists, a verification code will arrive by email."}
+    except Exception:
+        raise HTTPException(status_code=503, detail="Password recovery is unavailable right now. Please try again later.")
+
+    try:
+        document = db.collection("otps").document(email)
+        previous = document.get()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Password recovery is unavailable right now. Please try again later.")
+    now = datetime.now(timezone.utc)
+    if previous.exists:
+        sent_at = (previous.to_dict() or {}).get("sent_at")
+        if sent_at and now - datetime.fromisoformat(sent_at) < timedelta(seconds=60):
+            raise HTTPException(status_code=429, detail="Please wait one minute before requesting another code.")
+
+    code = f"{secrets.randbelow(1000000):06d}"
+    salt = secrets.token_hex(16)
+    code_hash = hashlib.sha256(f"{email}:{salt}:{code}".encode()).hexdigest()
+    try:
+        response = requests.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
+            json={
+                "from": sender,
+                "to": [email],
+                "subject": "My Deen Diary password reset code",
+                "text": f"Your verification code is {code}. It expires in 15 minutes. If you did not request it, ignore this email.",
+            },
+            timeout=10,
+        )
+        response.raise_for_status()
+    except requests.RequestException:
+        raise HTTPException(status_code=503, detail="We could not send the verification email. Please try again later.")
+
+    try:
+        document.set({
+            "code_hash": code_hash,
+            "salt": salt,
+            "expires_at": (now + RESET_CODE_LIFETIME).isoformat(),
+            "sent_at": now.isoformat(),
+            "attempts": 0,
+            "used": False,
+        })
+    except Exception:
+        raise HTTPException(status_code=503, detail="The code was emailed but could not be activated. Please request another code.")
+    return {"status": "success", "message": "If this account exists, a verification code will arrive by email."}
+
+@firestore.transactional
+def claim_reset_code(transaction, document, email: str, code: str):
+    snapshot = document.get(transaction=transaction)
+    if not snapshot.exists:
+        return "invalid"
+    data = snapshot.to_dict() or {}
+    if data.get("used") or not data.get("code_hash") or not data.get("salt"):
+        return "invalid"
+    if datetime.now(timezone.utc) >= datetime.fromisoformat(data["expires_at"]):
+        transaction.delete(document)
+        return "expired"
+    attempts = int(data.get("attempts", 0))
+    if attempts >= RESET_CODE_MAX_ATTEMPTS:
+        return "locked"
+    candidate = hashlib.sha256(f"{email}:{data['salt']}:{code}".encode()).hexdigest()
+    if not hmac.compare_digest(candidate, data["code_hash"]):
+        transaction.update(document, {"attempts": attempts + 1})
+        return "locked" if attempts + 1 >= RESET_CODE_MAX_ATTEMPTS else "invalid"
+    transaction.update(document, {"used": True})
+    return "valid"
+
+@app.post("/reset-password")
+def reset_password(request_data: ResetPasswordRequest):
+    if len(request_data.otp_code) != 6 or not request_data.otp_code.isdigit():
+        raise HTTPException(status_code=400, detail="Enter the six-digit verification code.")
+    email = request_data.email.strip().lower()
+    try:
+        document = db.collection("otps").document(email)
+        result = claim_reset_code(db.transaction(), document, email, request_data.otp_code)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Could not verify the code right now. Please try again.")
+    if result != "valid":
+        message = {
+            "expired": "This code has expired. Request a new one.",
+            "locked": "Too many incorrect attempts. Request a new code.",
+        }.get(result, "Invalid verification code.")
+        raise HTTPException(status_code=400, detail=message)
+    try:
+        user = auth.get_user_by_email(email)
+        auth.update_user(user.uid, password=request_data.new_password)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Password could not be updated. Please request a new code and try again.")
+    try:
+        document.delete()
+    except Exception:
+        pass  # The transaction already marked the code as used.
+    return {"status": "success", "message": "Password updated. You can now sign in."}
+
+@app.post("/change-password")
+def change_password(request_data: ChangePasswordRequest):
+    if not 6 <= len(request_data.current_password) <= PASSWORD_MAX_LENGTH:
+        raise HTTPException(status_code=400, detail="Enter your current password.")
+    verify_url = f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={FIREBASE_WEB_API_KEY}"
+    try:
+        response = requests.post(verify_url, json={
+            "email": request_data.email.strip().lower(),
+            "password": request_data.current_password,
+            "returnSecureToken": True,
+        }, timeout=10)
+    except requests.RequestException:
+        raise HTTPException(status_code=503, detail="Could not verify your current password. Please try again.")
+    if response.status_code != 200:
+        raise HTTPException(status_code=401, detail="Current password is incorrect.")
+    if request_data.current_password == request_data.new_password:
+        raise HTTPException(status_code=400, detail="Choose a new password different from your current password.")
+    try:
+        auth.update_user(response.json()["localId"], password=request_data.new_password)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Password could not be updated. Please try again.")
+    return {"status": "success", "message": "Password updated successfully."}
 
 # ----------------------------------------------------
 # 5. DAILY TRACKER SAVE PROGRESS ENDPOINT

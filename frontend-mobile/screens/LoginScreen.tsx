@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, fetchWithTimeout } from './config';
 import { FONTS, COLORS } from '../constants/theme';
+import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { clearSessionOnSignOut } from '../services/trackingService';
 
 export default function LoginScreen({ navigation }: any) {
@@ -27,7 +28,7 @@ export default function LoginScreen({ navigation }: any) {
 
     const handleLogin = async () => {
         const cleanEmail = email.replace(/[\s,]/g, '').trim();
-        const cleanPassword = password.replace(/\s/g, '').slice(0, 6);
+        const cleanPassword = password;
 
         if (!cleanEmail) {
             Alert.alert('Required', 'Please provide your registered email address.');
@@ -42,9 +43,9 @@ export default function LoginScreen({ navigation }: any) {
             return;
         }
 
-        if (cleanPassword.length !== 6) {
-            Alert.alert('Required', 'Please enter your 6-digit password.');
-            setErrorMessage('Please enter your 6-digit password.');
+        if (!isValidPassword(cleanPassword)) {
+            Alert.alert('Required', PASSWORD_LENGTH_MESSAGE);
+            setErrorMessage(PASSWORD_LENGTH_MESSAGE);
             return;
         }
 
@@ -143,12 +144,12 @@ export default function LoginScreen({ navigation }: any) {
                         <View style={styles.passwordContainer}>
                             <TextInput
                                 style={styles.passwordInput}
-                                placeholder="Enter 6-digit password"
+                                placeholder="Enter password"
                                 placeholderTextColor={COLORS.textPlaceholder}
                                 secureTextEntry={!showPassword}
-                                maxLength={6}
                                 value={password}
-                                onChangeText={(val) => setPassword(val.replace(/\s/g, '').slice(0, 6))}
+                                onChangeText={setPassword}
+                                maxLength={PASSWORD_MAX_LENGTH}
                             />
                             <TouchableOpacity
                                 style={styles.eyeBtn}

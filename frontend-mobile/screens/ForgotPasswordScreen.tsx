@@ -6,16 +6,20 @@ import {
     StyleSheet,
     TouchableOpacity,
     ActivityIndicator,
+    ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE_URL, fetchWithTimeout } from './config';
 import { FONTS, COLORS } from '../constants/theme';
+import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 
 export default function ForgotPasswordScreen({ navigation }: any) {
     const [email, setEmail] = useState('');
     const [otpCode, setOtpCode] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [step, setStep] = useState(1);
     const [infoMsg, setInfoMsg] = useState('');
     const [isError, setIsError] = useState(false);
@@ -46,11 +50,9 @@ export default function ForgotPasswordScreen({ navigation }: any) {
 
             if (response.ok) {
                 setIsError(false);
-                setInfoMsg('Verification code generated. Please inspect system logs to proceed.');
-                setTimeout(() => {
-                    setInfoMsg('');
-                    setStep(2);
-                }, 1500);
+                setInfoMsg('If this account exists, check your email for a code valid for 15 minutes.');
+                setOtpCode('');
+                setStep(2);
             } else {
                 setIsError(true);
                 setInfoMsg(data.detail || 'Could not generate reset code.');
@@ -63,11 +65,21 @@ export default function ForgotPasswordScreen({ navigation }: any) {
         }
     };
 
-    const handleVerifyOTP = async () => {
+    const handleResetPassword = async () => {
         const cleanOtp = otpCode.replace(/\D/g, '').slice(0, 6);
-        if (cleanOtp.length < 6) {
+        if (cleanOtp.length !== 6) {
             setIsError(true);
             setInfoMsg('Please enter the complete 6-digit verification code.');
+            return;
+        }
+        if (!isValidPassword(newPassword)) {
+            setIsError(true);
+            setInfoMsg(PASSWORD_LENGTH_MESSAGE);
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            setIsError(true);
+            setInfoMsg('New passwords do not match.');
             return;
         }
 
@@ -76,12 +88,13 @@ export default function ForgotPasswordScreen({ navigation }: any) {
         setIsError(false);
 
         try {
-            const response = await fetchWithTimeout(`${API_BASE_URL}/verify-otp`, {
+            const response = await fetchWithTimeout(`${API_BASE_URL}/reset-password`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     email: email.trim(),
                     otp_code: cleanOtp,
+                    new_password: newPassword,
                 }),
             });
 
@@ -89,7 +102,10 @@ export default function ForgotPasswordScreen({ navigation }: any) {
 
             if (response.ok) {
                 setIsError(false);
-                setInfoMsg('Authentication verified. Returning to login...');
+                setInfoMsg('Password updated. Returning to login...');
+                setOtpCode('');
+                setNewPassword('');
+                setConfirmPassword('');
                 setTimeout(() => {
                     navigation.navigate('Login');
                 }, 1500);
@@ -109,6 +125,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
         <View style={styles.fullBackground}>
             <StatusBar style="dark" />
             <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+                <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingBottom: 32 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 <Text style={styles.brandTitle}>My Deen Diary</Text>
                 <Text style={styles.headerTitle}>Reset Password</Text>
 
@@ -153,7 +170,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
                     ) : (
                         <View>
                             <Text style={styles.subtitleText}>
-                                A verification code has been dispatched. Enter the 6-digit security code below.
+                                Enter the emailed 6-digit code and choose a new password.
                             </Text>
                             <Text style={styles.label}>Security Code</Text>
                             <TextInput
@@ -165,12 +182,35 @@ export default function ForgotPasswordScreen({ navigation }: any) {
                                 keyboardType="number-pad"
                                 maxLength={6}
                             />
-                            <TouchableOpacity style={styles.buttonGold} onPress={handleVerifyOTP} disabled={loading} activeOpacity={0.85}>
+                            <Text style={styles.label}>New Password</Text>
+                            <TextInput
+                                style={styles.input}
+                                placeholder="6 to 128 characters"
+                                placeholderTextColor={COLORS.textPlaceholder}
+                                value={newPassword}
+                                onChangeText={setNewPassword}
+                                secureTextEntry
+                                maxLength={PASSWORD_MAX_LENGTH}
+                            />
+                            <Text style={styles.label}>Confirm New Password</Text>
+                            <TextInput
+                                style={styles.input}
+                                placeholder="Re-enter new password"
+                                placeholderTextColor={COLORS.textPlaceholder}
+                                value={confirmPassword}
+                                onChangeText={setConfirmPassword}
+                                secureTextEntry
+                                maxLength={PASSWORD_MAX_LENGTH}
+                            />
+                            <TouchableOpacity style={styles.buttonGold} onPress={handleResetPassword} disabled={loading} activeOpacity={0.85}>
                                 {loading ? (
                                     <ActivityIndicator color={COLORS.card} />
                                 ) : (
-                                    <Text style={styles.buttonText}>Verify & Authenticate</Text>
+                                    <Text style={styles.buttonText}>Reset Password</Text>
                                 )}
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={handleRequestOTP} disabled={loading} style={styles.backButton}>
+                                <Text style={styles.backButtonText}>Send a new code</Text>
                             </TouchableOpacity>
                         </View>
                     )}
@@ -179,6 +219,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
                         <Text style={styles.backButtonText}>Cancel and Return to Login</Text>
                     </TouchableOpacity>
                 </View>
+                </ScrollView>
             </SafeAreaView>
         </View>
     );

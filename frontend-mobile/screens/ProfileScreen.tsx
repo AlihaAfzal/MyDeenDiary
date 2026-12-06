@@ -23,7 +23,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, fetchWithTimeout } from './config';
+import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
@@ -140,6 +141,7 @@ export default function ProfileScreen({ navigation }: any) {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [passwordError, setPasswordError] = useState('');
     const [passwordSuccess, setPasswordSuccess] = useState('');
+    const [passwordSaving, setPasswordSaving] = useState(false);
 
     // Monthly History Modal States
     const [historyModalVisible, setHistoryModalVisible] = useState(false);
@@ -387,24 +389,50 @@ export default function ProfileScreen({ navigation }: any) {
     };
 
     const handleChangePasswordSubmit = async () => {
-        if (!newPassword || newPassword.length < 6) {
-            setPasswordError(isUrdu ? 'پاس ورڈ کم از کم ۶ حروف کا ہونا چاہیے۔' : 'Password must be at least 6 characters.');
+        const accountEmail = await AsyncStorage.getItem('userEmail');
+        if (!accountEmail || !isValidPassword(currentPassword)) {
+            setPasswordError(isUrdu ? 'موجودہ پاس ورڈ درج کریں۔' : 'Enter your current password.');
+            return;
+        }
+        if (!isValidPassword(newPassword)) {
+            setPasswordError(PASSWORD_LENGTH_MESSAGE);
             return;
         }
         if (newPassword !== confirmPassword) {
             setPasswordError(isUrdu ? 'پاس ورڈ کی تصدیق مماثل نہیں ہے۔' : 'Passwords do not match.');
             return;
         }
+        if (currentPassword === newPassword) {
+            setPasswordError('Choose a new password different from your current password.');
+            return;
+        }
         soundHapticService.triggerFeedback();
         setPasswordError('');
-        setPasswordSuccess(isUrdu ? 'پاس ورڈ کامیابی سے تبدیل ہو گیا ہے۔' : 'Password updated successfully.');
-        setTimeout(() => {
-            setSecurityModalVisible(false);
-            setCurrentPassword('');
-            setNewPassword('');
-            setConfirmPassword('');
-            setPasswordSuccess('');
-        }, 1200);
+        setPasswordSaving(true);
+        try {
+            const response = await fetchWithTimeout(`${API_BASE_URL}/change-password`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: accountEmail, current_password: currentPassword, new_password: newPassword }),
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                setPasswordError(data.detail || 'Could not update password. Please try again.');
+                return;
+            }
+            setPasswordSuccess(isUrdu ? 'پاس ورڈ کامیابی سے تبدیل ہو گیا ہے۔' : 'Password updated successfully.');
+            setTimeout(() => {
+                setSecurityModalVisible(false);
+                setCurrentPassword('');
+                setNewPassword('');
+                setConfirmPassword('');
+                setPasswordSuccess('');
+            }, 1200);
+        } catch {
+            setPasswordError('Could not connect to the server. Please try again.');
+        } finally {
+            setPasswordSaving(false);
+        }
     };
 
     const handleSaveCity = async () => {
@@ -2390,6 +2418,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 value={currentPassword}
                                 onChangeText={setCurrentPassword}
                                 secureTextEntry
+                                maxLength={PASSWORD_MAX_LENGTH}
                                 placeholder={isUrdu ? 'موجودہ پاس ورڈ درج کریں' : 'Enter current password'}
                                 placeholderTextColor={colors.textPlaceholder}
                             />
@@ -2402,6 +2431,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 value={newPassword}
                                 onChangeText={setNewPassword}
                                 secureTextEntry
+                                maxLength={PASSWORD_MAX_LENGTH}
                                 placeholder={isUrdu ? 'نیا پاس ورڈ درج کریں (کم از کم ۶ حروف)' : 'Enter new password (min. 6 characters)'}
                                 placeholderTextColor={colors.textPlaceholder}
                             />
@@ -2414,6 +2444,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 value={confirmPassword}
                                 onChangeText={setConfirmPassword}
                                 secureTextEntry
+                                maxLength={PASSWORD_MAX_LENGTH}
                                 placeholder={isUrdu ? 'نئے پاس ورڈ کی دوبارہ تصدیق کریں' : 'Confirm new password'}
                                 placeholderTextColor={colors.textPlaceholder}
                             />
@@ -2421,11 +2452,14 @@ export default function ProfileScreen({ navigation }: any) {
                             <TouchableOpacity
                                 style={[styles.updateBtn, { backgroundColor: colors.primary, marginTop: 4 }]}
                                 onPress={handleChangePasswordSubmit}
+                                disabled={passwordSaving}
                                 activeOpacity={0.85}
                             >
-                                <Text style={[styles.updateBtnText, { fontFamily: fonts.bold }]}>
-                                    {isUrdu ? 'پاس ورڈ تبدیل کریں' : 'Update Password'}
-                                </Text>
+                                {passwordSaving ? <ActivityIndicator color="#FFFFFF" /> : (
+                                    <Text style={[styles.updateBtnText, { fontFamily: fonts.bold }]}>
+                                        {isUrdu ? 'پاس ورڈ تبدیل کریں' : 'Update Password'}
+                                    </Text>
+                                )}
                             </TouchableOpacity>
                         </View>
                     </KeyboardAvoidingView>
