@@ -2609,7 +2609,7 @@ export default function ProfileScreen({ navigation }: any) {
                                         : 'My Deen Diary is built with dedication to serve the Ummah with modern, private, and distraction-free Islamic tools.'}
                                 </Text>
                                 <Text style={[styles.aboutDialogBody, { color: colors.primary, fontFamily: fonts.semiBold, marginTop: 6 }]}>
-                                    support@mydeendiary.com
+                                    mydeendiary.app@gmail.com
                                 </Text>
                             </ScrollView>
 

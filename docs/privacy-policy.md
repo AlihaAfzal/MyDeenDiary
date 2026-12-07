@@ -41,4 +41,4 @@ You can choose a manual city instead of using location access, deny or disable n
 
 ## Contact and changes
 
-For privacy questions or help with data deletion, contact mydeendiary.app@gmail.com . We may update this policy if the app's data practices change. The date at the top shows when this draft was last updated.
+For privacy questions or help with data deletion, contact mydeendiary.app@gmail.com. We may update this policy if the app's data practices change. The date at the top shows when this draft was last updated.
