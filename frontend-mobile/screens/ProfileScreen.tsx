@@ -1909,40 +1909,26 @@ export default function ProfileScreen({ navigation }: any) {
                         </View>
                     </View>
 
-                    {/* =========================================================================
-                        STANDALONE ACCOUNT ACTIONS (Clean Isolated Buttons Outside Any Box)
-                       ========================================================================= */}
+                    {/* Account actions */}
                     <View style={styles.standaloneSection}>
                         <TouchableOpacity
-                            style={[styles.standaloneButton, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}
+                            style={styles.standaloneButton}
                             onPress={handleSignOut}
                             activeOpacity={0.7}
                         >
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <View style={[styles.iconContainer, { backgroundColor: isDark ? '#1F2937' : '#F3F4F6', marginRight: 12 }]}>
-                                    <Ionicons name="log-out-outline" size={19} color={colors.text} />
-                                </View>
-                                <Text style={[styles.standaloneButtonText, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
-                                    {t('signOut')}
-                                </Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
+                            <Text style={[styles.standaloneButtonText, { color: colors.text, fontFamily: fonts.medium }, isUrdu && { fontSize: 15 }]}>
+                                {t('signOut')}
+                            </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.standaloneButton, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}
+                            style={styles.standaloneButton}
                             onPress={handleDeleteAccount}
                             activeOpacity={0.7}
                         >
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <View style={[styles.iconContainer, { backgroundColor: isDark ? '#1F2937' : '#F3F4F6', marginRight: 12 }]}>
-                                    <Ionicons name="trash-outline" size={19} color={colors.text} />
-                                </View>
-                                <Text style={[styles.standaloneButtonText, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
-                                    {isUrdu ? 'اکاؤنٹ مستقل حذف کریں' : 'Delete Account Permanently'}
-                                </Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
+                            <Text style={[styles.standaloneButtonText, { color: colors.danger, fontFamily: fonts.medium }, isUrdu && { fontSize: 15 }]}>
+                                {isUrdu ? 'اکاؤنٹ مستقل حذف کریں' : 'Delete Account Permanently'}
+                            </Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -2765,16 +2751,13 @@ const styles = StyleSheet.create({
     standaloneSection: {
         marginTop: 20,
         marginBottom: 6,
-        gap: 10,
+        gap: 4,
     },
     standaloneButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
+        minHeight: 48,
+        justifyContent: 'center',
         paddingVertical: 12,
         paddingHorizontal: 14,
-        borderRadius: 14,
-        borderWidth: 1,
     },
     standaloneButtonText: {
         fontSize: 15.5,
