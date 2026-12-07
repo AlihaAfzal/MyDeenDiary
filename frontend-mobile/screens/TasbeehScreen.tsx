@@ -46,13 +46,16 @@ interface TasbeehHistoryEntry {
 }
 
 const DEFAULT_PRESET_ZIKR: ZikrItem[] = [
-    { id: 'subhanallah', en: 'SubhanAllah', ur: 'Ø³ÙØ¨Ù’Ø­ÙŽØ§Ù†ÙŽ Ø§Ù„Ù„ÙŽÙ‘Ù‡Ù' },
-    { id: 'alhamdulillah', en: 'Alhamdulillah', ur: 'Ø§Ù„Ù’Ø­ÙŽÙ…Ù’Ø¯Ù Ù„ÙÙ„ÙŽÙ‘Ù‡Ù' },
-    { id: 'allahuakbar', en: 'Allahu Akbar', ur: 'Ø§Ù„Ù„ÙŽÙ‘Ù‡Ù Ø£ÙŽÙƒÙ’Ø¨ÙŽØ±Ù' },
-    { id: 'astaghfirullah', en: 'Astaghfirullah', ur: 'Ø£ÙŽØ³Ù’ØªÙŽØºÙ’ÙÙØ±Ù Ø§Ù„Ù„ÙŽÙ‘Ù‡ÙŽ' },
-    { id: 'lailahaillallah', en: 'La ilaha illallah', ur: 'Ù„ÙŽØ§ Ø¥ÙÙ„ÙŽÙ°Ù‡ÙŽ Ø¥ÙÙ„ÙŽÙ‘Ø§ Ø§Ù„Ù„ÙŽÙ‘Ù‡Ù' },
-    { id: 'durood', en: 'Durood Sharif', ur: 'Ø§Ù„Ù„ÙŽÙ‘Ù‡ÙÙ…ÙŽÙ‘ ØµÙŽÙ„ÙÙ‘ Ø¹ÙŽÙ„ÙŽÙ‰Ù° Ù…ÙØ­ÙŽÙ…ÙŽÙ‘Ø¯Ù' },
+    { id: 'subhanallah', en: 'SubhanAllah', ur: 'سُبْحَانَ اللّٰهِ' },
+    { id: 'alhamdulillah', en: 'Alhamdulillah', ur: 'الْحَمْدُ لِلّٰهِ' },
+    { id: 'allahuakbar', en: 'Allahu Akbar', ur: 'اللّٰهُ أَكْبَرُ' },
+    { id: 'astaghfirullah', en: 'Astaghfirullah', ur: 'أَسْتَغْفِرُ اللّٰهَ' },
+    { id: 'lailahaillallah', en: 'La ilaha illallah', ur: 'لَا إِلٰهَ إِلَّا اللّٰهُ' },
+    { id: 'durood', en: 'Durood Sharif', ur: 'اللّٰهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ' },
 ];
+
+const withCurrentPresetText = (zikr: ZikrItem): ZikrItem =>
+    DEFAULT_PRESET_ZIKR.find((preset) => preset.id === zikr.id) || zikr;
 
 /**
  * Genuine Vibration Icon with Phone and Wave Ripples on Both Sides
@@ -212,7 +215,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     if (typeof parsed.count === 'number') setCount(parsed.count);
                     if (parsed.target === null || typeof parsed.target === 'number') setTarget(parsed.target);
                     if (typeof parsed.completedRounds === 'number') setCompletedRounds(parsed.completedRounds);
-                    if (parsed.currentZikr) setCurrentZikr(parsed.currentZikr);
+                    if (parsed.currentZikr) setCurrentZikr(withCurrentPresetText(parsed.currentZikr));
                 } catch {
                     // Fallback to defaults
                 }
@@ -230,7 +233,8 @@ export default function TasbeehScreen({ navigation }: any) {
             const recentRaw = await AsyncStorage.getItem(getRecentZikrKey(email));
             if (recentRaw) {
                 try {
-                    setRecentZikrs(JSON.parse(recentRaw));
+                    const parsed = JSON.parse(recentRaw);
+                    if (Array.isArray(parsed)) setRecentZikrs(parsed.map(withCurrentPresetText));
                 } catch {
                     // Fallback
                 }
@@ -240,8 +244,9 @@ export default function TasbeehScreen({ navigation }: any) {
                 try {
                     const parsed = JSON.parse(historyRaw);
                     if (Array.isArray(parsed)) {
-                        historyRef.current = parsed;
-                        setHistory(parsed);
+                        const currentHistory = parsed.map((entry) => ({ ...entry, zikr: withCurrentPresetText(entry.zikr) }));
+                        historyRef.current = currentHistory;
+                        setHistory(currentHistory);
                     }
                 } catch {
                     // Keep an empty history if saved data cannot be read.

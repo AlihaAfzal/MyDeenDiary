@@ -31,6 +31,7 @@
 - **Azkar Display Defaults:** Transliteration and translation start hidden on Azkar recitation cards and remain available through the display option toggles. When shown, translation uses a light green treatment in both themes; references remain visible.
 - **Tasbih Recitation Entry:** The top-right plus opens a dedicated full-screen Add Recitation form, while Change opens only the selection list. English input and placeholder text use the app's shared English font; typed Arabic script uses the selected Arabic font. Existing save and counter selection behavior is preserved.
 - **Tasbih History:** A fifth control after Reset opens a local, user-scoped session history. Positive counts are saved when switching recitations, resetting, or starting the next round. History shows the recitation, date, count, and target, with a filter for each recitation. Existing counter behavior stays the same. Device verification is pending.
+- **Tasbih Preset Text:** Restored the six predefined Arabic recitation labels after finding broken encoding in their source strings. Saved current, recent, and history preset selections use the corrected text when loaded; custom recitations are unchanged. Expo Go verification is pending.
 - **Support Contact:** Profile and the privacy policy show `mydeendiary.app@gmail.com` as the contact address.
 
 ## 4. Known Issues & Remaining Tasks (In Priority Order)
