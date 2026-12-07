@@ -9,9 +9,9 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "splash": {
-      "image": "./assets/logo.png",
+      "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F9F8F4"
+      "backgroundColor": "#0D523F"
     },
     "ios": {
       "supportsTablet": true
@@ -19,7 +19,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon-v2.png",
-        "backgroundColor": "#F2EBDD"
+        "backgroundColor": "#0D523F"
       },
       "package": "com.alihaafzal.mydeendiary"
     },
@@ -35,10 +35,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/logo.png",
+          "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#F9F8F4"
+          "backgroundColor": "#0D523F"
         }
       ],
       "@react-native-community/datetimepicker",
@@ -46,7 +46,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/logo.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#0D5C3A",
           "sounds": [
             "./assets/sounds/adhan.wav"

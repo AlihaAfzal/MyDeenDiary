@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Image, TouchableWithoutFeedback } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { FONTS, COLORS } from '../constants/theme';
+import { FONTS } from '../constants/theme';
 
 export default function SplashScreen({ navigation }: any) {
     const handleProceed = async () => {
@@ -35,11 +35,11 @@ export default function SplashScreen({ navigation }: any) {
     return (
         <TouchableWithoutFeedback onPress={handleProceed}>
             <View style={styles.fullBackground}>
-                <StatusBar style="dark" />
+                <StatusBar style="light" />
 
                 <View style={styles.logoContainer}>
                     <Image
-                        source={require('../assets/logo.png')}
+                        source={require('../assets/splash-icon.png')}
                         style={styles.logoImage}
                     />
                     <Text style={styles.appName}>My Deen Diary</Text>
@@ -55,7 +55,7 @@ export default function SplashScreen({ navigation }: any) {
 const styles = StyleSheet.create({
     fullBackground: {
         flex: 1,
-        backgroundColor: COLORS.background,
+        backgroundColor: '#0D523F',
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: 20,
@@ -74,20 +74,20 @@ const styles = StyleSheet.create({
     appName: {
         fontFamily: FONTS.bold,
         fontSize: 30,
-        color: COLORS.primary,
+        color: '#F7F5EE',
         letterSpacing: 0.5,
     },
     tagline: {
         fontFamily: FONTS.semiBold,
         fontSize: 13,
-        color: COLORS.goldDark,
+        color: '#E8BE60',
         marginTop: 6,
         letterSpacing: 0.5,
     },
     tapPrompt: {
         fontFamily: FONTS.medium,
         fontSize: 12,
-        color: COLORS.textPlaceholder,
+        color: '#D3E3DA',
         marginBottom: 35,
         letterSpacing: 0.3,
     },
