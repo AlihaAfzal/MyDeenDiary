@@ -58,9 +58,9 @@ export default function QuranScreen() {
             backgroundColor: colors.surface,
             borderTopWidth: 1,
             borderTopColor: colors.border,
-            height: 64 + Math.max(insets.bottom, 10),
+            height: 56 + Math.max(insets.bottom, 10),
             paddingBottom: Math.max(insets.bottom, 8),
-            paddingTop: 6,
+            paddingTop: 3,
         };
         navigation.setOptions({
             tabBarStyle: isSearchFocused ? { display: 'none' } : tabBarStyle,
