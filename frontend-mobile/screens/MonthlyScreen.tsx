@@ -219,7 +219,9 @@ export default function MonthlyScreen({ navigation }: any) {
         setLoading(false);
 
         // Auto-sync post-install unprayed days directly to Qaza App-Tracked Missed count
-        const localSync = syncMonthMissedPrayersToQaza(localMatrix, selectedYear, selectedMonth, email).catch(() => {});
+        const localSync = cachedRaw
+            ? syncMonthMissedPrayersToQaza(localMatrix, selectedYear, selectedMonth, email).catch(() => {})
+            : Promise.resolve();
 
         // 3. Cloud background fetch to sync remote matrix for this month
         if (email) {
@@ -375,6 +377,9 @@ export default function MonthlyScreen({ navigation }: any) {
                     email,
                     date_str: dateStr,
                     [habitId]: nextVal,
+                    ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(habitId) && dateStr < todayDateStr
+                        ? { [`${habitId}_review_missed`]: !nextVal }
+                        : {}),
                 }),
             });
         } catch {

@@ -103,6 +103,7 @@ class QazaSaveSchema(BaseModel):
     maghrib: int = 0
     isha: int = 0
     witr: int = 0
+    app_missed_dates: Optional[dict[str, list[str]]] = None
 
 # ----------------------------------------------------
 # 1. ROOT TEST ENDPOINT
@@ -342,9 +343,9 @@ def get_monthly_matrix(email: str, month_str: Optional[str] = None):
                 try:
                     day_num = int(date_str.split("-")[-1])
                     for key, val in data.items():
-                        if isinstance(val, bool) and val is True and key not in ["email", "date", "last_updated"]:
+                        if isinstance(val, bool) and key not in ["email", "date", "last_updated"]:
                             norm_key = "quran" if key == "quran_connect" else key
-                            matrix_data[f"{norm_key}_{day_num}"] = True
+                            matrix_data[f"{norm_key}_{day_num}"] = val
                 except Exception:
                     continue
 
@@ -432,8 +433,9 @@ def update_user_profile(profile_data: ProfileUpdateRequest):
 @app.post("/qaza/save")
 def save_qaza_counts(qaza_data: QazaSaveSchema):
     try:
-        db.collection("user_qaza").document(qaza_data.email).set({
-            "email": qaza_data.email,
+        clean_email = qaza_data.email.strip().lower()
+        payload = {
+            "email": clean_email,
             "fajr": max(0, qaza_data.fajr),
             "dhuhr": max(0, qaza_data.dhuhr),
             "asr": max(0, qaza_data.asr),
@@ -441,7 +443,15 @@ def save_qaza_counts(qaza_data: QazaSaveSchema):
             "isha": max(0, qaza_data.isha),
             "witr": max(0, qaza_data.witr),
             "last_updated": datetime.now(timezone.utc).isoformat()
-        }, merge=True)
+        }
+        if qaza_data.app_missed_dates is not None:
+            allowed = {"fajr", "dhuhr", "asr", "maghrib", "isha", "witr"}
+            payload["app_missed_dates"] = {
+                date: sorted(set(prayers) & allowed)
+                for date, prayers in qaza_data.app_missed_dates.items()
+                if isinstance(date, str) and len(date) == 10 and isinstance(prayers, list)
+            }
+        db.collection("user_qaza").document(clean_email).set(payload, merge=True)
         return {
             "status": "success",
             "message": "Alhamdulillah, your Qaza records have been safely synced with the cloud!"
@@ -452,22 +462,30 @@ def save_qaza_counts(qaza_data: QazaSaveSchema):
 @app.get("/qaza/{email}")
 def get_qaza_counts(email: str):
     try:
-        doc = db.collection("user_qaza").document(email).get()
-        if doc.exists:
-            return {"status": "success", "data": doc.to_dict()}
-        return {
-            "status": "success",
-            "data": {
-                "email": email,
-                "fajr": 0,
-                "dhuhr": 0,
-                "asr": 0,
-                "maghrib": 0,
-                "isha": 0,
-                "witr": 0,
-                "last_updated": None
-            }
+        clean_email = email.strip().lower()
+        qaza_doc = db.collection("user_qaza").document(clean_email)
+        doc = qaza_doc.get()
+        data = doc.to_dict() if doc.exists else {
+            "email": clean_email,
+            "fajr": 0, "dhuhr": 0, "asr": 0,
+            "maghrib": 0, "isha": 0, "witr": 0,
+            "last_updated": None,
         }
+        if "app_missed_dates" not in data:
+            # Recover previously reviewed misses from dated progress on older installs.
+            missed = {}
+            prayers = ("fajr", "dhuhr", "asr", "maghrib", "isha")
+            records = db.collection("user_tracking").where("email", "==", clean_email).stream()
+            for record in records:
+                entry = record.to_dict()
+                date = entry.get("date", "")
+                if isinstance(date, str) and len(date) == 10:
+                    slots = [key for key in prayers if entry.get(f"{key}_review_missed") is True]
+                    if slots:
+                        missed[date] = slots
+            qaza_doc.set({"app_missed_dates": missed}, merge=True)
+            data["app_missed_dates"] = missed
+        return {"status": "success", "data": data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

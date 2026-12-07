@@ -97,7 +97,12 @@ export async function savePrayerPromptProgress(
         void fetch(`${API_BASE_URL}/save-progress`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, date_str: dateStr, [prayerKey]: isPrayed }),
+            body: JSON.stringify({
+                email,
+                date_str: dateStr,
+                [prayerKey]: isPrayed,
+                [`${prayerKey}_review_missed`]: !isPrayed,
+            }),
         }).catch(() => {});
     }
 }

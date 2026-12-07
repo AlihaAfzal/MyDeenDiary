@@ -84,12 +84,28 @@ export async function getAccountCreationDate(email?: string | null): Promise<str
         const scoped = await AsyncStorage.getItem(`userCreatedAt_${emailKey}`);
         if (scoped) return scoped.split('T')[0];
 
-        const globalCreated = await AsyncStorage.getItem('userCreatedAt');
-        if (globalCreated) return globalCreated.split('T')[0];
+        if (emailKey !== 'guest') {
+            try {
+                const response = await fetch(`${API_BASE_URL}/profile/${encodeURIComponent(emailKey)}`);
+                if (response.ok) {
+                    const created = (await response.json()).data?.created_at;
+                    if (typeof created === 'string' && /^\d{4}-\d{2}-\d{2}/.test(created)) {
+                        const date = created.slice(0, 10);
+                        await AsyncStorage.setItem(`userCreatedAt_${emailKey}`, date);
+                        return date;
+                    }
+                }
+            } catch {}
+        } else {
+            const globalCreated = await AsyncStorage.getItem('userCreatedAt');
+            if (globalCreated) return globalCreated.split('T')[0];
+        }
 
-        // If unset, initialize with today to protect all past dates
+        // Do not persist a guessed creation date for an account while offline.
         const todayStr = getLocalDateStr();
-        await AsyncStorage.setItem(`userCreatedAt_${emailKey}`, todayStr).catch(() => {});
+        if (emailKey === 'guest') {
+            await AsyncStorage.setItem(`userCreatedAt_${emailKey}`, todayStr).catch(() => {});
+        }
         return todayStr;
     } catch {
         return getLocalDateStr();
@@ -186,6 +202,26 @@ export async function loadRawQazaRecords(email?: string | null): Promise<{
             try {
                 appMissedDates = JSON.parse(rawMissedDates);
             } catch {}
+        } else if (emailKey !== 'guest') {
+            // Restore date and prayer identities before calculating totals after reinstall.
+            try {
+                const response = await fetch(`${API_BASE_URL}/qaza/${encodeURIComponent(emailKey)}`);
+                if (response.ok) {
+                    const remote = (await response.json()).data?.app_missed_dates;
+                    if (remote && typeof remote === 'object' && !Array.isArray(remote)) {
+                        for (const [date, prayers] of Object.entries(remote)) {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Array.isArray(prayers)) {
+                                appMissedDates[date] = [...new Set(prayers.filter(
+                                    (prayer): prayer is QazaPrayerKey => ALL_QAZA_PRAYER_KEYS.includes(prayer)
+                                ))];
+                            }
+                        }
+                        await AsyncStorage.setItem(getAppMissedQazaKey(emailKey), JSON.stringify(appMissedDates));
+                    }
+                }
+            } catch {
+                // Keep local records available while offline.
+            }
         }
 
         // 3. Covered / Completed Qaza
@@ -239,8 +275,8 @@ export async function calculateQazaStats(email?: string | null): Promise<QazaCal
     // Sum app-tracked misses per prayer, strictly excluding dates before creation date
     const appMissedSums: Record<QazaPrayerKey, number> = { ...DEFAULT_COUNTS };
     Object.entries(appMissedDates).forEach(([dateStr, prayerList]) => {
-        if (dateStr >= creationDateStr && Array.isArray(prayerList)) {
-            prayerList.forEach((pk) => {
+        if (dateStr >= creationDateStr && dateStr < getLocalDateStr() && Array.isArray(prayerList)) {
+            new Set(prayerList).forEach((pk) => {
                 if (ALL_QAZA_PRAYER_KEYS.includes(pk)) {
                     appMissedSums[pk] = (appMissedSums[pk] || 0) + 1;
                 }
@@ -428,14 +464,14 @@ export async function recordAppMissedPrayersForDate(
     const emailKey = getEmailKey(email);
     const creationDateStr = await getAccountCreationDate(email);
 
-    if (dateStr < creationDateStr) {
+    if (dateStr < creationDateStr || dateStr >= getLocalDateStr()) {
         return calculateQazaStats(email);
     }
 
     const { appMissedDates } = await loadRawQazaRecords(email);
     const updatedDates = {
         ...appMissedDates,
-        [dateStr]: missedPrayers,
+        [dateStr]: [...new Set([...(appMissedDates[dateStr] || []), ...missedPrayers])],
     };
 
     await AsyncStorage.setItem(getAppMissedQazaKey(emailKey), JSON.stringify(updatedDates));
@@ -458,9 +494,10 @@ export async function syncPrayerMissedStatusForDate(
 ): Promise<QazaCalculationsResult> {
     const emailKey = getEmailKey(email);
     const todayStr = getLocalDateStr();
+    const creationDateStr = await getAccountCreationDate(email);
 
     // Never mark future dates or today as missed Qaza
-    if (dateStr >= todayStr) {
+    if (dateStr < creationDateStr || dateStr >= todayStr) {
         return calculateQazaStats(email);
     }
 
@@ -522,14 +559,12 @@ export async function syncMonthMissedPrayersToQaza(
             continue;
         }
 
-        // If date is before creation date, only sync if user explicitly recorded something for this day in matrix
-        const hasExplicitEntry = prayersToTrack.some((pk) => matrix[`${pk}_${d}`] !== undefined || matrix[`${pk}_exempt_${d}`] !== undefined);
-        if (dateStr < creationDateStr && !hasExplicitEntry) {
+        if (dateStr < creationDateStr) {
             continue;
         }
 
         const existingMisses = new Set<QazaPrayerKey>(updatedMissedDates[dateStr] || []);
-        const originalCount = existingMisses.size;
+        const originalMisses = [...existingMisses].sort().join(',');
 
         prayersToTrack.forEach((pKey) => {
             const isChecked = !!matrix[`${pKey}_${d}`];
@@ -542,7 +577,7 @@ export async function syncMonthMissedPrayersToQaza(
             }
         });
 
-        if (existingMisses.size !== originalCount || (!updatedMissedDates[dateStr] && existingMisses.size > 0)) {
+        if ([...existingMisses].sort().join(',') !== originalMisses) {
             if (existingMisses.size > 0) {
                 updatedMissedDates[dateStr] = Array.from(existingMisses);
             } else {
@@ -615,6 +650,8 @@ export async function isWitrOptional(email?: string | null): Promise<boolean> {
  * Sync calculated counts into legacy `userQazaCounts_${emailKey}` so existing components
  * remain 100% backward-compatible without any screen layout regressions.
  */
+let qazaCloudSaveQueue: Promise<void> = Promise.resolve();
+
 async function syncLegacyQazaCounts(stats: QazaCalculationsResult, emailKey: string): Promise<void> {
     try {
         const legacyFormat = {
@@ -629,6 +666,7 @@ async function syncLegacyQazaCounts(stats: QazaCalculationsResult, emailKey: str
 
         // Background cloud sync if email is authenticated
         if (emailKey !== 'guest') {
+            const savedDates = await AsyncStorage.getItem(getAppMissedQazaKey(emailKey));
             const payload = {
                 email: emailKey,
                 fajr: stats.perPrayer.fajr.remaining,
@@ -637,11 +675,14 @@ async function syncLegacyQazaCounts(stats: QazaCalculationsResult, emailKey: str
                 maghrib: stats.perPrayer.maghrib.remaining,
                 isha: stats.perPrayer.isha.remaining,
                 witr: stats.perPrayer.witr.remaining,
+                ...(savedDates ? { app_missed_dates: JSON.parse(savedDates) } : {}),
             };
-            fetch(`${API_BASE_URL}/qaza/save`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
+            qazaCloudSaveQueue = qazaCloudSaveQueue.then(async () => {
+                await fetch(`${API_BASE_URL}/qaza/save`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
             }).catch(() => {});
         }
     } catch {

@@ -287,7 +287,9 @@ export async function loadReminderSettings(): Promise<ReminderSetting[]> {
                     timeMode: isOriginalDefault ? 'asr_offset' as const : 'fixed' as const,
                     subtitle: isOriginalDefault ? '15 minutes after Asr' : reminder.subtitle,
                 };
-            });
+            }).filter((reminder, index, all) =>
+                all.findIndex(item => item.id === reminder.id) === index
+            );
             if (JSON.stringify(filtered) !== JSON.stringify(parsed)) {
                 await AsyncStorage.setItem('user_reminder_settings', JSON.stringify(filtered)).catch(() => {});
             }
@@ -318,6 +320,8 @@ async function cancelReminderSchedules(reminder: ReminderSetting): Promise<void>
     const pending = await Notifications.getAllScheduledNotificationsAsync();
     for (const request of pending) {
         if (request.content.data?.reminderId === reminder.id ||
+            ((reminder.id === 'morning_azkar' || reminder.id === 'evening_azkar') &&
+                request.content.title === `${reminder.title} Reminder`) ||
             reminder.notificationId === request.identifier ||
             reminder.notificationIds?.includes(request.identifier)) {
             await Notifications.cancelScheduledNotificationAsync(request.identifier);
@@ -440,7 +444,15 @@ async function syncScheduledNotificationsOnce(
         if (selected) {
             await cancelReminderSchedules(selected);
         } else {
-            await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+            for (const reminder of settings) {
+                await cancelReminderSchedules(reminder);
+            }
+            const pending = await Notifications.getAllScheduledNotificationsAsync();
+            for (const request of pending) {
+                if (request.content.data?.reminderId === 'friday_surah_kahf') {
+                    await Notifications.cancelScheduledNotificationAsync(request.identifier);
+                }
+            }
         }
 
         const updatedSettings: ReminderSetting[] = [];
@@ -631,7 +643,15 @@ export function parseTimeStringToHourMinute(timeStr: string): { hour: number; mi
 /**
  * Schedules the recurring Nightly Check-in push notification at the user's preferred time (default 09:30 PM).
  */
-export async function scheduleDailyCheckInReminder(): Promise<string | undefined> {
+let dailyCheckInScheduleQueue: Promise<string | undefined> = Promise.resolve(undefined);
+
+export function scheduleDailyCheckInReminder(): Promise<string | undefined> {
+    const next = dailyCheckInScheduleQueue.then(() => scheduleDailyCheckInReminderOnce());
+    dailyCheckInScheduleQueue = next.catch(() => undefined);
+    return next;
+}
+
+async function scheduleDailyCheckInReminderOnce(): Promise<string | undefined> {
     try {
         const hasPermission = await requestNotificationPermissions();
         if (!hasPermission) return undefined;
@@ -640,10 +660,15 @@ export async function scheduleDailyCheckInReminder(): Promise<string | undefined
         const isEnabled = enabledVal === null || enabledVal === 'true';
 
         const previousId = await AsyncStorage.getItem('dailyCheckInNotificationId');
-        if (previousId) {
-            await Notifications.cancelScheduledNotificationAsync(previousId).catch(() => {});
-            await AsyncStorage.removeItem('dailyCheckInNotificationId');
+        const pending = await Notifications.getAllScheduledNotificationsAsync();
+        for (const request of pending) {
+            if (request.identifier === previousId ||
+                request.content.data?.reminderId === 'daily_prayer_review' ||
+                request.content.title === 'Daily Prayer Review') {
+                await Notifications.cancelScheduledNotificationAsync(request.identifier);
+            }
         }
+        await AsyncStorage.removeItem('dailyCheckInNotificationId');
 
         if (!isEnabled) {
             return undefined;

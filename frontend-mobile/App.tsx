@@ -133,9 +133,9 @@ function TabNavigator() {
                     backgroundColor: colors.surface,
                     borderTopWidth: 1,
                     borderTopColor: colors.border,
-                    height: 64 + Math.max(insets.bottom, 10),
+                    height: 58 + Math.max(insets.bottom, 10),
                     paddingBottom: Math.max(insets.bottom, 8),
-                    paddingTop: 6,
+                    paddingTop: 4,
                 },
                 tabBarLabelStyle: {
                     fontFamily: fonts.semiBold,
@@ -143,7 +143,7 @@ function TabNavigator() {
                     includeFontPadding: false,
                 },
                 tabBarIcon: ({ focused, color }) => {
-                    const iconSize = 23;
+                    const iconSize = 21;
                     if (route.name === 'Qaza') {
                         return <QazaIcon focused={focused} size={iconSize} color={color} strokeWidth={1.75} />;
                     }

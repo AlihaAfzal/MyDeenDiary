@@ -29,6 +29,7 @@ import {
     saveAzkarCheck,
     saveCustomHabitCheck,
     getCustomHabitsStorageKey,
+    getMonthlyMatrixStorageKey,
 } from '../services/trackingService';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -46,6 +47,7 @@ import WalkthroughModal from '../components/WalkthroughModal';
 import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
 import TasbihIcon from '../components/TasbihIcon';
 import QazaIcon from '../components/QazaIcon';
+import { getAccountCreationDate, loadRawQazaRecords } from '../services/qazaService';
 import UnmarkedPrayersResolutionModal, {
     ALL_FARZ_PRAYERS,
     UnmarkedPrayerItem,
@@ -278,14 +280,9 @@ export default function DashboardScreen({ navigation, route }: any) {
             const emailKey = getEmailKey(email);
 
             // Check if user account was created today or later
-            const userCreatedAt = (await AsyncStorage.getItem(`userCreatedAt_${emailKey}`)) ||
-                (await AsyncStorage.getItem('userCreatedAt'));
-            if (userCreatedAt) {
-                const createdDate = new Date(userCreatedAt);
-                const createdDateStr = getLocalDateStr(createdDate);
-                if (createdDateStr > yesterdayStr) {
-                    return;
-                }
+            const createdDateStr = await getAccountCreationDate(email);
+            if (createdDateStr > yesterdayStr) {
+                return;
             }
 
             // Check if yesterday was already resolved or dismissed
@@ -295,8 +292,30 @@ export default function DashboardScreen({ navigation, route }: any) {
             const dismissed = await AsyncStorage.getItem(`dismissedUnmarkedReview_${yesterdayStr}`);
             if (dismissed === 'true') return;
 
-            // Load yesterday's prayer states (prayed)
+            // Restore yesterday's saved status before deciding which slots need a prompt.
+            let savedMatrix: Record<string, boolean> = {};
+            const monthStr = yesterdayStr.slice(0, 7);
+            const matrixKey = getMonthlyMatrixStorageKey(email, monthStr);
+            const cachedMatrix = await AsyncStorage.getItem(matrixKey);
+            if (cachedMatrix) {
+                try { savedMatrix = JSON.parse(cachedMatrix); } catch {}
+            }
+            if (email) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}?month_str=${monthStr}`);
+                    if (response.ok) {
+                        savedMatrix = { ...(await response.json()).matrix, ...savedMatrix };
+                        await AsyncStorage.setItem(matrixKey, JSON.stringify(savedMatrix));
+                    } else if (!cachedMatrix) {
+                        return;
+                    }
+                } catch {
+                    if (!cachedMatrix) return;
+                }
+            }
             const yesterdayPrayers = await loadTodayPrayers(email, yesterdayStr);
+            const { appMissedDates, exemptDates } = await loadRawQazaRecords(email);
+            const day = yesterday.getDate();
 
             // Load already logged missed/qaza records for yesterday
             const qazaResolvedRaw = await AsyncStorage.getItem(`userQazaResolvedDates_${email || 'guest'}`);
@@ -310,8 +329,12 @@ export default function DashboardScreen({ navigation, route }: any) {
             // A prayer slot is unmarked if it is neither prayed nor already logged as missed/qaza
             const unmarked = ALL_FARZ_PRAYERS.filter((p) => {
                 const isPrayed = !!yesterdayPrayers[p.key];
-                const isAlreadyQaza = qazaResolved.includes(`${yesterdayStr}_${p.key}`);
-                return !isPrayed && !isAlreadyQaza;
+                const isAlreadyQaza = qazaResolved.includes(`${yesterdayStr}_${p.key}`) ||
+                    appMissedDates[yesterdayStr]?.includes(p.key) ||
+                    savedMatrix[`${p.key}_review_missed_${day}`] === true;
+                const isExempt = exemptDates[yesterdayStr]?.includes(p.key) ||
+                    savedMatrix[`${p.key}_exempt_${day}`] === true;
+                return !isPrayed && savedMatrix[`${p.key}_${day}`] !== true && !isAlreadyQaza && !isExempt;
             });
 
             if (unmarked.length > 0) {
@@ -668,10 +691,10 @@ export default function DashboardScreen({ navigation, route }: any) {
     return (
         <View style={[styles.fullBackground, { backgroundColor: colors.background }]}>
             <StatusBar style="light" />
-            <SafeAreaView style={[styles.topSafeArea, { backgroundColor: colors.primary }]} edges={['top']}>
+            <SafeAreaView style={[styles.topSafeArea, { backgroundColor: '#222D29' }]} edges={['top']}>
                 <ScrollView ref={dashboardScrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, { backgroundColor: colors.background }]}>
                     {/* Dark Emerald Hero Banner */}
-                    <View style={[styles.heroBanner, { backgroundColor: colors.primary }]}>
+                    <View style={styles.heroBanner}>
                         {/* Top Navigation Bar */}
                         <View style={styles.topNavBar}>
                             <TouchableOpacity
@@ -1689,6 +1712,8 @@ const styles = StyleSheet.create({
         paddingBottom: 16,
     },
     heroBanner: {
+        backgroundColor: '#174B39',
+        backgroundImage: 'linear-gradient(115deg, #222D29 0%, #164D3C 62%, #0D6547 100%)',
         paddingHorizontal: 20,
         paddingTop: 10,
         paddingBottom: 22,
