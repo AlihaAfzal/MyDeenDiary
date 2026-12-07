@@ -64,6 +64,7 @@ PASSWORD_MAX_LENGTH = 12
 class UserRegisterSchema(BaseModel):
     email: EmailStr
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
+    name: Optional[str] = None
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
@@ -168,22 +169,7 @@ def signup_user(user_data: UserRegisterSchema):
             detail="This email is not authorized or already exists. Please verify your email or sign in directly."
         )
 
-    # 1. Check whether email already exists in Firebase Auth
-    try:
-        existing_auth_user = auth.get_user_by_email(clean_email)
-        if existing_auth_user:
-            raise HTTPException(
-                status_code=400,
-                detail="This email is not authorized or already exists. Please verify your email or sign in directly."
-            )
-    except auth.UserNotFoundError:
-        pass
-    except HTTPException:
-        raise
-    except Exception:
-        pass
-
-    # 2. Check whether email already exists in Firestore
+    # Check Firestore first. Firebase create_user rejects duplicate Auth accounts.
     try:
         existing_doc = db.collection("users").document(clean_email).get()
         if existing_doc.exists:
@@ -196,21 +182,22 @@ def signup_user(user_data: UserRegisterSchema):
     except Exception:
         pass
 
-    # 3. Create Firebase User
+    # Create Firebase User
     try:
         new_firebase_user = auth.create_user(
             email=clean_email,
             password=user_data.password
         )
         db.collection("users").document(clean_email).set({
-            "name": "Servant of Allah",
+            "name": user_data.name.strip() if user_data.name and user_data.name.strip() else "Servant of Allah",
             "email": clean_email,
             "created_at": datetime.now(timezone.utc).isoformat()
         })
         return {
             "status": "success", 
             "message": "Account created successfully!",
-            "uid": new_firebase_user.uid
+            "uid": new_firebase_user.uid,
+            "nameSaved": True
         }
     except auth.EmailAlreadyExistsError:
         raise HTTPException(
@@ -238,7 +225,10 @@ def login_user(user_data: UserRegisterSchema):
         "returnSecureToken": True
     }
     
-    response = requests.post(verify_url, json=payload)
+    try:
+        response = requests.post(verify_url, json=payload, timeout=10)
+    except requests.RequestException:
+        raise HTTPException(status_code=503, detail="Authentication service is taking too long. Please try again.")
     res_data = response.json()
     
     if response.status_code == 200:

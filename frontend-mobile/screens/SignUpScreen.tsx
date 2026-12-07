@@ -68,7 +68,7 @@ export default function SignUpScreen({ navigation }: any) {
             const response = await fetchWithTimeout(`${API_BASE_URL}/signup`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
+                body: JSON.stringify({ name: cleanName, email: cleanEmail, password: cleanPassword }),
             });
 
             let data: any = {};
@@ -79,15 +79,17 @@ export default function SignUpScreen({ navigation }: any) {
             }
 
             if (response.ok) {
-                // Update profile name
-                try {
-                    await fetchWithTimeout(`${API_BASE_URL}/profile/update`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ name: cleanName, email: cleanEmail }),
-                    }, 4000);
-                } catch {
-                    // Non-blocking fallback
+                // Older backend deployments still need a separate profile update.
+                if (!data.nameSaved) {
+                    try {
+                        await fetchWithTimeout(`${API_BASE_URL}/profile/update`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ name: cleanName, email: cleanEmail }),
+                        }, 4000);
+                    } catch {
+                        // Local name remains available when the profile service is slow.
+                    }
                 }
 
                 // Clean out any stale generic device data before initializing fresh account state

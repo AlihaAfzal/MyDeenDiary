@@ -26,6 +26,26 @@ export default function LoginScreen({ navigation }: any) {
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
+    const cacheProfile = async (cleanEmail: string) => {
+        try {
+            const profRes = await fetchWithTimeout(`${API_BASE_URL}/profile/${cleanEmail}`, {}, 4000);
+            const profData = await profRes.json();
+            if (profRes.ok && profData.data?.name) {
+                await AsyncStorage.setItem('userName', profData.data.name);
+            }
+            const existingSignup = await AsyncStorage.getItem(`userCreatedAt_${cleanEmail}`);
+            if (!existingSignup) {
+                const dateToSet = profData.data?.created_at
+                    ? profData.data.created_at.split('T')[0]
+                    : new Date().toISOString().split('T')[0];
+                await AsyncStorage.setItem('userCreatedAt', dateToSet);
+                await AsyncStorage.setItem(`userCreatedAt_${cleanEmail}`, dateToSet);
+            }
+        } catch {
+            // The profile cache does not delay entry after successful authentication.
+        }
+    };
+
     const handleLogin = async () => {
         const cleanEmail = email.replace(/[\s,]/g, '').trim();
         const cleanPassword = password;
@@ -69,28 +89,10 @@ export default function LoginScreen({ navigation }: any) {
 
                 await AsyncStorage.setItem('userEmail', cleanEmail);
 
-                // Fetch and cache user name to eliminate dashboard name lag
-                try {
-                    const profRes = await fetchWithTimeout(`${API_BASE_URL}/profile/${cleanEmail}`, {}, 4000);
-                    const profData = await profRes.json();
-                    if (profRes.ok && profData.data?.name) {
-                        await AsyncStorage.setItem('userName', profData.data.name);
-                    }
-                    const existingSignup = await AsyncStorage.getItem(`userCreatedAt_${cleanEmail}`);
-                    if (!existingSignup) {
-                        const dateToSet = profData.data?.created_at
-                            ? profData.data.created_at.split('T')[0]
-                            : new Date().toISOString().split('T')[0];
-                        await AsyncStorage.setItem('userCreatedAt', dateToSet);
-                        await AsyncStorage.setItem(`userCreatedAt_${cleanEmail}`, dateToSet);
-                    }
-                } catch {
-                    // Non-blocking fallback
-                }
-
                 await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
                 await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'true');
                 navigation.replace('MainHub');
+                void cacheProfile(cleanEmail);
             } else {
                 setErrorMessage(data.detail || 'Login failed. Please verify credentials.');
             }
