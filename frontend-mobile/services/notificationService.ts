@@ -71,19 +71,20 @@ export interface ReminderSetting {
     type: 'preset' | 'custom';
     notificationId?: string;
     notificationIds?: string[];
-    timeMode?: 'asr_offset' | 'fixed';
+    timeMode?: 'fajr_offset' | 'asr_offset' | 'fixed';
 }
 
-// Morning Azkar stays fixed; Evening Azkar follows Asr by 15 minutes.
+// Default Azkar reminders follow the selected location's prayer times.
 export const DEFAULT_REMINDERS: ReminderSetting[] = [
     {
         id: 'morning_azkar',
         title: 'Morning Azkar',
-        subtitle: 'Daily at 05:30 AM',
+        subtitle: '30 minutes after Fajr',
         hour: 5,
         minute: 30,
         enabled: true,
         type: 'preset',
+        timeMode: 'fajr_offset',
     },
     {
         id: 'evening_azkar',
@@ -271,6 +272,14 @@ export async function loadReminderSettings(): Promise<ReminderSetting[]> {
             const filtered = parsed.filter(
                 (r) => r.id !== 'fajr_prayer' && r.id !== 'maghrib_prayer'
             ).map((reminder) => {
+                if (reminder.id === 'morning_azkar' && !reminder.timeMode) {
+                    const isOriginalDefault = reminder.hour === 5 && reminder.minute === 30;
+                    return {
+                        ...reminder,
+                        timeMode: isOriginalDefault ? 'fajr_offset' as const : 'fixed' as const,
+                        subtitle: isOriginalDefault ? '30 minutes after Fajr' : reminder.subtitle,
+                    };
+                }
                 if (reminder.id !== 'evening_azkar' || reminder.timeMode) return reminder;
                 const isOriginalDefault = reminder.hour === 17 && reminder.minute === 30;
                 return {
@@ -316,7 +325,37 @@ async function cancelReminderSchedules(reminder: ReminderSetting): Promise<void>
     }
 }
 
-async function scheduleAsrEveningReminders(
+function prayerOffsetTime(reminder: ReminderSetting, prayers: PrayerTimes): Date {
+    return new Date(reminder.timeMode === 'fajr_offset'
+        ? prayers.fajr.getTime() + 30 * 60_000
+        : prayers.asr.getTime() + 15 * 60_000);
+}
+
+export async function getNextPrayerBasedReminderTime(reminder: ReminderSetting): Promise<Date | null> {
+    if (reminder.timeMode !== 'fajr_offset' && reminder.timeMode !== 'asr_offset') return null;
+    try {
+        const { coords } = await resolveLocation();
+        const entries = await AsyncStorage.multiGet(['calcMethod', 'prayerCalcMethod', 'asrMethod', 'asrJuristicMethod']);
+        const preferences = Object.fromEntries(entries);
+        const params = getCalculationParameters(
+            preferences.calcMethod || preferences.prayerCalcMethod || 'karachi',
+            preferences.asrMethod || preferences.asrJuristicMethod || 'hanafi'
+        );
+        const now = new Date();
+        for (let offset = 0; offset < 2; offset += 1) {
+            const day = new Date(now);
+            day.setHours(12, 0, 0, 0);
+            day.setDate(day.getDate() + offset);
+            const time = prayerOffsetTime(reminder, new PrayerTimes(coords, day, params));
+            if (time > now) return time;
+        }
+    } catch {
+        // Show the prayer-based label if the next clock time is unavailable.
+    }
+    return null;
+}
+
+async function schedulePrayerBasedAzkarReminders(
     reminder: ReminderSetting,
     reminderTitle: string,
     soundEnabled: boolean
@@ -331,12 +370,12 @@ async function scheduleAsrEveningReminders(
     const now = new Date();
     const notificationIds: string[] = [];
 
-    // Date triggers follow changing Asr times. Refresh the rolling window on each app start.
+    // Date triggers follow changing prayer times. Refresh the rolling window on each app start.
     for (let dayOffset = 0; dayOffset < 30; dayOffset += 1) {
         const day = new Date(now);
         day.setHours(12, 0, 0, 0);
         day.setDate(day.getDate() + dayOffset);
-        const time = new Date(new PrayerTimes(coords, day, params).asr.getTime() + 15 * 60_000);
+        const time = prayerOffsetTime(reminder, new PrayerTimes(coords, day, params));
         if (time <= now) continue;
 
         const id = await Notifications.scheduleNotificationAsync({
@@ -347,7 +386,7 @@ async function scheduleAsrEveningReminders(
                 priority: Notifications.AndroidNotificationPriority.MAX,
                 data: {
                     reminderId: reminder.id,
-                    category: 'evening',
+                    category: reminder.id === 'morning_azkar' ? 'morning' : 'evening',
                     title: reminderTitle,
                     timestamp: Date.now(),
                     channelId: REMINDER_CHANNEL_ID,
@@ -417,8 +456,9 @@ async function syncScheduledNotificationsOnce(
                     ? rem.title
                     : `${rem.title} Reminder`;
 
-                if (rem.id === 'evening_azkar' && rem.timeMode === 'asr_offset') {
-                    updatedSettings.push(await scheduleAsrEveningReminders(rem, reminderTitle, reminderSoundEnabled));
+                if ((rem.id === 'morning_azkar' && rem.timeMode === 'fajr_offset') ||
+                    (rem.id === 'evening_azkar' && rem.timeMode === 'asr_offset')) {
+                    updatedSettings.push(await schedulePrayerBasedAzkarReminders(rem, reminderTitle, reminderSoundEnabled));
                     continue;
                 }
 
@@ -497,11 +537,13 @@ async function syncScheduledNotificationsOnce(
     }
 }
 
-export async function refreshDefaultEveningAzkarReminder(): Promise<void> {
-    const settings = await loadReminderSettings();
-    const evening = settings.find(reminder => reminder.id === 'evening_azkar');
-    if (evening?.timeMode === 'asr_offset' && evening.enabled) {
-        await syncScheduledNotifications(settings, evening.id);
+export async function refreshDefaultPrayerBasedAzkarReminders(): Promise<void> {
+    let settings = await loadReminderSettings();
+    for (const id of ['morning_azkar', 'evening_azkar']) {
+        const reminder = settings.find(item => item.id === id);
+        if (reminder?.enabled && (reminder.timeMode === 'fajr_offset' || reminder.timeMode === 'asr_offset')) {
+            settings = await syncScheduledNotifications(settings, id);
+        }
     }
 }
 

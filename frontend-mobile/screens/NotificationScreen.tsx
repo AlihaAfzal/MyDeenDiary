@@ -24,6 +24,7 @@ import {
     loadNotifications,
     saveNotifications,
     loadReminderSettings,
+    getNextPrayerBasedReminderTime,
     saveReminderSettings,
     syncScheduledNotifications,
     markAllNotificationsAsRead,
@@ -45,6 +46,20 @@ export default function NotificationScreen({ navigation }: any) {
     const resolvingPrayerPrompt = useRef(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
     const [reminders, setReminders] = useState<ReminderSetting[]>([]);
+    const [nextPrayerTimes, setNextPrayerTimes] = useState<Record<string, Date>>({});
+
+    useEffect(() => {
+        let active = true;
+        const prayerBased = reminders.filter(r => r.timeMode === 'fajr_offset' || r.timeMode === 'asr_offset');
+        Promise.all(prayerBased.map(async r => ({ id: r.id, time: await getNextPrayerBasedReminderTime(r) })))
+            .then(results => {
+                if (!active) return;
+                const next: Record<string, Date> = {};
+                results.forEach(({ id, time }) => { if (time) next[id] = time; });
+                setNextPrayerTimes(next);
+            });
+        return () => { active = false; };
+    }, [reminders]);
 
     // Reminder modal (Add or Edit)
     const [modalVisible, setModalVisible] = useState(false);
@@ -164,7 +179,8 @@ export default function NotificationScreen({ navigation }: any) {
         setEditingReminderId(r.id);
         setReminderTitle(r.title);
 
-        setReminderTime(createClockTime(r.hour, r.minute));
+        const displayTime = nextPrayerTimes[r.id];
+        setReminderTime(createClockTime(displayTime?.getHours() ?? r.hour, displayTime?.getMinutes() ?? r.minute));
         setModalVisible(true);
     };
 
@@ -197,7 +213,7 @@ export default function NotificationScreen({ navigation }: any) {
                           subtitle: `Daily at ${displayTime}`,
                           hour: h24,
                           minute: m,
-                          ...(r.id === 'evening_azkar' ? { timeMode: 'fixed' as const } : {}),
+                          ...(r.id === 'evening_azkar' || r.id === 'morning_azkar' ? { timeMode: 'fixed' as const } : {}),
                           notificationId: undefined,
                       }
                     : r
@@ -494,8 +510,8 @@ export default function NotificationScreen({ navigation }: any) {
                                             {r.title}
                                         </Text>
                                         <Text style={[styles.reminderSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                            {r.id === 'evening_azkar' && r.timeMode === 'asr_offset'
-                                                ? (isUrdu ? 'عصر کے ۱۵ منٹ بعد' : '15 min after Asr')
+                                            {r.timeMode === 'fajr_offset' || r.timeMode === 'asr_offset'
+                                                ? `${r.timeMode === 'fajr_offset' ? (isUrdu ? 'فجر کے ۳۰ منٹ بعد' : '30 min after Fajr') : (isUrdu ? 'عصر کے ۱۵ منٹ بعد' : '15 min after Asr')}${nextPrayerTimes[r.id] ? ` · ${formatClockTime(nextPrayerTimes[r.id].getHours(), nextPrayerTimes[r.id].getMinutes())}` : ''}`
                                                 : `${isUrdu ? 'روزانہ' : 'Daily at'} ${formatClockTime(r.hour, r.minute)}`}
                                         </Text>
                                     </View>

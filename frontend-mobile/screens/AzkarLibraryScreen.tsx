@@ -606,7 +606,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                                         >
                                                             {isUrdu ? title.ur : title.en}
                                                         </Text>
-                                                        <Text style={[styles.arabicScript, getArabicStyle(), { color: arabicColor !== 'default' ? arabicColor : (isDark ? colors.gold : colors.text) }]}>
+                                                        <Text style={[styles.arabicScript, getArabicStyle(), { color: arabicColor !== 'default' ? arabicColor : colors.text }]}>
                                                             {bismillah}
                                                             {'\n'}
                                                             {verseText.split(/\s*\u2022\s*/).map((verse, verseIndex) => (
@@ -627,7 +627,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             })}
                                         </>
                                     ) : (
-                                        <Text style={[styles.arabicScript, getArabicStyle(), { color: arabicColor !== 'default' ? arabicColor : (isDark ? colors.gold : colors.text) }]}>{item.arabic}</Text>
+                                        <Text style={[styles.arabicScript, getArabicStyle(), { color: arabicColor !== 'default' ? arabicColor : colors.text }]}>{item.arabic}</Text>
                                     )}
 
                                     {(showTransliteration || showTranslation || item.reference) && (
@@ -847,7 +847,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             </View>
                                         </View>
 
-                                        <Text style={[styles.surahArabicText, getArabicStyle(0.95), { color: arabicColor !== 'default' ? arabicColor : (isDark ? colors.gold : colors.text) }]}>
+                                        <Text style={[styles.surahArabicText, getArabicStyle(0.95), { color: arabicColor !== 'default' ? arabicColor : colors.text }]}>
                                             {ayah.arabic}
                                         </Text>
 

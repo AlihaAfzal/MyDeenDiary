@@ -36,7 +36,7 @@ import {
     PrayerNotificationAlertMode,
 } from '../services/prayerTimeService';
 import { getQuranSettings, saveQuranSettings } from '../services/quranDataService';
-import { refreshDefaultEveningAzkarReminder } from '../services/notificationService';
+import { refreshDefaultPrayerBasedAzkarReminders } from '../services/notificationService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const TOTAL_SLIDES = 6;
@@ -503,7 +503,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                 maghrib: selectedAlertMode,
                 isha: selectedAlertMode,
             });
-            void refreshDefaultEveningAzkarReminder().catch(() => {});
+            void refreshDefaultPrayerBasedAzkarReminders().catch(() => {});
 
         } catch {
             // Non-blocking fallback

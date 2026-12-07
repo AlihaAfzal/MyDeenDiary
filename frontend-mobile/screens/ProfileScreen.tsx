@@ -37,7 +37,7 @@ import {
     parseTimeStringToHourMinute,
     syncScheduledNotifications,
     scheduleDailyCheckInReminder,
-    refreshDefaultEveningAzkarReminder,
+    refreshDefaultPrayerBasedAzkarReminders,
 } from '../services/notificationService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
 import { clearSessionOnSignOut, getCustomHabitsStorageKey } from '../services/trackingService';
@@ -126,6 +126,7 @@ export default function ProfileScreen({ navigation }: any) {
     const reminderSaveLock = useRef(false);
     const reminderOption = REMINDER_OPTIONS.find(option => option.id === reminderEditor);
     const selectedReminderTime = parseClockTime(reminderDraft);
+    const morningUsesFajr = azkarReminders.find(item => item.id === 'morning_azkar')?.timeMode === 'fajr_offset';
     const eveningUsesAsr = azkarReminders.find(item => item.id === 'evening_azkar')?.timeMode === 'asr_offset';
 
     // Audio & Volume Settings
@@ -289,7 +290,7 @@ export default function ProfileScreen({ navigation }: any) {
         await AsyncStorage.setItem('prayerCalcMethod', method);
         await AsyncStorage.setItem('calcMethod', method);
         await scheduleDailyPrayerAlerts();
-        await refreshDefaultEveningAzkarReminder();
+        await refreshDefaultPrayerBasedAzkarReminders();
     };
 
     const handleToggleAutoLocation = async (val: boolean) => {
@@ -298,7 +299,7 @@ export default function ProfileScreen({ navigation }: any) {
         await AsyncStorage.setItem('prayerAutoLocation', String(val));
         await AsyncStorage.setItem('autoLocation', String(val));
         await scheduleDailyPrayerAlerts();
-        await refreshDefaultEveningAzkarReminder();
+        await refreshDefaultPrayerBasedAzkarReminders();
     };
 
     const handleSelectAsrMethod = async (method: 'hanafi' | 'shafii') => {
@@ -307,7 +308,7 @@ export default function ProfileScreen({ navigation }: any) {
         await AsyncStorage.setItem('asrJuristicMethod', method);
         await AsyncStorage.setItem('asrMethod', method);
         await scheduleDailyPrayerAlerts();
-        await refreshDefaultEveningAzkarReminder();
+        await refreshDefaultPrayerBasedAzkarReminders();
     };
 
     const handleSelectAlertMode = async (mode: 'adhan' | 'tone' | 'silent' | 'off') => {
@@ -344,7 +345,7 @@ export default function ProfileScreen({ navigation }: any) {
         setReminderEditor(id);
     };
 
-    const updateReminder = async (id: ReminderEditorId, change: { hour: number; minute: number } | { enabled: boolean } | { timeMode: 'asr_offset' }) => {
+    const updateReminder = async (id: ReminderEditorId, change: { hour: number; minute: number } | { enabled: boolean } | { timeMode: 'fajr_offset' | 'asr_offset' }) => {
         if (reminderSaveLock.current) return;
         reminderSaveLock.current = true;
         setSavingReminder(true);
@@ -367,8 +368,8 @@ export default function ProfileScreen({ navigation }: any) {
                 const updatedReminder = {
                     ...existing,
                     ...change,
-                    ...('hour' in change && id === 'evening_azkar' ? { timeMode: 'fixed' as const } : {}),
-                    ...('timeMode' in change ? { subtitle: '15 minutes after Asr' } : {}),
+                    ...('hour' in change && (id === 'morning_azkar' || id === 'evening_azkar') ? { timeMode: 'fixed' as const } : {}),
+                    ...('timeMode' in change ? { subtitle: change.timeMode === 'fajr_offset' ? '30 minutes after Fajr' : '15 minutes after Asr' } : {}),
                 };
                 const updated = currentReminders.some(reminder => reminder.id === id)
                     ? currentReminders.map(reminder => reminder.id === id ? updatedReminder : reminder)
@@ -458,7 +459,7 @@ export default function ProfileScreen({ navigation }: any) {
         await AsyncStorage.setItem('prayerAutoLocation', 'false');
         setCityModalVisible(false);
         await scheduleDailyPrayerAlerts();
-        await refreshDefaultEveningAzkarReminder();
+        await refreshDefaultPrayerBasedAzkarReminders();
     };
 
     const getInitials = (userName: string) => {
@@ -1369,7 +1370,9 @@ export default function ProfileScreen({ navigation }: any) {
                                                     {title}
                                                 </Text>
                                                 <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                                    {option.id === 'evening_azkar' && reminder?.timeMode === 'asr_offset'
+                                                    {option.id === 'morning_azkar' && reminder?.timeMode === 'fajr_offset'
+                                                        ? (enabled ? (isUrdu ? 'فجر کے ۳۰ منٹ بعد' : '30 min after Fajr') : (isUrdu ? 'بند (فجر کے ۳۰ منٹ بعد)' : 'Off (30 min after Fajr)'))
+                                                        : option.id === 'evening_azkar' && reminder?.timeMode === 'asr_offset'
                                                         ? (enabled ? (isUrdu ? 'عصر کے ۱۵ منٹ بعد' : '15 min after Asr') : (isUrdu ? 'بند (عصر کے ۱۵ منٹ بعد)' : 'Off (15 min after Asr)'))
                                                         : enabled
                                                             ? (isUrdu ? `روزانہ ${time}` : `Daily at ${time}`)
@@ -2134,6 +2137,18 @@ export default function ProfileScreen({ navigation }: any) {
                                     {isUrdu ? 'مجوزہ اوقات' : 'Suggested times'}
                                 </Text>
                                 <View style={styles.optionPillGrid}>
+                                    {reminderEditor === 'morning_azkar' && (
+                                        <TouchableOpacity
+                                            accessibilityRole="button"
+                                            style={[styles.optionPill, {
+                                                borderColor: morningUsesFajr ? colors.primary : colors.border,
+                                                backgroundColor: morningUsesFajr ? colors.primaryLight : colors.background,
+                                            }]}
+                                            onPress={() => void updateReminder('morning_azkar', { timeMode: 'fajr_offset' })}
+                                        >
+                                            <Text style={[styles.optionPillText, { color: morningUsesFajr ? colors.primary : colors.text, fontFamily: fonts.semiBold }]}>{isUrdu ? 'فجر کے ۳۰ منٹ بعد' : '30 min after Fajr'}</Text>
+                                        </TouchableOpacity>
+                                    )}
                                     {reminderEditor === 'evening_azkar' && (
                                         <TouchableOpacity
                                             accessibilityRole="button"
@@ -2149,7 +2164,8 @@ export default function ProfileScreen({ navigation }: any) {
                                     {reminderOption?.presetHours.map((value) => {
                                         const hour = Math.floor(value);
                                         const minute = value % 1 ? 30 : 0;
-                                        const selected = !(reminderEditor === 'evening_azkar' && eveningUsesAsr) &&
+                                        const selected = !(reminderEditor === 'morning_azkar' && morningUsesFajr) &&
+                                            !(reminderEditor === 'evening_azkar' && eveningUsesAsr) &&
                                             selectedReminderTime?.hour === hour && selectedReminderTime.minute === minute;
                                         return (
                                             <TouchableOpacity
