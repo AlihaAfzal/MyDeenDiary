@@ -273,7 +273,7 @@ function getSpotlightStorageKey(visitKey: string, email: string | null) {
     return `hasSeenSpotlight_${visitKey}_${emailKey}`;
 }
 
-export function useFirstWalkthrough(visitKey: string | null) {
+export function useFirstWalkthrough(visitKey: string | null, legacyVisitKeys?: string[]) {
     const [visibleKey, setVisibleKey] = useState<string | null>(null);
 
     useFocusEffect(useCallback(() => {
@@ -286,6 +286,13 @@ export function useFirstWalkthrough(visitKey: string | null) {
         const checkSeen = async () => {
             const email = await AsyncStorage.getItem('userEmail');
             const seen = await AsyncStorage.getItem(getSpotlightStorageKey(visitKey, email));
+            if (!seen && legacyVisitKeys?.length) {
+                const priorVisits = await AsyncStorage.multiGet(legacyVisitKeys.map(key => getSpotlightStorageKey(key, email)));
+                if (priorVisits.some(([, value]) => value === 'true')) {
+                    await AsyncStorage.setItem(getSpotlightStorageKey(visitKey, email), 'true');
+                    return;
+                }
+            }
             if (active && !seen) {
                 timer = setTimeout(() => setVisibleKey(visitKey), 50);
             }
@@ -296,7 +303,7 @@ export function useFirstWalkthrough(visitKey: string | null) {
             clearTimeout(timer);
             setVisibleKey(null);
         };
-    }, [visitKey]));
+    }, [visitKey, legacyVisitKeys]));
 
     return {
         visible: visitKey !== null && visibleKey === visitKey,

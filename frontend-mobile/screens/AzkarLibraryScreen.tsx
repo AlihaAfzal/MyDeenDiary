@@ -33,6 +33,7 @@ import { scheduleCustomDuaReminder, cancelCustomDuaReminder } from '../services/
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const TAB_KEYS: ('azkar' | 'surahs' | 'custom')[] = ['azkar', 'surahs', 'custom'];
+const AZKAR_CATEGORY_LEGACY_KEYS = Object.keys(azkarCollections).map(key => `azkar_category_${key}`);
 
 const MORNING_SURAH_TITLES = [
     { en: 'Al-Ikhlas', ur: 'سورۃ الاخلاص' },
@@ -57,7 +58,7 @@ export interface CustomDuaItem {
 export default function AzkarLibraryScreen({ navigation, route }: any) {
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
-    const { getArabicStyle, getUrduStyle, fontFamily, arabicFont, arabicFontSize, setArabicFontSize, arabicColor } = useArabic();
+    const { getArabicStyle, getUrduStyle, fontFamily, arabicFont, arabicFontSize, setArabicFontSize, arabicColor, urduColor } = useArabic();
 
     // Synchronously parse route params on initial render to prevent 1-second flash glitch
     const rawInitialParams = route?.params?.params || route?.params;
@@ -95,9 +96,12 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
 
     const firstAzkarItemRef = useRef<React.ComponentRef<typeof View>>(null);
     const azkarSpotlightKey = selectedCategoryKey
-        ? `azkar_category_${selectedCategoryKey}`
+        ? 'azkar_category'
         : selectedSurah ? null : 'azkar';
-    const azkarSpotlight = useFirstWalkthrough(azkarSpotlightKey);
+    const azkarSpotlight = useFirstWalkthrough(
+        azkarSpotlightKey,
+        selectedCategoryKey ? AZKAR_CATEGORY_LEGACY_KEYS : undefined
+    );
 
     // Handle deep-linking via route params (from Home Azkar "Read Now" or Notifications)
     const applyRouteParams = useCallback(() => {
@@ -602,7 +606,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                                         >
                                                             {isUrdu ? title.ur : title.en}
                                                         </Text>
-                                                        <Text style={[styles.arabicScript, getArabicStyle()]}>
+                                                        <Text style={[styles.arabicScript, getArabicStyle(), { color: arabicColor !== 'default' ? arabicColor : (isDark ? colors.gold : colors.text) }]}>
                                                             {bismillah}
                                                             {'\n'}
                                                             {verseText.split(/\s*\u2022\s*/).map((verse, verseIndex) => (
@@ -623,7 +627,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             })}
                                         </>
                                     ) : (
-                                        <Text style={[styles.arabicScript, getArabicStyle()]}>{item.arabic}</Text>
+                                        <Text style={[styles.arabicScript, getArabicStyle(), { color: arabicColor !== 'default' ? arabicColor : (isDark ? colors.gold : colors.text) }]}>{item.arabic}</Text>
                                     )}
 
                                     {(showTransliteration || showTranslation || item.reference) && (
@@ -843,7 +847,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             </View>
                                         </View>
 
-                                        <Text style={[styles.surahArabicText, getArabicStyle(0.95)]}>
+                                        <Text style={[styles.surahArabicText, getArabicStyle(0.95), { color: arabicColor !== 'default' ? arabicColor : (isDark ? colors.gold : colors.text) }]}>
                                             {ayah.arabic}
                                         </Text>
 
@@ -855,6 +859,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             style={[
                                                 styles.surahUrduText,
                                                 getUrduStyle({ isMultiLine: true, tightPadding: true }),
+                                                { color: urduColor !== 'default' ? urduColor : colors.text },
                                             ]}
                                         >
                                             {urduText}

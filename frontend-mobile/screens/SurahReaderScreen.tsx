@@ -75,12 +75,22 @@ const PAPER = {
     selectedLabel: '#E6F2EA',
 };
 
+const DARK_PAPER = {
+    background: '#121816',
+    ink: '#F3F4F6',
+    muted: '#B9C7BE',
+    accent: '#E5C07B',
+    line: '#34413A',
+    label: '#24342B',
+    selectedLabel: '#324733',
+};
+
 function paperTextColor(preference: string | undefined, fallback: string) {
     const color = preference?.toLowerCase();
     return !color || color === 'default' || color === '#ffffff' || color === '#fff' ? fallback : preference;
 }
 
-function RuledArabicText({ children, style }: Pick<TextProps, 'children' | 'style'>) {
+function RuledArabicText({ children, style, lineColor }: Pick<TextProps, 'children' | 'style'> & { lineColor: string }) {
     const [bounds, setBounds] = useState({ width: 0, height: 0 });
     const [rulePositions, setRulePositions] = useState<number[]>([]);
     const rulePath = rulePositions.map(position =>
@@ -97,7 +107,7 @@ function RuledArabicText({ children, style }: Pick<TextProps, 'children' | 'styl
         >
             {bounds.width > 0 && bounds.height > 0 && rulePath !== '' && (
                 <Svg pointerEvents="none" width={bounds.width} height={bounds.height} style={StyleSheet.absoluteFill}>
-                    <Path d={rulePath} stroke={PAPER.line} strokeWidth={StyleSheet.hairlineWidth} />
+                    <Path d={rulePath} stroke={lineColor} strokeWidth={StyleSheet.hairlineWidth} />
                 </Svg>
             )}
             <Text
@@ -174,6 +184,7 @@ export default function SurahReaderScreen() {
         return () => subscription.remove();
     }, [handleReaderBack]));
     const { colors, isDark } = useTheme();
+    const readerPaper = isDark ? DARK_PAPER : PAPER;
     const { isUrdu, fonts } = useLanguage();
     const {
         arabicFont,
@@ -505,8 +516,8 @@ export default function SurahReaderScreen() {
                 style={[
                     styles.ayahCard,
                     {
-                        backgroundColor: PAPER.background,
-                        borderColor: isBookmarked ? PAPER.accent : PAPER.line,
+                        backgroundColor: readerPaper.background,
+                        borderColor: isBookmarked ? readerPaper.accent : readerPaper.line,
                         borderWidth: isBookmarked ? 1.5 : 1,
                     },
                 ]}
@@ -518,13 +529,13 @@ export default function SurahReaderScreen() {
                             styles.verseNumberBadge,
                             {
                                 backgroundColor: isBookmarked
-                                    ? PAPER.selectedLabel
-                                    : PAPER.label,
-                                borderColor: isBookmarked ? PAPER.accent : PAPER.line,
+                                    ? readerPaper.selectedLabel
+                                    : readerPaper.label,
+                                borderColor: isBookmarked ? readerPaper.accent : readerPaper.line,
                             },
                         ]}
                     >
-                        <Text style={[styles.verseNumberText, { color: PAPER.accent }]}>
+                        <Text style={[styles.verseNumberText, { color: readerPaper.accent }]}>
                             Verse {item.n}
                         </Text>
                     </View>
@@ -537,7 +548,7 @@ export default function SurahReaderScreen() {
                         <Ionicons
                             name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
                             size={18}
-                            color={isBookmarked ? PAPER.accent : PAPER.muted}
+                            color={isBookmarked ? readerPaper.accent : readerPaper.muted}
                         />
                     </TouchableOpacity>
                 </View>
@@ -552,7 +563,7 @@ export default function SurahReaderScreen() {
                                     fontFamily: arabicFontFamily,
                                     fontSize: settings.fontSize,
                                     lineHeight: Math.round(settings.fontSize * 1.9),
-                                    color: paperTextColor(arabicColor, PAPER.ink),
+                                    color: paperTextColor(arabicColor, readerPaper.ink),
                                 },
                             ]}
                         >
@@ -562,7 +573,7 @@ export default function SurahReaderScreen() {
                                 arabicFontSize={settings.fontSize}
                                 size={Math.round(settings.fontSize * 0.95)}
                                 fontFamily={arabicFontFamily}
-                                color={PAPER.accent}
+                                color={readerPaper.accent}
                             />
                         </Text>
                     </View>
@@ -574,7 +585,7 @@ export default function SurahReaderScreen() {
                         style={[
                             styles.translationRow,
                             settings.showArabic && styles.translationBorderTop,
-                            { borderTopColor: PAPER.line },
+                            { borderTopColor: readerPaper.line },
                         ]}
                     >
                         <Text
@@ -584,7 +595,7 @@ export default function SurahReaderScreen() {
                                     fontFamily: urduFont,
                                     fontSize: Math.max(16, settings.fontSize * 0.72),
                                     lineHeight: Math.max(28, settings.fontSize * 1.3),
-                                    color: paperTextColor(urduColor, PAPER.ink),
+                                    color: paperTextColor(urduColor, readerPaper.ink),
                                 },
                             ]}
                         >
@@ -600,7 +611,7 @@ export default function SurahReaderScreen() {
                             style={[
                                 styles.englishText,
                                 {
-                                    color: PAPER.muted,
+                                    color: readerPaper.muted,
                                     fontSize: Math.max(13, settings.fontSize * 0.58),
                                     lineHeight: Math.max(20, settings.fontSize * 0.9),
                                 },
@@ -624,8 +635,8 @@ export default function SurahReaderScreen() {
                 style={[
                     styles.ayahCard,
                     {
-                        backgroundColor: PAPER.background,
-                        borderColor: isBookmarked ? PAPER.accent : PAPER.line,
+                        backgroundColor: readerPaper.background,
+                        borderColor: isBookmarked ? readerPaper.accent : readerPaper.line,
                         borderWidth: isBookmarked ? 1.5 : 1,
                     },
                 ]}
@@ -636,13 +647,13 @@ export default function SurahReaderScreen() {
                             styles.verseNumberBadge,
                             {
                                 backgroundColor: isBookmarked
-                                    ? PAPER.selectedLabel
-                                    : PAPER.label,
-                                borderColor: isBookmarked ? PAPER.accent : PAPER.line,
+                                    ? readerPaper.selectedLabel
+                                    : readerPaper.label,
+                                borderColor: isBookmarked ? readerPaper.accent : readerPaper.line,
                             },
                         ]}
                     >
-                        <Text style={[styles.verseNumberText, { color: PAPER.accent }]}>
+                        <Text style={[styles.verseNumberText, { color: readerPaper.accent }]}>
                             Verse {item.n}
                         </Text>
                     </View>
@@ -653,7 +664,7 @@ export default function SurahReaderScreen() {
                         <Ionicons
                             name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
                             size={18}
-                            color={isBookmarked ? PAPER.accent : PAPER.muted}
+                            color={isBookmarked ? readerPaper.accent : readerPaper.muted}
                         />
                     </TouchableOpacity>
                 </View>
@@ -666,7 +677,7 @@ export default function SurahReaderScreen() {
                                 fontFamily: urduFont,
                                 fontSize: Math.max(17, settings.fontSize * 0.75),
                                 lineHeight: Math.max(30, settings.fontSize * 1.35),
-                                color: paperTextColor(urduColor, PAPER.ink),
+                                color: paperTextColor(urduColor, readerPaper.ink),
                             },
                         ]}
                     >
@@ -676,7 +687,7 @@ export default function SurahReaderScreen() {
 
                 {settings.showEnglish && item.en ? (
                     <View style={styles.englishRow}>
-                        <Text style={[styles.englishText, { color: PAPER.muted }]}>
+                        <Text style={[styles.englishText, { color: readerPaper.muted }]}>
                             {item.en}
                         </Text>
                     </View>
@@ -690,13 +701,14 @@ export default function SurahReaderScreen() {
         return (
             <View style={styles.mushafAyahContainer}>
                 <RuledArabicText
+                    lineColor={readerPaper.line}
                     style={[
                         styles.mushafArabicText,
                         {
                             fontFamily: arabicFontFamily,
                             fontSize: settings.fontSize,
                             lineHeight: settings.fontSize * 2.2,
-                            color: paperTextColor(arabicColor, PAPER.ink),
+                            color: paperTextColor(arabicColor, readerPaper.ink),
                         },
                     ]}
                 >
@@ -706,7 +718,7 @@ export default function SurahReaderScreen() {
                         arabicFontSize={settings.fontSize}
                         size={Math.round(settings.fontSize * 0.95)}
                         fontFamily={arabicFontFamily}
-                        color={PAPER.accent}
+                        color={readerPaper.accent}
                     />
                 </RuledArabicText>
             </View>
@@ -720,7 +732,7 @@ export default function SurahReaderScreen() {
         return (
             <View>
                 <View style={{ paddingVertical: 10, alignItems: 'center' }}>
-                    <Text style={{ fontSize: 16, color: PAPER.accent, fontFamily: fonts.bold }}>
+                    <Text style={{ fontSize: 16, color: readerPaper.accent, fontFamily: fonts.bold }}>
                         {`${hdr.id}. ${isUrdu ? hdr.arabic : hdr.name}`}
                     </Text>
                 </View>
@@ -733,7 +745,7 @@ export default function SurahReaderScreen() {
                                     fontFamily: arabicFontFamily,
                                     fontSize: settings.fontSize,
                                     lineHeight: Math.round(settings.fontSize * 2.0),
-                                    color: paperTextColor(arabicColor, PAPER.accent),
+                                    color: paperTextColor(arabicColor, readerPaper.accent),
                                 },
                             ]}
                         >
@@ -769,7 +781,7 @@ export default function SurahReaderScreen() {
                                 }
                                 hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                             >
-                                <Text style={[styles.surahNavLinkText, { color: PAPER.accent }]} numberOfLines={1}>
+                                <Text style={[styles.surahNavLinkText, { color: readerPaper.accent }]} numberOfLines={1}>
                                     {`‹ Previous: Juz ${prevJuz.n}`}
                                 </Text>
                             </TouchableOpacity>
@@ -791,7 +803,7 @@ export default function SurahReaderScreen() {
                                 }
                                 hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                             >
-                                <Text style={[styles.surahNavLinkText, { color: PAPER.accent, textAlign: 'right' }]} numberOfLines={1}>
+                                <Text style={[styles.surahNavLinkText, { color: readerPaper.accent, textAlign: 'right' }]} numberOfLines={1}>
                                     {`Next: Juz ${nextJuz.n} ›`}
                                 </Text>
                             </TouchableOpacity>
@@ -818,7 +830,7 @@ export default function SurahReaderScreen() {
                             onPress={() => navigateToSurah(prevSurah.id)}
                             hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                         >
-                            <Text style={[styles.surahNavLinkText, { color: PAPER.accent }]} numberOfLines={1}>
+                            <Text style={[styles.surahNavLinkText, { color: readerPaper.accent }]} numberOfLines={1}>
                                 {`‹ Previous: ${prevSurah.name}`}
                             </Text>
                         </TouchableOpacity>
@@ -833,7 +845,7 @@ export default function SurahReaderScreen() {
                             onPress={() => navigateToSurah(nextSurah.id)}
                             hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                         >
-                            <Text style={[styles.surahNavLinkText, { color: PAPER.accent, textAlign: 'right' }]} numberOfLines={1}>
+                            <Text style={[styles.surahNavLinkText, { color: readerPaper.accent, textAlign: 'right' }]} numberOfLines={1}>
                                 {`Next: ${nextSurah.name} ›`}
                             </Text>
                         </TouchableOpacity>
@@ -848,13 +860,14 @@ export default function SurahReaderScreen() {
     const renderMushafBismillah = () => (
         <View style={styles.bismillahInlineContainer}>
             <RuledArabicText
+                lineColor={readerPaper.line}
                 style={[
                     styles.bismillahText,
                     {
                         fontFamily: arabicFontFamily,
                         fontSize: settings.fontSize,
                         lineHeight: Math.round(settings.fontSize * 2),
-                        color: paperTextColor(arabicColor, PAPER.accent),
+                        color: paperTextColor(arabicColor, readerPaper.accent),
                     },
                 ]}
             >
@@ -869,8 +882,8 @@ export default function SurahReaderScreen() {
             <View style={styles.mushafSeamlessContainer}>
                 {section && (
                     <>
-                        <View style={[styles.mushafSectionHeader, index > 0 && styles.mushafSectionHeaderInset]}>
-                            <Text style={{ fontSize: 16, color: PAPER.accent, fontFamily: fonts.bold }}>
+                        <View style={[styles.mushafSectionHeader, index > 0 && styles.mushafSectionHeaderInset, { borderColor: readerPaper.line }]}>
+                            <Text style={{ fontSize: 16, color: readerPaper.accent, fontFamily: fonts.bold }}>
                                 {`${section.surahId}. ${isUrdu ? section.surahArabic : section.surahName}`}
                             </Text>
                         </View>
@@ -878,20 +891,21 @@ export default function SurahReaderScreen() {
                     </>
                 )}
                 <RuledArabicText
+                    lineColor={readerPaper.line}
                     style={[
                         styles.continuousMushafText,
                         {
                             fontFamily: arabicFontFamily,
                             fontSize: settings.fontSize,
                             lineHeight: Math.round(settings.fontSize * 2),
-                            color: paperTextColor(arabicColor, PAPER.ink),
+                            color: paperTextColor(arabicColor, readerPaper.ink),
                         },
                     ]}
                 >
                     {block.ayahs.map(item => (
                         <React.Fragment key={item.n}>
                             <Text
-                                style={isVerseBookmarked(item.n) && { color: PAPER.accent, fontWeight: '400' }}
+                                style={isVerseBookmarked(item.n) && { color: readerPaper.accent, fontWeight: '400' }}
                                 onPress={() => handleToggleBookmark(item)}
                             >
                                 {item.ar}
@@ -901,7 +915,7 @@ export default function SurahReaderScreen() {
                                 arabicFontSize={settings.fontSize}
                                 size={Math.round(settings.fontSize * 0.95)}
                                 fontFamily={arabicFontFamily}
-                                color={PAPER.accent}
+                                color={readerPaper.accent}
                             />
                             {' '}
                         </React.Fragment>
@@ -913,7 +927,7 @@ export default function SurahReaderScreen() {
 
     if (!surah || !settingsReady) {
         return (
-            <View style={[styles.container, { backgroundColor: PAPER.background }]}>
+            <View style={[styles.container, { backgroundColor: readerPaper.background }]}>
                 <StatusBar style="light" />
                 <SafeAreaView style={{ backgroundColor: colors.primary }} edges={['top']}>
                     <View style={[styles.headerContainer, { backgroundColor: colors.primary }]}>
@@ -934,14 +948,14 @@ export default function SurahReaderScreen() {
                     </View>
                 </SafeAreaView>
                 <View style={styles.centerLoading}>
-                    <ActivityIndicator size="large" color={PAPER.accent} />
+                    <ActivityIndicator size="large" color={readerPaper.accent} />
                 </View>
             </View>
         );
     }
 
     return (
-        <View style={[styles.container, { backgroundColor: PAPER.background }]}>
+        <View style={[styles.container, { backgroundColor: readerPaper.background }]}>
             <StatusBar style="light" />
 
             {/* Top Navigation Bar in Consistent Forest-Green */}
@@ -1038,11 +1052,11 @@ export default function SurahReaderScreen() {
                     windowSize={5}
                     ListHeaderComponent={!juzSections ? (
                         <>
-                            <View style={styles.mushafSectionHeader}>
-                                <Text style={{ fontSize: 18, color: PAPER.accent, fontFamily: fonts.bold }}>
+                            <View style={[styles.mushafSectionHeader, { borderColor: readerPaper.line }]}>
+                                <Text style={{ fontSize: 18, color: readerPaper.accent, fontFamily: fonts.bold }}>
                                     {headerTitleText}
                                 </Text>
-                                <Text style={{ fontSize: 12, color: PAPER.muted, fontFamily: fonts.medium, marginTop: 2 }}>
+                                <Text style={{ fontSize: 12, color: readerPaper.muted, fontFamily: fonts.medium, marginTop: 2 }}>
                                     {headerSubtitleText}
                                 </Text>
                             </View>
@@ -1068,7 +1082,7 @@ export default function SurahReaderScreen() {
                                             fontFamily: arabicFontFamily,
                                             fontSize: settings.fontSize,
                                             lineHeight: Math.round(settings.fontSize * 2.0),
-                                            color: paperTextColor(arabicColor, PAPER.accent),
+                                            color: paperTextColor(arabicColor, readerPaper.accent),
                                         },
                                     ]}
                                 >

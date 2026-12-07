@@ -33,6 +33,7 @@
 - **Tasbih History:** A fifth control after Reset opens a local, user-scoped session history. Positive counts are saved when switching recitations, resetting, or starting the next round. History shows the recitation, date, count, and target, with a filter for each recitation. Existing counter behavior stays the same. Device verification is pending.
 - **Tasbih Preset Text:** Restored the six predefined Arabic recitation labels after finding broken encoding in their source strings. Saved current, recent, and history preset selections use the corrected text when loaded; custom recitations are unchanged. Expo Go verification is pending.
 - **Quran Tab Theme:** The Quran overview now restores the shared tab bar background, border, and safe-area spacing after search instead of clearing its tab style to the navigator's white default. Dark-mode device verification is pending.
+- **Azkar Walkthrough and Reading Theme:** The Tap to Count walkthrough now uses one user-scoped visit flag across Azkar categories, including earlier per-category visits. In dark mode, the Quran Surah/Juz reader uses a dark reading surface with light text and gold accents; Azkar recitation Arabic and daily Surah card text use readable theme colors. Saved custom Arabic and Urdu color choices remain in effect. Expo Go and device visual checks are pending.
 - **Support Contact:** Profile and the privacy policy show `mydeendiary.app@gmail.com` as the contact address.
 
 ## 4. Known Issues & Remaining Tasks (In Priority Order)
