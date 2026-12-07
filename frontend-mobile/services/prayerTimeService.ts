@@ -379,7 +379,15 @@ export async function calculateLivePrayerTimes(
 /**
  * Automatically schedule daily local prayer alerts according to user modes (Tone, Vibrate, Silent)
  */
-export async function scheduleDailyPrayerAlerts(userEmail?: string): Promise<void> {
+let prayerAlertScheduleQueue: Promise<void> = Promise.resolve();
+
+export function scheduleDailyPrayerAlerts(userEmail?: string): Promise<void> {
+    const next = prayerAlertScheduleQueue.then(() => scheduleDailyPrayerAlertsOnce(userEmail));
+    prayerAlertScheduleQueue = next.catch(() => {});
+    return next;
+}
+
+async function scheduleDailyPrayerAlertsOnce(userEmail?: string): Promise<void> {
     try {
         const { status } = await Notifications.getPermissionsAsync();
         if (status !== 'granted') {
@@ -388,15 +396,25 @@ export async function scheduleDailyPrayerAlerts(userEmail?: string): Promise<voi
 
         await setupPrayerNotificationChannels();
 
-        // 1. Cancel previous scheduled prayer alerts
+        // 1. Cancel every pending prayer alert, including orphaned duplicates from earlier runs.
         const rawOldIds = await AsyncStorage.getItem('prayer_alert_notification_ids');
+        const oldIds = new Set<string>();
         if (rawOldIds) {
             try {
                 const ids: string[] = JSON.parse(rawOldIds);
-                for (const id of ids) {
-                    await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+                if (Array.isArray(ids)) {
+                    ids.forEach((id) => oldIds.add(id));
                 }
             } catch {}
+        }
+        const pending = await Notifications.getAllScheduledNotificationsAsync();
+        for (const request of pending) {
+            const data = request.content.data;
+            const isPrayerAlert = typeof data?.scheduledFor === 'string' &&
+                ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(String(data?.prayerKey));
+            if (oldIds.has(request.identifier) || isPrayerAlert) {
+                await Notifications.cancelScheduledNotificationAsync(request.identifier);
+            }
         }
 
         // 2. Load per-prayer alert preferences (scoped per user)
@@ -442,7 +460,7 @@ export async function scheduleDailyPrayerAlerts(userEmail?: string): Promise<voi
 
             const notifId = await Notifications.scheduleNotificationAsync({
                 content: {
-                    title: isAdhan ? `Adhan: ${item.name} Prayer Time` : `${item.name} Prayer Time`,
+                    title: `${item.name} Prayer Time`,
                     body: `It is now time for ${item.name} Salah in ${locationName} (${timeStr}).`,
                     sound: isSilent ? false : (isAdhan ? 'adhan.wav' : true),
                     priority: isSilent
