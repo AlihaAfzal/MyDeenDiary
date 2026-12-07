@@ -159,7 +159,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
     const [userEmail, setUserEmail] = useState<string>('');
     const [count, setCount] = useState<number>(0);
-    const [target, setTarget] = useState<number | null>(33); // null means Unlimited (Ø§Ù† Ú¯Ù†Øª)
+    const [target, setTarget] = useState<number | null>(33); // null means Unlimited
     const [completedRounds, setCompletedRounds] = useState<number>(0);
 
     // Current Recitation
@@ -335,12 +335,12 @@ export default function TasbeehScreen({ navigation }: any) {
         }
 
         Alert.alert(
-            isUrdu ? 'Ø´Ù…Ø§Ø± ØµÙØ± Ú©Ø±ÛŒÚº' : 'Reset Counter',
-            isUrdu ? 'Ú©ÛŒØ§ Ø¢Ù¾ ÙˆØ§Ù‚Ø¹ÛŒ Ù…ÙˆØ¬ÙˆØ¯Û Ø´Ù…Ø§Ø± Ú©Ùˆ 0 Ú©Ø±Ù†Ø§ Ú†Ø§ÛØªÛ’ ÛÛŒÚºØŸ' : 'Are you sure you want to reset current count to 0?',
+            isUrdu ? 'شمار صفر کریں' : 'Reset Counter',
+            isUrdu ? 'کیا آپ واقعی موجودہ شمار کو 0 کرنا چاہتے ہیں؟' : 'Are you sure you want to reset current count to 0?',
             [
-                { text: isUrdu ? 'Ù…Ù†Ø³ÙˆØ®' : 'Cancel', style: 'cancel' },
+                { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
                 {
-                    text: isUrdu ? 'ØµÙØ± Ú©Ø±ÛŒÚº' : 'Reset',
+                    text: isUrdu ? 'صفر کریں' : 'Reset',
                     style: 'destructive',
                     onPress: () => {
                         if (hapticsEnabled) {
@@ -432,7 +432,7 @@ export default function TasbeehScreen({ navigation }: any) {
         const urClean = customZikrUrInput.trim() || enClean;
 
         if (!enClean) {
-            Alert.alert(isUrdu ? 'Ù†Ø§Ù… Ø¯Ø±Ú©Ø§Ø± ÛÛ’' : 'Input Required', isUrdu ? 'Ø¨Ø±Ø§Û Ú©Ø±Ù… Ø°Ú©Ø± Ú©Ø§ Ù†Ø§Ù… Ø¯Ø±Ø¬ Ú©Ø±ÛŒÚºÛ”' : 'Please enter the recitation name.');
+            Alert.alert(isUrdu ? 'نام درکار ہے' : 'Input Required', isUrdu ? 'براہ کرم ذکر کا نام درج کریں۔' : 'Please enter the recitation name.');
             return;
         }
 
@@ -462,7 +462,7 @@ export default function TasbeehScreen({ navigation }: any) {
     const handleApplyCustomTarget = () => {
         const parsed = parseInt(customTargetInput.trim(), 10);
         if (isNaN(parsed) || parsed <= 0) {
-            Alert.alert(isUrdu ? 'ØºÙ„Ø· ÛØ¯Ù' : 'Invalid Target', isUrdu ? 'Ø¨Ø±Ø§Û Ú©Ø±Ù… Ø¯Ø±Ø³Øª Ù…Ø«Ø¨Øª Ø¹Ø¯Ø¯ Ø¯Ø±Ø¬ Ú©Ø±ÛŒÚºÛ”' : 'Please enter a valid positive number.');
+            Alert.alert(isUrdu ? 'غلط ہدف' : 'Invalid Target', isUrdu ? 'براہ کرم درست مثبت عدد درج کریں۔' : 'Please enter a valid positive number.');
             return;
         }
         setCustomTargetInput('');
@@ -504,7 +504,7 @@ export default function TasbeehScreen({ navigation }: any) {
                         ]}
                         numberOfLines={1}
                     >
-                        {isUrdu ? 'ØªØ³Ø¨ÛŒØ­ Ú©Ø§Ø¤Ù†Ù¹Ø±' : 'Tasbih Counter'}
+                        {isUrdu ? 'تسبیح کاؤنٹر' : 'Tasbih Counter'}
                     </Text>
 
                     <TouchableOpacity
@@ -556,12 +556,12 @@ export default function TasbeehScreen({ navigation }: any) {
                         <View style={styles.zikrHeroTopRow}>
                             <View style={[styles.zikrTagBadge, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#EBF6F0' }]}>
                                 <Text style={[styles.zikrTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
-                                    {isUrdu ? 'Ù…ÙˆØ¬ÙˆØ¯Û Ø°Ú©Ø±' : 'CURRENT ZIKR'}
+                                    {isUrdu ? 'موجودہ ذکر' : 'CURRENT ZIKR'}
                                 </Text>
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                                 <Text style={{ fontSize: 12, color: colors.primary, fontFamily: fonts.semiBold }}>
-                                    {isUrdu ? 'ØªØ¨Ø¯ÛŒÙ„ Ú©Ø±ÛŒÚº' : 'Change'}
+                                    {isUrdu ? 'تبدیل کریں' : 'Change'}
                                 </Text>
                                 <Ionicons name="chevron-down" size={14} color={colors.primary} />
                             </View>
@@ -704,17 +704,17 @@ export default function TasbeehScreen({ navigation }: any) {
                             >
                                 {isTargetReached
                                     ? isUrdu
-                                        ? 'Ù…Ø§Ø´Ø§Ø¡Ø§Ù„Ù„Û! ÛØ¯Ù Ù…Ú©Ù…Ù„'
+                                        ? 'ماشاءاللہ! ہدف مکمل'
                                         : 'Target complete'
                                     : isUrdu
-                                    ? 'Ø´Ù…Ø§Ø± Ú©Ø±Ù†Û’ Ú©ÛŒÙ„Ø¦Û’ Ø¯Ø¨Ø§Ø¦ÛŒÚº'
+                                    ? 'شمار کرنے کیلئے دبائیں'
                                     : 'Tap to count'}
                             </Text>
 
                             <Text style={[styles.dialTarget, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
                                 {target === null
-                                    ? (isUrdu ? 'Ø¨ØºÛŒØ± ÛØ¯Ù' : 'No target')
-                                    : (isUrdu ? `ÛØ¯Ù ${target} Â· Ú†Ú©Ø± ${completedRounds + 1}` : `Target ${target} Â· Round ${completedRounds + 1}`)}
+                                    ? (isUrdu ? 'بغیر ہدف' : 'No target')
+                                    : (isUrdu ? `ہدف ${target} · چکر ${completedRounds + 1}` : `Target ${target} · Round ${completedRounds + 1}`)}
                             </Text>
                         </View>
                     </TouchableOpacity>
@@ -730,7 +730,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <Ionicons name="refresh" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                         <Text style={[styles.nextRoundPillText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                            {isUrdu ? 'Ø§Ú¯Ù„Ø§ Ú†Ú©Ø± Ø´Ø±ÙˆØ¹ Ú©Ø±ÛŒÚº' : 'Start Next Round'}
+                            {isUrdu ? 'اگلا چکر شروع کریں' : 'Start Next Round'}
                         </Text>
                     </TouchableOpacity>
                 )}
@@ -750,7 +750,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <Ionicons name="flag-outline" size={19} color={colors.text} />
                         <Text style={[styles.controlLabel, { color: colors.text, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'ÛØ¯Ù' : 'Target'}
+                            {isUrdu ? 'ہدف' : 'Target'}
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -762,7 +762,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <Ionicons name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'} size={19} color={soundEnabled ? colors.primary : colors.secondaryText} />
                         <Text style={[styles.controlLabel, { color: soundEnabled ? colors.primary : colors.secondaryText, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'Ø¢ÙˆØ§Ø²' : 'Sound'}
+                            {isUrdu ? 'آواز' : 'Sound'}
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -774,7 +774,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <VibrationIcon size={19} color={hapticsEnabled ? colors.primary : colors.secondaryText} active={hapticsEnabled} />
                         <Text style={[styles.controlLabel, { color: hapticsEnabled ? colors.primary : colors.secondaryText, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'Ø§Ø±ØªØ¹Ø§Ø´' : 'Vibration'}
+                            {isUrdu ? 'ارتعاش' : 'Vibration'}
                         </Text>
                     </TouchableOpacity>
                     <View style={[styles.controlsDivider, { backgroundColor: colors.borderLight }]} />
@@ -786,7 +786,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <Ionicons name="reload-outline" size={19} color={colors.secondaryText} />
                         <Text style={[styles.controlLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'Ø±ÛŒ Ø³ÛŒÙ¹' : 'Reset'}
+                            {isUrdu ? 'ری سیٹ' : 'Reset'}
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -796,7 +796,7 @@ export default function TasbeehScreen({ navigation }: any) {
                             setHistoryModalVisible(true);
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel="Tasbih history"
+                        accessibilityLabel={isUrdu ? 'تسبیح کی تاریخ' : 'Tasbih history'}
                         activeOpacity={0.75}
                     >
                         <Ionicons name="time-outline" size={19} color={colors.text} />
@@ -815,7 +815,7 @@ export default function TasbeehScreen({ navigation }: any) {
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                 <Ionicons name="options-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
                                 <Text style={[styles.modalBoxTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                    {isUrdu ? 'ÛØ¯Ù Ú©Ø§ Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ø±ÛŒÚº' : 'Select Target Count'}
+                                    {isUrdu ? 'ہدف کا انتخاب کریں' : 'Select Target Count'}
                                 </Text>
                             </View>
                             <TouchableOpacity onPress={() => setTargetModalVisible(false)} style={styles.modalCloseIconBtn}>
@@ -824,7 +824,7 @@ export default function TasbeehScreen({ navigation }: any) {
                         </View>
 
                         <Text style={[styles.modalInstructionText, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                            {isUrdu ? 'Ù…Ø·Ù„ÙˆØ¨Û ÛØ¯Ù Ù…Ù†ØªØ®Ø¨ Ú©Ø±ÛŒÚº ÛŒØ§ Ù„Ø§Ù…Ø­Ø¯ÙˆØ¯ Ø´Ù…Ø§Ø± Ú©Ø±ÛŒÚº:' : 'Choose a standard counter goal or switch to unlimited mode:'}
+                            {isUrdu ? 'مطلوبہ ہدف منتخب کریں یا لامحدود شمار کریں:' : 'Choose a standard counter goal or switch to unlimited mode:'}
                         </Text>
 
                         {/* Presets Grid */}
@@ -889,7 +889,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
                         {/* Custom Input */}
                         <Text style={[styles.customInputHeaderLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }]}>
-                            {isUrdu ? 'ÛŒØ§ Ù…Ø®ØµÙˆØµ ÛØ¯Ù Ø¯Ø±Ø¬ Ú©Ø±ÛŒÚº:' : 'Or enter custom amount:'}
+                            {isUrdu ? 'یا مخصوص ہدف درج کریں:' : 'Or enter custom amount:'}
                         </Text>
                         <View style={styles.customInputRow}>
                             <TextInput
@@ -902,7 +902,7 @@ export default function TasbeehScreen({ navigation }: any) {
                                         fontFamily: fonts.semiBold,
                                     },
                                 ]}
-                                placeholder="e.g. 500, 5000"
+                                placeholder={isUrdu ? 'مثلاً ۵۰۰ یا ۵۰۰۰' : 'e.g. 500, 5000'}
                                 placeholderTextColor={colors.textPlaceholder}
                                 keyboardType="numeric"
                                 value={customTargetInput}
@@ -914,7 +914,7 @@ export default function TasbeehScreen({ navigation }: any) {
                                 activeOpacity={0.8}
                             >
                                 <Text style={[styles.customApplyBtnText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                                    {isUrdu ? 'Ù„Ø§Ú¯Ùˆ Ú©Ø±ÛŒÚº' : 'Apply'}
+                                    {isUrdu ? 'لاگو کریں' : 'Apply'}
                                 </Text>
                             </TouchableOpacity>
                         </View>
@@ -930,7 +930,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     <View style={[styles.modalBoxLarge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <View style={[styles.modalHeader, { borderBottomColor: colors.borderLight }]}>
                             <Text style={[styles.modalBoxTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                {isUrdu ? 'Ø°Ú©Ø± Ù…Ù†ØªØ®Ø¨ Ú©Ø±ÛŒÚº' : 'Select Recitation (Zikr)'}
+                                {isUrdu ? 'ذکر منتخب کریں' : 'Select Recitation (Zikr)'}
                             </Text>
                             <TouchableOpacity onPress={() => setZikrModalVisible(false)} style={styles.modalCloseIconBtn}>
                                 <Ionicons name="close" size={22} color={colors.secondaryText} />
@@ -942,7 +942,7 @@ export default function TasbeehScreen({ navigation }: any) {
                             {recentZikrs.length > 0 && (
                                 <View style={styles.recentZikrsWrap}>
                                     <Text style={[styles.sectionMiniTitle, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                        {isUrdu ? 'Ø­Ø§Ù„ÛŒÛ ØªØ³Ø¨ÛŒØ­Ø§Øª:' : 'Recent Recitations:'}
+                                        {isUrdu ? 'حالیہ تسبیحات:' : 'Recent Recitations:'}
                                     </Text>
                                     <View style={styles.recentChipsRow}>
                                         {recentZikrs.map((item) => (
@@ -978,7 +978,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
                             {/* Pre-defined Zikr List */}
                             <Text style={[styles.sectionMiniTitle, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }]}>
-                                {isUrdu ? 'Ù…Ø³ØªÙ†Ø¯ Ø§Ø°Ú©Ø§Ø± Ú©ÛŒ ÙÛØ±Ø³Øª:' : 'Pre-defined Recitations:'}
+                                {isUrdu ? 'مستند اذکار کی فہرست:' : 'Pre-defined Recitations:'}
                             </Text>
                             <View style={styles.presetZikrList}>
                                 {DEFAULT_PRESET_ZIKR.map((item) => {
@@ -1067,7 +1067,7 @@ export default function TasbeehScreen({ navigation }: any) {
                                                 {isUrdu ? entry.zikr.ur : entry.zikr.en}
                                             </Text>
                                             <Text style={{ color: colors.secondaryText, fontFamily: fonts.regular, fontSize: 12, marginTop: 4 }}>
-                                                {new Date(entry.completedAt).toLocaleString()}
+                                                {new Date(entry.completedAt).toLocaleString(isUrdu ? 'ur-PK' : 'en-US')}
                                             </Text>
                                         </View>
                                         <Text style={{ color: colors.primary, fontFamily: fonts.bold, fontSize: 19 }}>
@@ -1164,7 +1164,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
                         <View style={[styles.celebrationCountPill, { backgroundColor: colors.background, borderColor: colors.border }]}>
                             <Text style={[styles.celebrationCountText, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                {count} / {target} {isUrdu ? 'ØªØ³Ø¨ÛŒØ­Ø§Øª Ù…Ú©Ù…Ù„' : 'Recitations Completed'}
+                                {count} / {target} {isUrdu ? 'تسبیحات مکمل' : 'Recitations Completed'}
                             </Text>
                         </View>
 
