@@ -2698,7 +2698,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     infoBannerText: { textAlign: 'center', fontSize: 13 },
-    scroll: { paddingBottom: 16 },
+    scroll: { paddingBottom: 32 },
 
     sectionHeading: {
         fontSize: 12,
@@ -2749,9 +2749,8 @@ const styles = StyleSheet.create({
         paddingBottom: 14,
     },
     standaloneSection: {
-        marginTop: 20,
-        marginBottom: 6,
-        gap: 4,
+        marginTop: 16,
+        gap: 6,
     },
     standaloneButton: {
         minHeight: 48,
