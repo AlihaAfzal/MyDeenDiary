@@ -873,19 +873,18 @@ export default function TasbeehScreen({ navigation }: any) {
                             onPress={() => handleApplyTargetValue(null)}
                             activeOpacity={0.8}
                         >
-                            <Ionicons name="infinite" size={20} color={target === null ? colors.primary : colors.secondaryText} style={{ marginRight: 8 }} />
-                            <Text
-                                style={[
-                                    styles.unlimitedModeText,
-                                    {
-                                        color: target === null ? colors.primary : colors.text,
-                                        fontFamily: fonts.bold,
-                                        includeFontPadding: false,
-                                    },
-                                ]}
-                            >
-                                {isUrdu ? 'Ø§Ù† Ú¯Ù†Øª / Ù„Ø§Ù…Ø­Ø¯ÙˆØ¯ (Unlimited âˆž)' : 'Unlimited (Ø§Ù† Ú¯Ù†Øª / âˆž)'}
-                            </Text>
+                            <View style={[styles.unlimitedModeIcon, { backgroundColor: target === null ? colors.primary : colors.primaryLight }]}>
+                                <Ionicons name="infinite" size={21} color={target === null ? '#FFFFFF' : colors.primary} />
+                            </View>
+                            <View style={styles.unlimitedModeCopy}>
+                                <Text style={[styles.unlimitedModeText, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                    {isUrdu ? 'لامحدود' : 'Unlimited'}
+                                </Text>
+                                <Text style={[styles.unlimitedModeHint, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                    {isUrdu ? 'بغیر ہدف کے گنیں' : 'Count without a target'}
+                                </Text>
+                            </View>
+                            {target === null && <Ionicons name="checkmark-circle" size={20} color={colors.primary} />}
                         </TouchableOpacity>
 
                         {/* Custom Input */}
@@ -1399,15 +1398,26 @@ const styles = StyleSheet.create({
     unlimitedModeBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 12,
+        minHeight: 64,
+        paddingVertical: 10,
+        paddingHorizontal: 13,
+        gap: 12,
         borderRadius: 12,
         borderWidth: 1,
         marginBottom: 16,
     },
-    unlimitedModeText: {
-        fontSize: 13.5,
+    unlimitedModeIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
+    unlimitedModeCopy: { flex: 1 },
+    unlimitedModeText: {
+        fontSize: 14,
+    },
+    unlimitedModeHint: { fontSize: 11.5, marginTop: 2 },
     customInputHeaderLabel: {
         fontSize: 12,
         marginBottom: 8,
