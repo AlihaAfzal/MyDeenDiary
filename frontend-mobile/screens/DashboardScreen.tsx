@@ -761,7 +761,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                                 <Text style={[styles.heroUserName, { fontFamily: fonts.bold, includeFontPadding: false }]} numberOfLines={1}>
                                     {userName || t('believer')}
                                 </Text>
-                                <Text style={[styles.heroDateText, { color: colors.goldLight, fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
+                                <Text style={[styles.heroDateText, { color: '#F4E7BF', fontFamily: fonts.medium, includeFontPadding: false }, isUrdu && { fontSize: 13 }]}>
                                     {isUrdu
                                         ? `دن ${currentDay}/${daysInCurrentMonth} • ${formattedDate}`
                                         : `Day ${currentDay}/${daysInCurrentMonth} • ${formattedDate}`}
