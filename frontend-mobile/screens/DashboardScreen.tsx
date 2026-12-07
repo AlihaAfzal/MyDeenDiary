@@ -208,6 +208,7 @@ export default function DashboardScreen({ navigation, route }: any) {
         maghrib: false,
         isha: false,
     });
+    const [prayersReady, setPrayersReady] = useState(false);
     const [azkar, setAzkar] = useState<Record<string, boolean>>({ morning: false, evening: false });
     const [counter, setCounter] = useState(0);
     const [reflection, setReflection] = useState('');
@@ -332,6 +333,10 @@ export default function DashboardScreen({ navigation, route }: any) {
     const loadUserData = useCallback(async () => {
         const email = await AsyncStorage.getItem('userEmail');
         const emailKey = getEmailKey(email);
+        const todayPrayers = await loadTodayPrayers(email);
+        latestPrayersRef.current = todayPrayers;
+        setPrayers(todayPrayers);
+        setPrayersReady(true);
         const cachedName = await AsyncStorage.getItem('userName');
 
         setUserName(cachedName || (email ? email.split('@')[0] : 'Servant of Allah'));
@@ -380,11 +385,7 @@ export default function DashboardScreen({ navigation, route }: any) {
             setCustomHabits([]);
         }
 
-        // Load today's prayers and azkar from local storage immediately (strictly isolated per account)
-        const todayPrayers = await loadTodayPrayers(email);
-        latestPrayersRef.current = todayPrayers;
-        setPrayers(todayPrayers);
-
+        // Load today's azkar from local storage (strictly isolated per account)
         const todayAzkar = await loadTodayAzkar(email);
         setAzkar(todayAzkar);
 
@@ -929,6 +930,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                                         <TouchableOpacity
                                             style={styles.prayerTileCheckboxTouch}
                                             onPress={() => togglePrayer(key)}
+                                            disabled={!prayersReady}
                                             activeOpacity={0.7}
                                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                         >
@@ -936,13 +938,15 @@ export default function DashboardScreen({ navigation, route }: any) {
                                                 style={[
                                                     styles.prayerTileCheckbox,
                                                     {
-                                                        borderColor: colors.primary,
+                                                        borderColor: prayersReady ? colors.primary : colors.border,
                                                         backgroundColor: colors.surface,
                                                     },
                                                     isChecked && { backgroundColor: colors.primary },
                                                 ]}
                                             >
-                                                {isChecked && (
+                                                {!prayersReady ? (
+                                                    <ActivityIndicator size="small" color={colors.primary} />
+                                                ) : isChecked && (
                                                     <Ionicons name="checkmark" size={13} color="#FFFFFF" />
                                                 )}
                                             </View>
