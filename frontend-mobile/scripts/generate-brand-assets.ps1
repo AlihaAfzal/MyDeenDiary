@@ -5,24 +5,36 @@ $green = [System.Drawing.ColorTranslator]::FromHtml('#0D523F')
 $gold = [System.Drawing.ColorTranslator]::FromHtml('#E8BE60')
 $ivory = [System.Drawing.ColorTranslator]::FromHtml('#F7F5EE')
 
-function New-BookPath([bool]$outer) {
+function New-BookPath([string]$part) {
     $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
-    if ($outer) {
-        $path.AddBezier(179, 378, 155, 407, 136, 451, 115, 483)
-        $path.AddBezier(115, 483, 224, 526, 385, 575, 452, 610)
-        $path.AddBezier(452, 610, 472, 658, 552, 658, 572, 610)
-        $path.AddBezier(572, 610, 639, 575, 800, 526, 909, 483)
-        $path.AddBezier(909, 483, 888, 451, 869, 407, 845, 378)
-    } else {
-        $path.AddBezier(512, 475, 451, 405, 349, 382, 254, 376)
-        $path.AddBezier(254, 376, 222, 415, 190, 460, 172, 483)
-        $path.AddBezier(172, 483, 294, 502, 432, 550, 512, 606)
-        $path.StartFigure()
-        $path.AddBezier(512, 475, 573, 405, 675, 382, 770, 376)
-        $path.AddBezier(770, 376, 802, 415, 834, 460, 852, 483)
-        $path.AddBezier(852, 483, 730, 502, 592, 550, 512, 606)
-        $path.StartFigure()
-        $path.AddLine(512, 475, 512, 606)
+    if ($part -eq 'outer') {
+        $path.AddLine(319, 427, 280, 414)
+        $path.AddLine(280, 414, 174, 533)
+        $path.AddBezier(174, 533, 267, 576, 416, 640, 491, 659)
+        $path.AddBezier(491, 659, 504, 666, 520, 666, 533, 659)
+        $path.AddBezier(533, 659, 608, 640, 757, 576, 850, 533)
+        $path.AddLine(850, 533, 744, 414)
+        $path.AddLine(744, 414, 705, 427)
+    } elseif ($part -eq 'left-stand') {
+        $path.AddLine(174, 533, 482, 699)
+        $path.AddLine(482, 699, 286, 799)
+        $path.AddLine(286, 799, 346, 799)
+        $path.AddLine(346, 799, 512, 721)
+    } elseif ($part -eq 'right-stand') {
+        $path.AddLine(850, 533, 542, 699)
+        $path.AddLine(542, 699, 738, 799)
+        $path.AddLine(738, 799, 678, 799)
+        $path.AddLine(678, 799, 512, 721)
+    } elseif ($part -eq 'left-page') {
+        $path.AddBezier(512, 497, 469, 445, 388, 412, 325, 401)
+        $path.AddLine(325, 401, 234, 527)
+        $path.AddBezier(234, 527, 340, 550, 453, 595, 512, 649)
+        $path.AddLine(512, 649, 512, 497)
+    } elseif ($part -eq 'right-page') {
+        $path.AddBezier(512, 497, 555, 445, 636, 412, 699, 401)
+        $path.AddLine(699, 401, 790, 527)
+        $path.AddBezier(790, 527, 684, 550, 571, 595, 512, 649)
+        $path.AddLine(512, 649, 512, 497)
     }
     return $path
 }
@@ -38,21 +50,24 @@ function Write-BrandPng([string]$filename, [int]$size, [bool]$solidBackground, [
     $ratio = $size / 1024.0
     $graphics.TranslateTransform([float]($size / 2), [float]($size / 2))
     $graphics.ScaleTransform([float]($ratio * $scale), [float]($ratio * $scale))
-    $graphics.TranslateTransform(-512, -512)
-    $outerPen = [System.Drawing.Pen]::new($ivory, 24)
-    $innerPen = [System.Drawing.Pen]::new($(if ($whiteOnly) { $ivory } else { $gold }), 23)
+    $graphics.TranslateTransform(-512, -600)
+    $outerPen = [System.Drawing.Pen]::new($ivory, 27)
+    $innerPen = [System.Drawing.Pen]::new($(if ($whiteOnly) { $ivory } else { $gold }), 27)
     foreach ($pen in @($outerPen, $innerPen)) {
         $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
         $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
         $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
     }
-    $outerPath = New-BookPath $true
-    $innerPath = New-BookPath $false
-    $graphics.DrawPath($outerPen, $outerPath)
-    $graphics.DrawPath($innerPen, $innerPath)
+    $paths = @(
+        @{ Path = (New-BookPath 'left-stand'); Pen = $outerPen },
+        @{ Path = (New-BookPath 'right-stand'); Pen = $outerPen },
+        @{ Path = (New-BookPath 'outer'); Pen = $outerPen },
+        @{ Path = (New-BookPath 'left-page'); Pen = $innerPen },
+        @{ Path = (New-BookPath 'right-page'); Pen = $innerPen }
+    )
+    foreach ($item in $paths) { $graphics.DrawPath($item.Pen, $item.Path) }
     $bitmap.Save((Join-Path $assetRoot $filename), [System.Drawing.Imaging.ImageFormat]::Png)
-    $innerPath.Dispose()
-    $outerPath.Dispose()
+    foreach ($item in $paths) { $item.Path.Dispose() }
     $innerPen.Dispose()
     $outerPen.Dispose()
     $graphics.Dispose()
