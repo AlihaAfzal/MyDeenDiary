@@ -188,6 +188,7 @@ export default function NotificationScreen({ navigation }: any) {
                           subtitle: `Daily at ${displayTime}`,
                           hour: h24,
                           minute: m,
+                          ...(r.id === 'evening_azkar' ? { timeMode: 'fixed' as const } : {}),
                           notificationId: undefined,
                       }
                     : r
@@ -484,7 +485,9 @@ export default function NotificationScreen({ navigation }: any) {
                                             {r.title}
                                         </Text>
                                         <Text style={[styles.reminderSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                            {isUrdu ? 'روزانہ' : 'Daily at'} {formatClockTime(r.hour, r.minute)}
+                                            {r.id === 'evening_azkar' && r.timeMode === 'asr_offset'
+                                                ? (isUrdu ? 'عصر کے ۱۵ منٹ بعد' : '15 min after Asr')
+                                                : `${isUrdu ? 'روزانہ' : 'Daily at'} ${formatClockTime(r.hour, r.minute)}`}
                                         </Text>
                                     </View>
                                 </View>

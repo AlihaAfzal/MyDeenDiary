@@ -59,6 +59,7 @@ import {
     requestNotificationPermissions,
     registerNotificationReceivedListener,
     scheduleDailyCheckInReminder,
+    refreshDefaultEveningAzkarReminder,
 } from './services/notificationService';
 import TasbeehIcon from './components/TasbeehIcon';
 import QazaIcon from './components/QazaIcon';
@@ -279,8 +280,9 @@ export default function App() {
         if (fontsLoaded) {
             SplashScreen.hideAsync().catch(() => {});
         }
-        requestNotificationPermissions().then(() => {
+        requestNotificationPermissions().then((granted) => {
             scheduleDailyCheckInReminder().catch(() => {});
+            if (granted) refreshDefaultEveningAzkarReminder().catch(() => {});
         }).catch(() => {});
         const subscription = registerNotificationReceivedListener();
 

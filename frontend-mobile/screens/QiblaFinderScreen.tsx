@@ -23,6 +23,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
+import { refreshDefaultEveningAzkarReminder } from '../services/notificationService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const COMPASS_SIZE = Math.min(SCREEN_WIDTH - 64, 300);
@@ -312,11 +313,15 @@ export default function QiblaFinderScreen({ navigation }: any) {
             latitude: city.latitude,
             longitude: city.longitude,
         });
-        AsyncStorage.setItem('prayerCity', city.nameEn);
-        AsyncStorage.setItem('prayerLocationCity', city.nameEn);
-        AsyncStorage.setItem('autoLocation', 'false');
-        AsyncStorage.setItem('prayerAutoLocation', 'false');
-        scheduleDailyPrayerAlerts().catch(() => {});
+        void Promise.all([
+            AsyncStorage.setItem('prayerCity', city.nameEn),
+            AsyncStorage.setItem('prayerLocationCity', city.nameEn),
+            AsyncStorage.setItem('autoLocation', 'false'),
+            AsyncStorage.setItem('prayerAutoLocation', 'false'),
+        ]).then(async () => {
+            await scheduleDailyPrayerAlerts();
+            await refreshDefaultEveningAzkarReminder();
+        }).catch(() => {});
         setCityModalVisible(false);
     };
 

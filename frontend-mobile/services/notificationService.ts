@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { soundHapticService } from './soundHapticsService';
+import { PrayerTimes } from 'adhan';
 import {
     setupPrayerNotificationChannels,
     scheduleDailyPrayerAlerts,
@@ -14,6 +15,8 @@ import {
     PRAYER_CHANNEL_VIBRATE,
     PrayerNotificationAlertMode,
     PrayerKey,
+    getCalculationParameters,
+    resolveLocation,
 } from './prayerTimeService';
 
 export {
@@ -67,9 +70,11 @@ export interface ReminderSetting {
     enabled: boolean;
     type: 'preset' | 'custom';
     notificationId?: string;
+    notificationIds?: string[];
+    timeMode?: 'asr_offset' | 'fixed';
 }
 
-// Exactly 2 default presets: Morning Azkar (05:30 AM) & Evening Azkar (05:30 PM)
+// Morning Azkar stays fixed; Evening Azkar follows Asr by 15 minutes.
 export const DEFAULT_REMINDERS: ReminderSetting[] = [
     {
         id: 'morning_azkar',
@@ -83,11 +88,12 @@ export const DEFAULT_REMINDERS: ReminderSetting[] = [
     {
         id: 'evening_azkar',
         title: 'Evening Azkar',
-        subtitle: 'Daily at 05:30 PM',
+        subtitle: '15 minutes after Asr',
         hour: 17,
         minute: 30,
         enabled: true,
         type: 'preset',
+        timeMode: 'asr_offset',
     },
 ];
 
@@ -264,8 +270,16 @@ export async function loadReminderSettings(): Promise<ReminderSetting[]> {
             // Strictly purge deprecated Fajr and Maghrib reminders if present from legacy caches
             const filtered = parsed.filter(
                 (r) => r.id !== 'fajr_prayer' && r.id !== 'maghrib_prayer'
-            );
-            if (filtered.length !== parsed.length) {
+            ).map((reminder) => {
+                if (reminder.id !== 'evening_azkar' || reminder.timeMode) return reminder;
+                const isOriginalDefault = reminder.hour === 17 && reminder.minute === 30;
+                return {
+                    ...reminder,
+                    timeMode: isOriginalDefault ? 'asr_offset' as const : 'fixed' as const,
+                    subtitle: isOriginalDefault ? '15 minutes after Asr' : reminder.subtitle,
+                };
+            });
+            if (JSON.stringify(filtered) !== JSON.stringify(parsed)) {
                 await AsyncStorage.setItem('user_reminder_settings', JSON.stringify(filtered)).catch(() => {});
             }
             return filtered;
@@ -291,7 +305,78 @@ export async function cancelReminderNotification(notificationId?: string): Promi
     }
 }
 
-export async function syncScheduledNotifications(
+async function cancelEveningReminderSchedules(reminder: ReminderSetting): Promise<void> {
+    const pending = await Notifications.getAllScheduledNotificationsAsync();
+    for (const request of pending) {
+        if (request.content.data?.reminderId === reminder.id ||
+            reminder.notificationId === request.identifier ||
+            reminder.notificationIds?.includes(request.identifier)) {
+            await Notifications.cancelScheduledNotificationAsync(request.identifier);
+        }
+    }
+}
+
+async function scheduleAsrEveningReminders(
+    reminder: ReminderSetting,
+    reminderTitle: string,
+    soundEnabled: boolean
+): Promise<ReminderSetting> {
+    const { coords } = await resolveLocation();
+    const entries = await AsyncStorage.multiGet(['calcMethod', 'prayerCalcMethod', 'asrMethod', 'asrJuristicMethod']);
+    const preferences = Object.fromEntries(entries);
+    const params = getCalculationParameters(
+        preferences.calcMethod || preferences.prayerCalcMethod || 'karachi',
+        preferences.asrMethod || preferences.asrJuristicMethod || 'hanafi'
+    );
+    const now = new Date();
+    const notificationIds: string[] = [];
+
+    // Date triggers follow changing Asr times. Refresh the rolling window on each app start.
+    for (let dayOffset = 0; dayOffset < 30; dayOffset += 1) {
+        const day = new Date(now);
+        day.setHours(12, 0, 0, 0);
+        day.setDate(day.getDate() + dayOffset);
+        const time = new Date(new PrayerTimes(coords, day, params).asr.getTime() + 15 * 60_000);
+        if (time <= now) continue;
+
+        const id = await Notifications.scheduleNotificationAsync({
+            content: {
+                title: reminderTitle,
+                body: 'It is time for your daily Azkar. Take a moment to remember Allah.',
+                sound: soundEnabled,
+                priority: Notifications.AndroidNotificationPriority.MAX,
+                data: {
+                    reminderId: reminder.id,
+                    category: 'evening',
+                    title: reminderTitle,
+                    timestamp: Date.now(),
+                    channelId: REMINDER_CHANNEL_ID,
+                },
+            },
+            trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.DATE,
+                date: time,
+                channelId: REMINDER_CHANNEL_ID,
+            },
+        });
+        notificationIds.push(id);
+    }
+
+    return { ...reminder, notificationId: notificationIds[0], notificationIds };
+}
+
+let reminderScheduleQueue: Promise<ReminderSetting[]> = Promise.resolve([]);
+
+export function syncScheduledNotifications(
+    settings: ReminderSetting[],
+    onlyReminderId?: string
+): Promise<ReminderSetting[]> {
+    const next = reminderScheduleQueue.then(() => syncScheduledNotificationsOnce(settings, onlyReminderId));
+    reminderScheduleQueue = next.catch(() => settings);
+    return next;
+}
+
+async function syncScheduledNotificationsOnce(
     settings: ReminderSetting[],
     onlyReminderId?: string
 ): Promise<ReminderSetting[]> {
@@ -299,9 +384,13 @@ export async function syncScheduledNotifications(
         const selected = onlyReminderId ? settings.find(reminder => reminder.id === onlyReminderId) : undefined;
         if (onlyReminderId && !selected) return settings;
         if (selected && !selected.enabled) {
-            await cancelReminderNotification(selected.notificationId);
+            if (selected.id === 'evening_azkar') {
+                await cancelEveningReminderSchedules(selected);
+            } else {
+                await cancelReminderNotification(selected.notificationId);
+            }
             const updated = settings.map(reminder => reminder === selected
-                ? { ...reminder, notificationId: undefined }
+                ? { ...reminder, notificationId: undefined, notificationIds: undefined }
                 : reminder);
             await saveReminderSettings(updated);
             return updated;
@@ -313,7 +402,11 @@ export async function syncScheduledNotifications(
         const reminderSoundEnabled = await soundHapticService.getReminderSoundEnabled();
 
         if (selected) {
-            await cancelReminderNotification(selected.notificationId);
+            if (selected.id === 'evening_azkar') {
+                await cancelEveningReminderSchedules(selected);
+            } else {
+                await cancelReminderNotification(selected.notificationId);
+            }
         } else {
             await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
         }
@@ -330,6 +423,11 @@ export async function syncScheduledNotifications(
                 const reminderTitle = rem.title.toLowerCase().endsWith('reminder')
                     ? rem.title
                     : `${rem.title} Reminder`;
+
+                if (rem.id === 'evening_azkar' && rem.timeMode === 'asr_offset') {
+                    updatedSettings.push(await scheduleAsrEveningReminders(rem, reminderTitle, reminderSoundEnabled));
+                    continue;
+                }
 
                 const scheduledId = await Notifications.scheduleNotificationAsync({
                     content: {
@@ -356,11 +454,13 @@ export async function syncScheduledNotifications(
                 updatedSettings.push({
                     ...rem,
                     notificationId: scheduledId,
+                    notificationIds: undefined,
                 });
             } else {
                 updatedSettings.push({
                     ...rem,
                     notificationId: undefined,
+                    notificationIds: undefined,
                 });
             }
         }
@@ -401,6 +501,14 @@ export async function syncScheduledNotifications(
         return updatedSettings;
     } catch {
         return settings;
+    }
+}
+
+export async function refreshDefaultEveningAzkarReminder(): Promise<void> {
+    const settings = await loadReminderSettings();
+    const evening = settings.find(reminder => reminder.id === 'evening_azkar');
+    if (evening?.timeMode === 'asr_offset' && evening.enabled) {
+        await syncScheduledNotifications(settings, evening.id);
     }
 }
 
