@@ -29,6 +29,7 @@
 - **Azkar Arabic Font:** Azkar recitation text uses the shared Arabic font preference, whose default is the same Indo-Pak font as the Quran reader. Removed the stale Amiri fallback from its recitation text style.
 - **Arabic Text Size:** The shared Arabic text size now defaults to 24, matching the Quran reader. The Arabic font settings reset action restores 24. Saved user font sizes remain in effect.
 - **Azkar Display Defaults:** Transliteration and translation start hidden on Azkar recitation cards and remain available through the display option toggles. When shown, translation uses a light green treatment in both themes; references remain visible.
+- **Tasbih Recitation Entry:** The top-right plus opens a dedicated full-screen Add Recitation form, while Change opens only the selection list. English input and placeholder text use the app's shared English font; typed Arabic script uses the selected Arabic font. Existing save and counter selection behavior is preserved.
 - **Support Contact:** Profile and the privacy policy show `mydeendiary.app@gmail.com` as the contact address.
 
 ## 4. Known Issues & Remaining Tasks (In Priority Order)

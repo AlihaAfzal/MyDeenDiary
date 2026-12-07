@@ -38,12 +38,12 @@ export interface ZikrItem {
 }
 
 const DEFAULT_PRESET_ZIKR: ZikrItem[] = [
-    { id: 'subhanallah', en: 'SubhanAllah', ur: 'سُبْحَانَ اللَّهِ' },
-    { id: 'alhamdulillah', en: 'Alhamdulillah', ur: 'الْحَمْدُ لِلَّهِ' },
-    { id: 'allahuakbar', en: 'Allahu Akbar', ur: 'اللَّهُ أَكْبَرُ' },
-    { id: 'astaghfirullah', en: 'Astaghfirullah', ur: 'أَسْتَغْفِرُ اللَّهَ' },
-    { id: 'lailahaillallah', en: 'La ilaha illallah', ur: 'لَا إِلَٰهَ إِلَّا اللَّهُ' },
-    { id: 'durood', en: 'Durood Sharif', ur: 'اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ' },
+    { id: 'subhanallah', en: 'SubhanAllah', ur: 'Ø³ÙØ¨Ù’Ø­ÙŽØ§Ù†ÙŽ Ø§Ù„Ù„ÙŽÙ‘Ù‡Ù' },
+    { id: 'alhamdulillah', en: 'Alhamdulillah', ur: 'Ø§Ù„Ù’Ø­ÙŽÙ…Ù’Ø¯Ù Ù„ÙÙ„ÙŽÙ‘Ù‡Ù' },
+    { id: 'allahuakbar', en: 'Allahu Akbar', ur: 'Ø§Ù„Ù„ÙŽÙ‘Ù‡Ù Ø£ÙŽÙƒÙ’Ø¨ÙŽØ±Ù' },
+    { id: 'astaghfirullah', en: 'Astaghfirullah', ur: 'Ø£ÙŽØ³Ù’ØªÙŽØºÙ’ÙÙØ±Ù Ø§Ù„Ù„ÙŽÙ‘Ù‡ÙŽ' },
+    { id: 'lailahaillallah', en: 'La ilaha illallah', ur: 'Ù„ÙŽØ§ Ø¥ÙÙ„ÙŽÙ°Ù‡ÙŽ Ø¥ÙÙ„ÙŽÙ‘Ø§ Ø§Ù„Ù„ÙŽÙ‘Ù‡Ù' },
+    { id: 'durood', en: 'Durood Sharif', ur: 'Ø§Ù„Ù„ÙŽÙ‘Ù‡ÙÙ…ÙŽÙ‘ ØµÙŽÙ„ÙÙ‘ Ø¹ÙŽÙ„ÙŽÙ‰Ù° Ù…ÙØ­ÙŽÙ…ÙŽÙ‘Ø¯Ù' },
 ];
 
 /**
@@ -148,7 +148,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
     const [userEmail, setUserEmail] = useState<string>('');
     const [count, setCount] = useState<number>(0);
-    const [target, setTarget] = useState<number | null>(33); // null means Unlimited (ان گنت)
+    const [target, setTarget] = useState<number | null>(33); // null means Unlimited (Ø§Ù† Ú¯Ù†Øª)
     const [completedRounds, setCompletedRounds] = useState<number>(0);
 
     // Current Recitation
@@ -162,6 +162,7 @@ export default function TasbeehScreen({ navigation }: any) {
     // Modals
     const [targetModalVisible, setTargetModalVisible] = useState<boolean>(false);
     const [zikrModalVisible, setZikrModalVisible] = useState<boolean>(false);
+    const [customZikrModalVisible, setCustomZikrModalVisible] = useState<boolean>(false);
     const [celebrationVisible, setCelebrationVisible] = useState<boolean>(false);
 
     // Inputs inside modals
@@ -284,12 +285,12 @@ export default function TasbeehScreen({ navigation }: any) {
         }
 
         Alert.alert(
-            isUrdu ? 'شمار صفر کریں' : 'Reset Counter',
-            isUrdu ? 'کیا آپ واقعی موجودہ شمار کو 0 کرنا چاہتے ہیں؟' : 'Are you sure you want to reset current count to 0?',
+            isUrdu ? 'Ø´Ù…Ø§Ø± ØµÙØ± Ú©Ø±ÛŒÚº' : 'Reset Counter',
+            isUrdu ? 'Ú©ÛŒØ§ Ø¢Ù¾ ÙˆØ§Ù‚Ø¹ÛŒ Ù…ÙˆØ¬ÙˆØ¯Û Ø´Ù…Ø§Ø± Ú©Ùˆ 0 Ú©Ø±Ù†Ø§ Ú†Ø§ÛØªÛ’ ÛÛŒÚºØŸ' : 'Are you sure you want to reset current count to 0?',
             [
-                { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
+                { text: isUrdu ? 'Ù…Ù†Ø³ÙˆØ®' : 'Cancel', style: 'cancel' },
                 {
-                    text: isUrdu ? 'صفر کریں' : 'Reset',
+                    text: isUrdu ? 'ØµÙØ± Ú©Ø±ÛŒÚº' : 'Reset',
                     style: 'destructive',
                     onPress: () => {
                         if (hapticsEnabled) {
@@ -378,7 +379,7 @@ export default function TasbeehScreen({ navigation }: any) {
         const urClean = customZikrUrInput.trim() || enClean;
 
         if (!enClean) {
-            Alert.alert(isUrdu ? 'نام درکار ہے' : 'Input Required', isUrdu ? 'براہ کرم ذکر کا نام درج کریں۔' : 'Please enter the recitation name.');
+            Alert.alert(isUrdu ? 'Ù†Ø§Ù… Ø¯Ø±Ú©Ø§Ø± ÛÛ’' : 'Input Required', isUrdu ? 'Ø¨Ø±Ø§Û Ú©Ø±Ù… Ø°Ú©Ø± Ú©Ø§ Ù†Ø§Ù… Ø¯Ø±Ø¬ Ú©Ø±ÛŒÚºÛ”' : 'Please enter the recitation name.');
             return;
         }
 
@@ -391,6 +392,7 @@ export default function TasbeehScreen({ navigation }: any) {
         setCustomZikrEnInput('');
         setCustomZikrUrInput('');
         await handleSelectZikr(newZikr);
+        setCustomZikrModalVisible(false);
     };
 
     // Target Selection Handling
@@ -407,7 +409,7 @@ export default function TasbeehScreen({ navigation }: any) {
     const handleApplyCustomTarget = () => {
         const parsed = parseInt(customTargetInput.trim(), 10);
         if (isNaN(parsed) || parsed <= 0) {
-            Alert.alert(isUrdu ? 'غلط ہدف' : 'Invalid Target', isUrdu ? 'براہ کرم درست مثبت عدد درج کریں۔' : 'Please enter a valid positive number.');
+            Alert.alert(isUrdu ? 'ØºÙ„Ø· ÛØ¯Ù' : 'Invalid Target', isUrdu ? 'Ø¨Ø±Ø§Û Ú©Ø±Ù… Ø¯Ø±Ø³Øª Ù…Ø«Ø¨Øª Ø¹Ø¯Ø¯ Ø¯Ø±Ø¬ Ú©Ø±ÛŒÚºÛ”' : 'Please enter a valid positive number.');
             return;
         }
         setCustomTargetInput('');
@@ -449,7 +451,7 @@ export default function TasbeehScreen({ navigation }: any) {
                         ]}
                         numberOfLines={1}
                     >
-                        {isUrdu ? 'تسبیح کاؤنٹر' : 'Tasbih Counter'}
+                        {isUrdu ? 'ØªØ³Ø¨ÛŒØ­ Ú©Ø§Ø¤Ù†Ù¹Ø±' : 'Tasbih Counter'}
                     </Text>
 
                     <TouchableOpacity
@@ -460,7 +462,9 @@ export default function TasbeehScreen({ navigation }: any) {
                                     Vibration.vibrate(20);
                                 } catch {}
                             }
-                            setZikrModalVisible(true);
+                            setCustomZikrEnInput('');
+                            setCustomZikrUrInput('');
+                            setCustomZikrModalVisible(true);
                         }}
                         activeOpacity={0.7}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -499,12 +503,12 @@ export default function TasbeehScreen({ navigation }: any) {
                         <View style={styles.zikrHeroTopRow}>
                             <View style={[styles.zikrTagBadge, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#EBF6F0' }]}>
                                 <Text style={[styles.zikrTagText, { color: colors.primary, fontFamily: fonts.bold }]}>
-                                    {isUrdu ? 'موجودہ ذکر' : 'CURRENT ZIKR'}
+                                    {isUrdu ? 'Ù…ÙˆØ¬ÙˆØ¯Û Ø°Ú©Ø±' : 'CURRENT ZIKR'}
                                 </Text>
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                                 <Text style={{ fontSize: 12, color: colors.primary, fontFamily: fonts.semiBold }}>
-                                    {isUrdu ? 'تبدیل کریں' : 'Change'}
+                                    {isUrdu ? 'ØªØ¨Ø¯ÛŒÙ„ Ú©Ø±ÛŒÚº' : 'Change'}
                                 </Text>
                                 <Ionicons name="chevron-down" size={14} color={colors.primary} />
                             </View>
@@ -647,17 +651,17 @@ export default function TasbeehScreen({ navigation }: any) {
                             >
                                 {isTargetReached
                                     ? isUrdu
-                                        ? 'ماشاءاللہ! ہدف مکمل'
+                                        ? 'Ù…Ø§Ø´Ø§Ø¡Ø§Ù„Ù„Û! ÛØ¯Ù Ù…Ú©Ù…Ù„'
                                         : 'Target complete'
                                     : isUrdu
-                                    ? 'شمار کرنے کیلئے دبائیں'
+                                    ? 'Ø´Ù…Ø§Ø± Ú©Ø±Ù†Û’ Ú©ÛŒÙ„Ø¦Û’ Ø¯Ø¨Ø§Ø¦ÛŒÚº'
                                     : 'Tap to count'}
                             </Text>
 
                             <Text style={[styles.dialTarget, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
                                 {target === null
-                                    ? (isUrdu ? 'بغیر ہدف' : 'No target')
-                                    : (isUrdu ? `ہدف ${target} · چکر ${completedRounds + 1}` : `Target ${target} · Round ${completedRounds + 1}`)}
+                                    ? (isUrdu ? 'Ø¨ØºÛŒØ± ÛØ¯Ù' : 'No target')
+                                    : (isUrdu ? `ÛØ¯Ù ${target} Â· Ú†Ú©Ø± ${completedRounds + 1}` : `Target ${target} Â· Round ${completedRounds + 1}`)}
                             </Text>
                         </View>
                     </TouchableOpacity>
@@ -673,7 +677,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <Ionicons name="refresh" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                         <Text style={[styles.nextRoundPillText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                            {isUrdu ? 'اگلا چکر شروع کریں' : 'Start Next Round'}
+                            {isUrdu ? 'Ø§Ú¯Ù„Ø§ Ú†Ú©Ø± Ø´Ø±ÙˆØ¹ Ú©Ø±ÛŒÚº' : 'Start Next Round'}
                         </Text>
                     </TouchableOpacity>
                 )}
@@ -693,7 +697,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <Ionicons name="flag-outline" size={19} color={colors.text} />
                         <Text style={[styles.controlLabel, { color: colors.text, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'ہدف' : 'Target'}
+                            {isUrdu ? 'ÛØ¯Ù' : 'Target'}
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -705,7 +709,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <Ionicons name={soundEnabled ? 'volume-high-outline' : 'volume-mute-outline'} size={19} color={soundEnabled ? colors.primary : colors.secondaryText} />
                         <Text style={[styles.controlLabel, { color: soundEnabled ? colors.primary : colors.secondaryText, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'آواز' : 'Sound'}
+                            {isUrdu ? 'Ø¢ÙˆØ§Ø²' : 'Sound'}
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -717,7 +721,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <VibrationIcon size={19} color={hapticsEnabled ? colors.primary : colors.secondaryText} active={hapticsEnabled} />
                         <Text style={[styles.controlLabel, { color: hapticsEnabled ? colors.primary : colors.secondaryText, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'ارتعاش' : 'Vibration'}
+                            {isUrdu ? 'Ø§Ø±ØªØ¹Ø§Ø´' : 'Vibration'}
                         </Text>
                     </TouchableOpacity>
                     <View style={[styles.controlsDivider, { backgroundColor: colors.borderLight }]} />
@@ -729,7 +733,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     >
                         <Ionicons name="reload-outline" size={19} color={colors.secondaryText} />
                         <Text style={[styles.controlLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                            {isUrdu ? 'ری سیٹ' : 'Reset'}
+                            {isUrdu ? 'Ø±ÛŒ Ø³ÛŒÙ¹' : 'Reset'}
                         </Text>
                     </TouchableOpacity>
                 </View>
@@ -743,7 +747,7 @@ export default function TasbeehScreen({ navigation }: any) {
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                 <Ionicons name="options-outline" size={20} color={colors.primary} style={{ marginRight: 8 }} />
                                 <Text style={[styles.modalBoxTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                    {isUrdu ? 'ہدف کا انتخاب کریں' : 'Select Target Count'}
+                                    {isUrdu ? 'ÛØ¯Ù Ú©Ø§ Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ø±ÛŒÚº' : 'Select Target Count'}
                                 </Text>
                             </View>
                             <TouchableOpacity onPress={() => setTargetModalVisible(false)} style={styles.modalCloseIconBtn}>
@@ -752,7 +756,7 @@ export default function TasbeehScreen({ navigation }: any) {
                         </View>
 
                         <Text style={[styles.modalInstructionText, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                            {isUrdu ? 'مطلوبہ ہدف منتخب کریں یا لامحدود شمار کریں:' : 'Choose a standard counter goal or switch to unlimited mode:'}
+                            {isUrdu ? 'Ù…Ø·Ù„ÙˆØ¨Û ÛØ¯Ù Ù…Ù†ØªØ®Ø¨ Ú©Ø±ÛŒÚº ÛŒØ§ Ù„Ø§Ù…Ø­Ø¯ÙˆØ¯ Ø´Ù…Ø§Ø± Ú©Ø±ÛŒÚº:' : 'Choose a standard counter goal or switch to unlimited mode:'}
                         </Text>
 
                         {/* Presets Grid */}
@@ -812,13 +816,13 @@ export default function TasbeehScreen({ navigation }: any) {
                                     },
                                 ]}
                             >
-                                {isUrdu ? 'ان گنت / لامحدود (Unlimited ∞)' : 'Unlimited (ان گنت / ∞)'}
+                                {isUrdu ? 'Ø§Ù† Ú¯Ù†Øª / Ù„Ø§Ù…Ø­Ø¯ÙˆØ¯ (Unlimited âˆž)' : 'Unlimited (Ø§Ù† Ú¯Ù†Øª / âˆž)'}
                             </Text>
                         </TouchableOpacity>
 
                         {/* Custom Input */}
                         <Text style={[styles.customInputHeaderLabel, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }]}>
-                            {isUrdu ? 'یا مخصوص ہدف درج کریں:' : 'Or enter custom amount:'}
+                            {isUrdu ? 'ÛŒØ§ Ù…Ø®ØµÙˆØµ ÛØ¯Ù Ø¯Ø±Ø¬ Ú©Ø±ÛŒÚº:' : 'Or enter custom amount:'}
                         </Text>
                         <View style={styles.customInputRow}>
                             <TextInput
@@ -843,7 +847,7 @@ export default function TasbeehScreen({ navigation }: any) {
                                 activeOpacity={0.8}
                             >
                                 <Text style={[styles.customApplyBtnText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                                    {isUrdu ? 'لاگو کریں' : 'Apply'}
+                                    {isUrdu ? 'Ù„Ø§Ú¯Ùˆ Ú©Ø±ÛŒÚº' : 'Apply'}
                                 </Text>
                             </TouchableOpacity>
                         </View>
@@ -859,7 +863,7 @@ export default function TasbeehScreen({ navigation }: any) {
                     <View style={[styles.modalBoxLarge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <View style={[styles.modalHeader, { borderBottomColor: colors.borderLight }]}>
                             <Text style={[styles.modalBoxTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
-                                {isUrdu ? 'ذکر منتخب کریں' : 'Select Recitation (Zikr)'}
+                                {isUrdu ? 'Ø°Ú©Ø± Ù…Ù†ØªØ®Ø¨ Ú©Ø±ÛŒÚº' : 'Select Recitation (Zikr)'}
                             </Text>
                             <TouchableOpacity onPress={() => setZikrModalVisible(false)} style={styles.modalCloseIconBtn}>
                                 <Ionicons name="close" size={22} color={colors.secondaryText} />
@@ -871,7 +875,7 @@ export default function TasbeehScreen({ navigation }: any) {
                             {recentZikrs.length > 0 && (
                                 <View style={styles.recentZikrsWrap}>
                                     <Text style={[styles.sectionMiniTitle, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 21 }]}>
-                                        {isUrdu ? 'حالیہ تسبیحات:' : 'Recent Recitations:'}
+                                        {isUrdu ? 'Ø­Ø§Ù„ÛŒÛ ØªØ³Ø¨ÛŒØ­Ø§Øª:' : 'Recent Recitations:'}
                                     </Text>
                                     <View style={styles.recentChipsRow}>
                                         {recentZikrs.map((item) => (
@@ -907,7 +911,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
                             {/* Pre-defined Zikr List */}
                             <Text style={[styles.sectionMiniTitle, { color: colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false }]}>
-                                {isUrdu ? 'مستند اذکار کی فہرست:' : 'Pre-defined Recitations:'}
+                                {isUrdu ? 'Ù…Ø³ØªÙ†Ø¯ Ø§Ø°Ú©Ø§Ø± Ú©ÛŒ ÙÛØ±Ø³Øª:' : 'Pre-defined Recitations:'}
                             </Text>
                             <View style={styles.presetZikrList}>
                                 {DEFAULT_PRESET_ZIKR.map((item) => {
@@ -956,56 +960,62 @@ export default function TasbeehScreen({ navigation }: any) {
                                 })}
                             </View>
 
-                            {/* Custom Recitation Section */}
-                            <View style={[styles.customZikrBox, { backgroundColor: colors.background, borderColor: colors.borderLight }]}>
-                                <Text style={[styles.sectionMiniTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }]}>
-                                    {isUrdu ? 'نیا وظیفہ یا ذکر درج کریں:' : 'Custom Recitation:'}
-                                </Text>
-                                <TextInput
-                                    style={[
-                                        styles.customZikrInputField,
-                                        {
-                                            backgroundColor: colors.surface,
-                                            borderColor: colors.border,
-                                            color: colors.text,
-                                            fontFamily: fonts.medium,
-                                        },
-                                    ]}
-                                    placeholder={isUrdu ? 'ذکر کا نام (انگریزی / اردو)' : 'Recitation Name (e.g. Ya Hayyu Ya Qayyum)'}
-                                    placeholderTextColor={colors.textPlaceholder}
-                                    value={customZikrEnInput}
-                                    onChangeText={setCustomZikrEnInput}
-                                />
-                                <TextInput
-                                    style={[
-                                        styles.customZikrInputField,
-                                        {
-                                            backgroundColor: colors.surface,
-                                            borderColor: colors.border,
-                                            color: colors.text,
-                                            fontFamily: 'Amiri_700Bold',
-                                            textAlign: 'right',
-                                        },
-                                    ]}
-                                    placeholder={isUrdu ? 'عربی یا اردو تحریر (اختیاری)' : 'Arabic / Urdu Script (Optional)'}
-                                    placeholderTextColor={colors.textPlaceholder}
-                                    value={customZikrUrInput}
-                                    onChangeText={setCustomZikrUrInput}
-                                />
-                                <TouchableOpacity
-                                    style={[styles.saveCustomZikrBtn, { backgroundColor: colors.primary }]}
-                                    onPress={handleAddCustomZikr}
-                                    activeOpacity={0.8}
-                                >
-                                    <Ionicons name="add" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                                    <Text style={[styles.saveCustomZikrBtnText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                                        {isUrdu ? 'محفوظ کریں اور شروع کریں' : 'Save & Select'}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
                         </ScrollView>
                     </View>
                 </KeyboardAvoidingView>
+            </Modal>
+
+            <Modal visible={customZikrModalVisible} animationType="slide" onRequestClose={() => setCustomZikrModalVisible(false)}>
+                <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+                    <StatusBar style="light" />
+                    <View style={[styles.customZikrScreenHeader, { backgroundColor: colors.primary }]}>
+                        <TouchableOpacity onPress={() => setCustomZikrModalVisible(false)} style={styles.modalCloseIconBtn} accessibilityLabel={isUrdu ? 'واپس' : 'Back'}>
+                            <Ionicons name="arrow-back" size={23} color="#FFFFFF" />
+                        </TouchableOpacity>
+                        <Text style={[styles.customZikrScreenTitle, { fontFamily: fonts.bold }]}>
+                            {isUrdu ? 'نیا ذکر شامل کریں' : 'Add Recitation'}
+                        </Text>
+                        <View style={styles.modalCloseIconBtn} />
+                    </View>
+                    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                        <ScrollView contentContainerStyle={styles.customZikrScreenContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                            <Text style={[styles.modalInstructionText, { color: colors.secondaryText, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 }]}>
+                                {isUrdu ? 'اپنے ذکر کا نام درج کریں۔ عربی یا اردو متن اختیاری ہے۔' : 'Give your recitation a name. Arabic or Urdu text is optional.'}
+                            </Text>
+                            <Text style={[styles.customInputHeaderLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                {isUrdu ? 'ذکر کا نام' : 'Recitation name'}
+                            </Text>
+                            <TextInput
+                                style={[styles.customZikrInputField, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
+                                placeholder={isUrdu ? 'ذکر کا نام درج کریں' : 'e.g. Ya Hayyu Ya Qayyum'}
+                                placeholderTextColor={colors.textPlaceholder}
+                                value={customZikrEnInput}
+                                onChangeText={setCustomZikrEnInput}
+                            />
+                            <Text style={[styles.customInputHeaderLabel, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                {isUrdu ? 'عربی یا اردو متن (اختیاری)' : 'Arabic or Urdu text (optional)'}
+                            </Text>
+                            <TextInput
+                                style={[styles.customZikrInputField, {
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                    color: colors.text,
+                                    fontFamily: /[\u0600-\u06FF]/.test(customZikrUrInput) ? getArabicStyle().fontFamily : fonts.medium,
+                                    textAlign: isUrdu || /[\u0600-\u06FF]/.test(customZikrUrInput) ? 'right' : 'left',
+                                }]}
+                                placeholder={isUrdu ? 'عربی یا اردو متن درج کریں' : 'Add Arabic or Urdu script'}
+                                placeholderTextColor={colors.textPlaceholder}
+                                value={customZikrUrInput}
+                                onChangeText={setCustomZikrUrInput}
+                            />
+                            <TouchableOpacity style={[styles.saveCustomZikrBtn, { backgroundColor: colors.primary }]} onPress={handleAddCustomZikr} activeOpacity={0.8}>
+                                <Text style={[styles.saveCustomZikrBtnText, { fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'محفوظ کریں اور شروع کریں' : 'Save and select'}
+                                </Text>
+                            </TouchableOpacity>
+                        </ScrollView>
+                    </KeyboardAvoidingView>
+                </SafeAreaView>
             </Modal>
 
             {/* =========================================================================
@@ -1028,7 +1038,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
                         <View style={[styles.celebrationCountPill, { backgroundColor: colors.background, borderColor: colors.border }]}>
                             <Text style={[styles.celebrationCountText, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                {count} / {target} {isUrdu ? 'تسبیحات مکمل' : 'Recitations Completed'}
+                                {count} / {target} {isUrdu ? 'ØªØ³Ø¨ÛŒØ­Ø§Øª Ù…Ú©Ù…Ù„' : 'Recitations Completed'}
                             </Text>
                         </View>
 
@@ -1339,10 +1349,24 @@ const styles = StyleSheet.create({
     zikrListItemEn: {
         fontSize: 13,
     },
-    customZikrBox: {
-        borderRadius: 14,
-        padding: 14,
-        borderWidth: 1,
+    customZikrScreen: {
+        flex: 1,
+    },
+    customZikrScreenHeader: {
+        minHeight: 58,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+    },
+    customZikrScreenTitle: {
+        color: '#FFFFFF',
+        fontSize: 18,
+    },
+    customZikrScreenContent: {
+        paddingHorizontal: 24,
+        paddingTop: 28,
+        paddingBottom: 40,
     },
     customZikrInputField: {
         height: 46,
