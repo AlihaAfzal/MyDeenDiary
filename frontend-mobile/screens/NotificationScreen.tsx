@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
     View,
     Text,
@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import ClockTimePicker, { createClockTime, formatClockTime, parseClockTime } from '../components/ClockTimePicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { savePrayerPromptProgress } from '../services/trackingService';
@@ -63,6 +64,14 @@ export default function NotificationScreen({ navigation }: any) {
             sub.remove();
         };
     }, []);
+
+    useFocusEffect(useCallback(() => {
+        let active = true;
+        loadReminderSettings().then(saved => {
+            if (active) setReminders(saved);
+        });
+        return () => { active = false; };
+    }, []));
 
     const initData = async () => {
         const email = (await AsyncStorage.getItem('userEmail')) || '';
@@ -138,7 +147,7 @@ export default function NotificationScreen({ navigation }: any) {
         soundHapticService.triggerFeedback();
         const updated = reminders.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r));
         setReminders(updated);
-        const synced = await syncScheduledNotifications(updated);
+        const synced = await syncScheduledNotifications(updated, id);
         setReminders(synced);
     };
 
@@ -207,7 +216,7 @@ export default function NotificationScreen({ navigation }: any) {
         }
 
         setReminders(updated);
-        const synced = await syncScheduledNotifications(updated);
+        const synced = await syncScheduledNotifications(updated, editingReminderId || undefined);
         setReminders(synced);
 
         setModalVisible(false);

@@ -305,7 +305,7 @@ export async function cancelReminderNotification(notificationId?: string): Promi
     }
 }
 
-async function cancelEveningReminderSchedules(reminder: ReminderSetting): Promise<void> {
+async function cancelReminderSchedules(reminder: ReminderSetting): Promise<void> {
     const pending = await Notifications.getAllScheduledNotificationsAsync();
     for (const request of pending) {
         if (request.content.data?.reminderId === reminder.id ||
@@ -384,11 +384,7 @@ async function syncScheduledNotificationsOnce(
         const selected = onlyReminderId ? settings.find(reminder => reminder.id === onlyReminderId) : undefined;
         if (onlyReminderId && !selected) return settings;
         if (selected && !selected.enabled) {
-            if (selected.id === 'evening_azkar') {
-                await cancelEveningReminderSchedules(selected);
-            } else {
-                await cancelReminderNotification(selected.notificationId);
-            }
+            await cancelReminderSchedules(selected);
             const updated = settings.map(reminder => reminder === selected
                 ? { ...reminder, notificationId: undefined, notificationIds: undefined }
                 : reminder);
@@ -396,17 +392,14 @@ async function syncScheduledNotificationsOnce(
             return updated;
         }
 
+        await saveReminderSettings(settings);
         const hasPermission = await requestNotificationPermissions();
         if (!hasPermission) return settings;
 
         const reminderSoundEnabled = await soundHapticService.getReminderSoundEnabled();
 
         if (selected) {
-            if (selected.id === 'evening_azkar') {
-                await cancelEveningReminderSchedules(selected);
-            } else {
-                await cancelReminderNotification(selected.notificationId);
-            }
+            await cancelReminderSchedules(selected);
         } else {
             await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
         }
@@ -509,6 +502,15 @@ export async function refreshDefaultEveningAzkarReminder(): Promise<void> {
     const evening = settings.find(reminder => reminder.id === 'evening_azkar');
     if (evening?.timeMode === 'asr_offset' && evening.enabled) {
         await syncScheduledNotifications(settings, evening.id);
+    }
+}
+
+export async function refreshAzkarReminders(): Promise<void> {
+    let settings = await loadReminderSettings();
+    for (const id of ['morning_azkar', 'evening_azkar']) {
+        if (settings.some(reminder => reminder.id === id)) {
+            settings = await syncScheduledNotifications(settings, id);
+        }
     }
 }
 

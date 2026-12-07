@@ -59,7 +59,7 @@ import {
     requestNotificationPermissions,
     registerNotificationReceivedListener,
     scheduleDailyCheckInReminder,
-    refreshDefaultEveningAzkarReminder,
+    refreshAzkarReminders,
 } from './services/notificationService';
 import TasbeehIcon from './components/TasbeehIcon';
 import QazaIcon from './components/QazaIcon';
@@ -282,7 +282,7 @@ export default function App() {
         }
         requestNotificationPermissions().then((granted) => {
             scheduleDailyCheckInReminder().catch(() => {});
-            if (granted) refreshDefaultEveningAzkarReminder().catch(() => {});
+            if (granted) refreshAzkarReminders().catch(() => {});
         }).catch(() => {});
         const subscription = registerNotificationReceivedListener();
 
