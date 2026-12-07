@@ -23,7 +23,9 @@ export default function SignUpScreen({ navigation }: any) {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
@@ -58,6 +60,12 @@ export default function SignUpScreen({ navigation }: any) {
         if (!isValidPassword(cleanPassword)) {
             Alert.alert('Required', PASSWORD_LENGTH_MESSAGE);
             setErrorMessage(PASSWORD_LENGTH_MESSAGE);
+            return;
+        }
+
+        if (confirmPassword !== cleanPassword) {
+            Alert.alert('Passwords Do Not Match', 'Enter the same password in both fields.');
+            setErrorMessage('Passwords do not match.');
             return;
         }
 
@@ -138,6 +146,8 @@ export default function SignUpScreen({ navigation }: any) {
     return (
         <KeyboardAvoidingView style={styles.fullBackground} behavior="padding">
             <StatusBar style="dark" />
+            <View pointerEvents="none" style={styles.ambientTop} />
+            <View pointerEvents="none" style={styles.ambientBottom} />
             <SafeAreaView style={styles.container}>
                 <ScrollView
                     style={styles.scrollView}
@@ -203,6 +213,31 @@ export default function SignUpScreen({ navigation }: any) {
                             </TouchableOpacity>
                         </View>
 
+                        <Text style={styles.label}>Confirm Password</Text>
+                        <View style={styles.passwordContainer}>
+                            <TextInput
+                                style={styles.passwordInput}
+                                placeholder="Re-enter your password"
+                                placeholderTextColor={COLORS.textPlaceholder}
+                                secureTextEntry={!showConfirmPassword}
+                                value={confirmPassword}
+                                onChangeText={setConfirmPassword}
+                                maxLength={PASSWORD_MAX_LENGTH}
+                            />
+                            <TouchableOpacity
+                                style={styles.eyeBtn}
+                                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                                activeOpacity={0.7}
+                                accessibilityLabel={showConfirmPassword ? 'Hide confirmed password' : 'Show confirmed password'}
+                            >
+                                <Ionicons
+                                    name={showConfirmPassword ? 'eye-outline' : 'eye-off-outline'}
+                                    size={20}
+                                    color={COLORS.textPlaceholder}
+                                />
+                            </TouchableOpacity>
+                        </View>
+
                         <TouchableOpacity
                             style={styles.primaryBtn}
                             onPress={handleSignup}
@@ -233,6 +268,24 @@ const styles = StyleSheet.create({
     fullBackground: {
         flex: 1,
         backgroundColor: COLORS.background,
+    },
+    ambientTop: {
+        position: 'absolute',
+        width: 300,
+        height: 300,
+        borderRadius: 150,
+        top: -145,
+        right: -120,
+        backgroundColor: 'rgba(13, 92, 58, 0.06)',
+    },
+    ambientBottom: {
+        position: 'absolute',
+        width: 250,
+        height: 250,
+        borderRadius: 125,
+        bottom: -120,
+        left: -105,
+        backgroundColor: 'rgba(232, 190, 96, 0.10)',
     },
     container: {
         flex: 1,
@@ -341,15 +394,21 @@ const styles = StyleSheet.create({
     },
     primaryBtn: {
         backgroundColor: COLORS.primary,
-        paddingVertical: 14,
-        borderRadius: 10,
+        height: 52,
+        borderRadius: 26,
         alignItems: 'center',
+        justifyContent: 'center',
+        shadowColor: '#0D5C3A',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.22,
+        shadowRadius: 8,
+        elevation: 4,
     },
     primaryBtnText: {
         fontFamily: FONTS.bold,
         color: COLORS.card,
-        fontSize: 15,
-        letterSpacing: 0.3,
+        fontSize: 16,
+        includeFontPadding: false,
     },
     footerRow: {
         flexDirection: 'row',

@@ -158,6 +158,8 @@ export async function loadRawQazaRecords(email?: string | null): Promise<{
     let covered: Record<QazaPrayerKey, number> = { ...DEFAULT_COUNTS };
     let history: QazaHistoryEntry[] = [];
     let exemptDates: Record<string, QazaPrayerKey[]> = {};
+    let legacyCounts: Record<string, any> | null = null;
+    let missedDatesReady = emailKey === 'guest';
 
     try {
         // 1. Historical Backlog
@@ -179,19 +181,7 @@ export async function loadRawQazaRecords(email?: string | null): Promise<{
             const rawLegacy = await AsyncStorage.getItem(getLegacyQazaCountsKey(emailKey));
             if (rawLegacy) {
                 try {
-                    const parsed = JSON.parse(rawLegacy);
-                    ALL_QAZA_PRAYER_KEYS.forEach((k) => {
-                        const val = parsed[k];
-                        if (val && typeof val === 'object') {
-                            historical[k] = (Number(val.remaining) || 0);
-                            covered[k] = (Number(val.completed) || 0);
-                        } else if (typeof val === 'number') {
-                            historical[k] = Number(val) || 0;
-                        }
-                    });
-                    // Persist initial migration
-                    await AsyncStorage.setItem(getHistoricalQazaKey(emailKey), JSON.stringify(historical)).catch(() => {});
-                    await AsyncStorage.setItem(getCoveredQazaKey(emailKey), JSON.stringify(covered)).catch(() => {});
+                    legacyCounts = JSON.parse(rawLegacy);
                 } catch {}
             }
         }
@@ -201,6 +191,7 @@ export async function loadRawQazaRecords(email?: string | null): Promise<{
         if (rawMissedDates) {
             try {
                 appMissedDates = JSON.parse(rawMissedDates);
+                missedDatesReady = true;
             } catch {}
         } else if (emailKey !== 'guest') {
             // Restore date and prayer identities before calculating totals after reinstall.
@@ -209,6 +200,7 @@ export async function loadRawQazaRecords(email?: string | null): Promise<{
                 if (response.ok) {
                     const remote = (await response.json()).data?.app_missed_dates;
                     if (remote && typeof remote === 'object' && !Array.isArray(remote)) {
+                        missedDatesReady = true;
                         for (const [date, prayers] of Object.entries(remote)) {
                             if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Array.isArray(prayers)) {
                                 appMissedDates[date] = [...new Set(prayers.filter(
@@ -222,6 +214,23 @@ export async function loadRawQazaRecords(email?: string | null): Promise<{
             } catch {
                 // Keep local records available while offline.
             }
+        }
+
+        if (legacyCounts && missedDatesReady) {
+            ALL_QAZA_PRAYER_KEYS.forEach((key) => {
+                const value = legacyCounts?.[key];
+                if (value && typeof value === 'object') {
+                    const appMissed = Object.values(appMissedDates).filter(prayers =>
+                        Array.isArray(prayers) && prayers.includes(key)
+                    ).length;
+                    covered[key] = Math.max(0, Number(value.completed) || 0);
+                    historical[key] = Math.max(0, (Number(value.remaining) || 0) + covered[key] - appMissed);
+                } else if (typeof value === 'number') {
+                    historical[key] = Math.max(0, value);
+                }
+            });
+            await AsyncStorage.setItem(getHistoricalQazaKey(emailKey), JSON.stringify(historical)).catch(() => {});
+            await AsyncStorage.setItem(getCoveredQazaKey(emailKey), JSON.stringify(covered)).catch(() => {});
         }
 
         // 3. Covered / Completed Qaza

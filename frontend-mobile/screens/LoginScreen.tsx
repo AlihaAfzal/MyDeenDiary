@@ -110,6 +110,8 @@ export default function LoginScreen({ navigation }: any) {
     return (
         <KeyboardAvoidingView style={styles.fullBackground} behavior="padding">
             <StatusBar style="dark" />
+            <View pointerEvents="none" style={styles.ambientTop} />
+            <View pointerEvents="none" style={styles.ambientBottom} />
             <SafeAreaView style={styles.container}>
                 <ScrollView
                     style={styles.scrollView}
@@ -203,6 +205,24 @@ const styles = StyleSheet.create({
     fullBackground: {
         flex: 1,
         backgroundColor: COLORS.background,
+    },
+    ambientTop: {
+        position: 'absolute',
+        width: 300,
+        height: 300,
+        borderRadius: 150,
+        top: -145,
+        right: -120,
+        backgroundColor: 'rgba(13, 92, 58, 0.06)',
+    },
+    ambientBottom: {
+        position: 'absolute',
+        width: 250,
+        height: 250,
+        borderRadius: 125,
+        bottom: -120,
+        left: -105,
+        backgroundColor: 'rgba(232, 190, 96, 0.10)',
     },
     container: {
         flex: 1,
@@ -320,15 +340,21 @@ const styles = StyleSheet.create({
     },
     primaryBtn: {
         backgroundColor: COLORS.primary,
-        paddingVertical: 14,
-        borderRadius: 10,
+        height: 52,
+        borderRadius: 26,
         alignItems: 'center',
+        justifyContent: 'center',
+        shadowColor: '#0D5C3A',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.22,
+        shadowRadius: 8,
+        elevation: 4,
     },
     primaryBtnText: {
         fontFamily: FONTS.bold,
         color: COLORS.card,
-        fontSize: 15,
-        letterSpacing: 0.3,
+        fontSize: 16,
+        includeFontPadding: false,
     },
     footerRow: {
         flexDirection: 'row',

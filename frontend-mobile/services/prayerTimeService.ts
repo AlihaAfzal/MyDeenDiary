@@ -412,7 +412,9 @@ async function scheduleDailyPrayerAlertsOnce(userEmail?: string): Promise<void> 
             const data = request.content.data;
             const isPrayerAlert = typeof data?.scheduledFor === 'string' &&
                 ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(String(data?.prayerKey));
-            if (oldIds.has(request.identifier) || isPrayerAlert) {
+            const isLegacyPrayerAlert = /^(?:Adhan:\s*)?(?:Fajr|Dhuhr|Zuhr|Asr|Maghrib|Isha) Prayer Time$/i
+                .test(request.content.title || '');
+            if (oldIds.has(request.identifier) || isPrayerAlert || isLegacyPrayerAlert) {
                 await Notifications.cancelScheduledNotificationAsync(request.identifier);
             }
         }
