@@ -13,7 +13,7 @@ import {
     NativeSyntheticEvent,
     NativeScrollEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -42,6 +42,7 @@ import {
 export default function QuranScreen() {
     const navigation = useNavigation<any>();
     const { colors } = useTheme();
+    const insets = useSafeAreaInsets();
     const { isUrdu, fonts } = useLanguage();
     const { arabicFont, urduFont } = useArabic();
 
@@ -53,13 +54,21 @@ export default function QuranScreen() {
     const [isSearchFocused, setIsSearchFocused] = useState(false);
 
     useEffect(() => {
+        const tabBarStyle = {
+            backgroundColor: colors.surface,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            height: 64 + Math.max(insets.bottom, 10),
+            paddingBottom: Math.max(insets.bottom, 8),
+            paddingTop: 6,
+        };
         navigation.setOptions({
-            tabBarStyle: isSearchFocused ? { display: 'none' } : undefined,
+            tabBarStyle: isSearchFocused ? { display: 'none' } : tabBarStyle,
         });
         return () => {
-            navigation.setOptions({ tabBarStyle: undefined });
+            navigation.setOptions({ tabBarStyle });
         };
-    }, [isSearchFocused, navigation]);
+    }, [isSearchFocused, navigation, colors.surface, colors.border, insets.bottom]);
     const [lastRead, setLastRead] = useState<QuranLastRead | null>(null);
     const [spotlightVisible, setSpotlightVisible] = useState(false);
     const [resumeOverview, setResumeOverview] = useState<QuranResumeOverview>({
