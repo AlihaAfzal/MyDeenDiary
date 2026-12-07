@@ -37,6 +37,14 @@ export interface ZikrItem {
     ur: string;
 }
 
+interface TasbeehHistoryEntry {
+    id: string;
+    zikr: ZikrItem;
+    count: number;
+    target: number | null;
+    completedAt: number;
+}
+
 const DEFAULT_PRESET_ZIKR: ZikrItem[] = [
     { id: 'subhanallah', en: 'SubhanAllah', ur: 'Ø³ÙØ¨Ù’Ø­ÙŽØ§Ù†ÙŽ Ø§Ù„Ù„ÙŽÙ‘Ù‡Ù' },
     { id: 'alhamdulillah', en: 'Alhamdulillah', ur: 'Ø§Ù„Ù’Ø­ÙŽÙ…Ù’Ø¯Ù Ù„ÙÙ„ÙŽÙ‘Ù‡Ù' },
@@ -154,6 +162,10 @@ export default function TasbeehScreen({ navigation }: any) {
     // Current Recitation
     const [currentZikr, setCurrentZikr] = useState<ZikrItem>(DEFAULT_PRESET_ZIKR[0]);
     const [recentZikrs, setRecentZikrs] = useState<ZikrItem[]>(DEFAULT_PRESET_ZIKR.slice(0, 4));
+    const [history, setHistory] = useState<TasbeehHistoryEntry[]>([]);
+    const historyRef = useRef<TasbeehHistoryEntry[]>([]);
+    const historyWriteRef = useRef<Promise<void>>(Promise.resolve());
+    const [historyFilter, setHistoryFilter] = useState<string | null>(null);
 
     // Audio / Haptic toggles
     const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -163,6 +175,7 @@ export default function TasbeehScreen({ navigation }: any) {
     const [targetModalVisible, setTargetModalVisible] = useState<boolean>(false);
     const [zikrModalVisible, setZikrModalVisible] = useState<boolean>(false);
     const [customZikrModalVisible, setCustomZikrModalVisible] = useState<boolean>(false);
+    const [historyModalVisible, setHistoryModalVisible] = useState<boolean>(false);
     const [celebrationVisible, setCelebrationVisible] = useState<boolean>(false);
 
     // Inputs inside modals
@@ -174,6 +187,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
     const getStateKey = (email: string) => `userTasbeehState_${email || 'guest'}`;
     const getRecentZikrKey = (email: string) => `userTasbeehRecentZikr_${email || 'guest'}`;
+    const getHistoryKey = (email: string) => `userTasbeehHistory_${email || 'guest'}`;
 
     useEffect(() => {
         loadPersistedState();
@@ -221,6 +235,18 @@ export default function TasbeehScreen({ navigation }: any) {
                     // Fallback
                 }
             }
+            const historyRaw = await AsyncStorage.getItem(getHistoryKey(email));
+            if (historyRaw) {
+                try {
+                    const parsed = JSON.parse(historyRaw);
+                    if (Array.isArray(parsed)) {
+                        historyRef.current = parsed;
+                        setHistory(parsed);
+                    }
+                } catch {
+                    // Keep an empty history if saved data cannot be read.
+                }
+            }
         } catch {
             // Non-blocking fallback
         }
@@ -249,6 +275,25 @@ export default function TasbeehScreen({ navigation }: any) {
         await AsyncStorage.setItem(key, JSON.stringify(payload)).catch(() => {});
         await AsyncStorage.setItem('tasbeeh_count', nextCount.toString()).catch(() => {});
         await AsyncStorage.setItem('tasbeeh_target', nextTarget === null ? '0' : nextTarget.toString()).catch(() => {});
+    };
+
+    const saveCurrentSession = () => {
+        if (count <= 0) return;
+        const completedAt = Date.now();
+        const nextHistory = [{
+            id: `${completedAt}_${Math.random().toString(36).slice(2)}`,
+            zikr: currentZikr,
+            count,
+            target,
+            completedAt,
+        }, ...historyRef.current];
+        historyRef.current = nextHistory;
+        setHistory(nextHistory);
+        const key = getHistoryKey(userEmail);
+        historyWriteRef.current = historyWriteRef.current
+            .catch(() => {})
+            .then(() => AsyncStorage.setItem(key, JSON.stringify(nextHistory)))
+            .catch(() => {});
     };
 
     // Toggle Sound Button
@@ -298,6 +343,7 @@ export default function TasbeehScreen({ navigation }: any) {
                                 Vibration.vibrate(25);
                             } catch {}
                         }
+                        saveCurrentSession();
                         persistTasbeehState(0, target, currentZikr, completedRounds);
                     },
                 },
@@ -345,6 +391,7 @@ export default function TasbeehScreen({ navigation }: any) {
                 Vibration.vibrate(30);
             } catch {}
         }
+        saveCurrentSession();
         persistTasbeehState(0, target, currentZikr, completedRounds);
         setCelebrationVisible(false);
     };
@@ -359,6 +406,7 @@ export default function TasbeehScreen({ navigation }: any) {
 
         // Automatically reset count = 0 and round = 1 if switching recitation
         const isSwitching = zikr.id !== currentZikr.id;
+        if (isSwitching) saveCurrentSession();
         const nextCount = isSwitching ? 0 : count;
         const nextRounds = isSwitching ? 0 : completedRounds;
 
@@ -736,6 +784,21 @@ export default function TasbeehScreen({ navigation }: any) {
                             {isUrdu ? 'Ø±ÛŒ Ø³ÛŒÙ¹' : 'Reset'}
                         </Text>
                     </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.controlButton}
+                        onPress={() => {
+                            setHistoryFilter(null);
+                            setHistoryModalVisible(true);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Tasbih history"
+                        activeOpacity={0.75}
+                    >
+                        <Ionicons name="time-outline" size={19} color={colors.text} />
+                        <Text style={[styles.controlLabel, { color: colors.text, fontFamily: fonts.medium }]}>
+                            {isUrdu ? 'تاریخ' : 'History'}
+                        </Text>
+                    </TouchableOpacity>
                 </View>
             </ScrollView>
 
@@ -963,6 +1026,65 @@ export default function TasbeehScreen({ navigation }: any) {
                         </ScrollView>
                     </View>
                 </KeyboardAvoidingView>
+            </Modal>
+
+            <Modal visible={historyModalVisible} animationType="slide" onRequestClose={() => setHistoryModalVisible(false)}>
+                <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+                    <StatusBar style="light" />
+                    <View style={[styles.customZikrScreenHeader, { backgroundColor: colors.primary }]}>
+                        <TouchableOpacity onPress={() => setHistoryModalVisible(false)} style={styles.modalCloseIconBtn} accessibilityLabel={isUrdu ? 'واپس' : 'Back'}>
+                            <Ionicons name="arrow-back" size={23} color="#FFFFFF" />
+                        </TouchableOpacity>
+                        <Text style={[styles.customZikrScreenTitle, { fontFamily: fonts.bold }]}>
+                            {isUrdu ? 'تسبیح کی تاریخ' : 'Tasbih History'}
+                        </Text>
+                        <View style={styles.modalCloseIconBtn} />
+                    </View>
+                    <ScrollView contentContainerStyle={styles.historyContent} showsVerticalScrollIndicator={false}>
+                        {history.length > 0 ? (
+                            <>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.historyFilters}>
+                                    {[{ id: null, en: 'All', ur: 'سب' }, ...Array.from(new Map(history.map((entry) => [entry.zikr.id, entry.zikr])).values())].map((item) => (
+                                        <TouchableOpacity
+                                            key={item.id || 'all'}
+                                            style={[styles.historyFilter, { backgroundColor: historyFilter === item.id ? colors.primary : colors.surface, borderColor: historyFilter === item.id ? colors.primary : colors.border }]}
+                                            onPress={() => setHistoryFilter(item.id)}
+                                        >
+                                            <Text style={{ color: historyFilter === item.id ? '#FFFFFF' : colors.text, fontFamily: fonts.medium, fontSize: 13 }}>
+                                                {isUrdu ? item.ur : item.en}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                                {history.filter((entry) => historyFilter === null || entry.zikr.id === historyFilter).map((entry) => (
+                                    <View key={entry.id} style={[styles.historyRow, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={{ color: colors.text, fontFamily: fonts.semiBold, fontSize: 15 }}>
+                                                {isUrdu ? entry.zikr.ur : entry.zikr.en}
+                                            </Text>
+                                            <Text style={{ color: colors.secondaryText, fontFamily: fonts.regular, fontSize: 12, marginTop: 4 }}>
+                                                {new Date(entry.completedAt).toLocaleString()}
+                                            </Text>
+                                        </View>
+                                        <Text style={{ color: colors.primary, fontFamily: fonts.bold, fontSize: 19 }}>
+                                            {entry.count}{entry.target !== null ? ` / ${entry.target}` : ''}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </>
+                        ) : (
+                            <View style={styles.historyEmpty}>
+                                <Ionicons name="time-outline" size={34} color={colors.secondaryText} />
+                                <Text style={{ color: colors.text, fontFamily: fonts.semiBold, fontSize: 16, marginTop: 12 }}>
+                                    {isUrdu ? 'ابھی کوئی ریکارڈ نہیں' : 'No sessions yet'}
+                                </Text>
+                                <Text style={{ color: colors.secondaryText, fontFamily: fonts.regular, fontSize: 13, textAlign: 'center', marginTop: 6 }}>
+                                    {isUrdu ? 'تسبیح بدلنے، شمار صفر کرنے یا اگلا دور شروع کرنے پر ریکارڈ محفوظ ہوگا۔' : 'Sessions appear here when you switch recitations, reset, or start the next round.'}
+                                </Text>
+                            </View>
+                        )}
+                    </ScrollView>
+                </SafeAreaView>
             </Modal>
 
             <Modal visible={customZikrModalVisible} animationType="slide" onRequestClose={() => setCustomZikrModalVisible(false)}>
@@ -1368,6 +1490,11 @@ const styles = StyleSheet.create({
         paddingTop: 28,
         paddingBottom: 40,
     },
+    historyContent: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 36 },
+    historyFilters: { gap: 8, paddingBottom: 18 },
+    historyFilter: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, borderWidth: 1 },
+    historyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 15, borderRadius: 12, borderWidth: 1, marginBottom: 9 },
+    historyEmpty: { alignItems: 'center', paddingHorizontal: 30, paddingTop: 90 },
     customZikrInputField: {
         height: 46,
         borderRadius: 10,
