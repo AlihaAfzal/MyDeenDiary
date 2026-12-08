@@ -18,6 +18,7 @@ const isCloudBackend =
     API_BASE_URL.startsWith('https://');
 
 export const NETWORK_TIMEOUT_MS = isCloudBackend ? 45000 : 8000;
+export const NETWORK_ERROR_MESSAGE = 'No internet connection. Please check your connection and try again.';
 
 export interface FetchOptions extends RequestInit {
     timeout?: number;
@@ -47,9 +48,9 @@ export async function fetchWithTimeout(
         return response;
     } catch (error: any) {
         if (error.name === 'AbortError' || error.message?.includes('aborted')) {
-            throw new Error(`Network timeout (${timeoutMs}ms) exceeded connecting to ${url}`);
+            throw new Error(NETWORK_ERROR_MESSAGE);
         }
-        throw error;
+        throw new Error(NETWORK_ERROR_MESSAGE);
     } finally {
         clearTimeout(timeoutId);
     }

@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL, fetchWithTimeout } from './config';
+import { API_BASE_URL, fetchWithTimeout, NETWORK_ERROR_MESSAGE } from './config';
 import { FONTS, COLORS } from '../constants/theme';
 import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { clearSessionOnSignOut } from '../services/trackingService';
@@ -97,11 +97,8 @@ export default function LoginScreen({ navigation }: any) {
                 setErrorMessage(data.detail || 'Login failed. Please verify credentials.');
             }
         } catch (error) {
-            const connectionErrorMsg = API_BASE_URL.includes('onrender.com')
-                ? `Unable to connect to backend server (${API_BASE_URL}). If using Render free tier, please allow ~30 seconds for initial server spin up.`
-                : 'Unable to connect to backend server. Ensure backend is running and phone is connected to the same Wi-Fi network (192.168.88.55:8000).';
-            setErrorMessage(connectionErrorMsg);
-            Alert.alert('Connection Error', connectionErrorMsg);
+            setErrorMessage(NETWORK_ERROR_MESSAGE);
+            Alert.alert('Connection Error', NETWORK_ERROR_MESSAGE);
         } finally {
             setLoading(false);
         }

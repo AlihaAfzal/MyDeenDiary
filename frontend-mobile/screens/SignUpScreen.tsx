@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL, fetchWithTimeout } from './config';
+import { API_BASE_URL, fetchWithTimeout, NETWORK_ERROR_MESSAGE } from './config';
 import { FONTS, COLORS } from '../constants/theme';
 import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { clearSessionOnSignOut } from '../services/trackingService';
@@ -130,14 +130,8 @@ export default function SignUpScreen({ navigation }: any) {
                 Alert.alert('Registration Blocked', errorMsg);
             }
         } catch (error: any) {
-            const isTimeout = error?.message?.includes('Network timeout');
-            const timeoutErrorMsg = API_BASE_URL.includes('onrender.com')
-                ? isTimeout
-                    ? 'The server is taking longer than expected to wake up. Please wait a few seconds and try again.'
-                    : 'Unable to reach the server. Please check your internet connection and try again.'
-                : `Unable to connect to backend server (${API_BASE_URL}). Please check your connection and try again.`;
-            setErrorMessage(timeoutErrorMsg);
-            Alert.alert('Connection Error', timeoutErrorMsg);
+            setErrorMessage(NETWORK_ERROR_MESSAGE);
+            Alert.alert('Connection Error', NETWORK_ERROR_MESSAGE);
         } finally {
             setLoading(false);
         }
