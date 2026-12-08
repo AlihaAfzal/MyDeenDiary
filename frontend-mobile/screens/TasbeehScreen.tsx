@@ -748,13 +748,13 @@ export default function TasbeehScreen({ navigation }: any) {
                         accessibilityRole="button"
                         activeOpacity={0.75}
                     >
-                        <Ionicons name="flag-outline" size={19} color={colors.text} />
-                        <Text style={[styles.controlLabel, { color: colors.text, fontFamily: fonts.medium }]}>
+                        <Ionicons name="flag-outline" size={19} color={colors.secondaryText} />
+                        <Text style={[styles.controlLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
                             {isUrdu ? 'ہدف' : 'Target'}
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                        style={[styles.controlButton, soundEnabled && { backgroundColor: colors.primaryLight }]}
+                        style={styles.controlButton}
                         onPress={handleToggleSound}
                         accessibilityRole="switch"
                         accessibilityState={{ checked: soundEnabled }}
@@ -766,7 +766,7 @@ export default function TasbeehScreen({ navigation }: any) {
                         </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                        style={[styles.controlButton, hapticsEnabled && { backgroundColor: colors.primaryLight }]}
+                        style={styles.controlButton}
                         onPress={handleToggleVibration}
                         accessibilityRole="switch"
                         accessibilityState={{ checked: hapticsEnabled }}
@@ -799,8 +799,8 @@ export default function TasbeehScreen({ navigation }: any) {
                         accessibilityLabel={isUrdu ? 'تسبیح کی تاریخ' : 'Tasbih history'}
                         activeOpacity={0.75}
                     >
-                        <Ionicons name="time-outline" size={19} color={colors.text} />
-                        <Text style={[styles.controlLabel, { color: colors.text, fontFamily: fonts.medium }]}>
+                        <Ionicons name="time-outline" size={19} color={colors.secondaryText} />
+                        <Text style={[styles.controlLabel, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
                             {isUrdu ? 'تاریخ' : 'History'}
                         </Text>
                     </TouchableOpacity>
