@@ -691,7 +691,7 @@ export default function DashboardScreen({ navigation, route }: any) {
     return (
         <View style={[styles.fullBackground, { backgroundColor: colors.background }]}>
             <StatusBar style="light" />
-            <SafeAreaView style={[styles.topSafeArea, { backgroundColor: '#222D29' }]} edges={['top']}>
+            <SafeAreaView style={[styles.topSafeArea, { backgroundColor: '#174B39' }]} edges={['top']}>
                 <ScrollView ref={dashboardScrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scrollContent, { backgroundColor: colors.background }]}>
                     {/* Dark Emerald Hero Banner */}
                     <View style={styles.heroBanner}>

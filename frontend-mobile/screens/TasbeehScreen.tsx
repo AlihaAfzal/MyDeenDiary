@@ -1092,7 +1092,7 @@ export default function TasbeehScreen({ navigation }: any) {
             </Modal>
 
             <Modal visible={customZikrModalVisible} animationType="slide" onRequestClose={() => setCustomZikrModalVisible(false)}>
-                <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+                <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.primary }]} edges={['top']}>
                     <StatusBar style="light" />
                     <View style={[styles.customZikrScreenHeader, { backgroundColor: colors.primary }]}>
                         <TouchableOpacity onPress={() => setCustomZikrModalVisible(false)} style={styles.modalCloseIconBtn} accessibilityLabel={isUrdu ? 'واپس' : 'Back'}>
@@ -1103,7 +1103,7 @@ export default function TasbeehScreen({ navigation }: any) {
                         </Text>
                         <View style={styles.modalCloseIconBtn} />
                     </View>
-                    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                    <KeyboardAvoidingView style={[styles.customZikrBody, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                         <ScrollView contentContainerStyle={styles.customZikrScreenContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                             <Text style={[styles.modalInstructionText, { color: colors.secondaryText, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 }]}>
                                 {isUrdu ? 'اپنے ذکر کا نام درج کریں۔ عربی یا اردو متن اختیاری ہے۔' : 'Give your recitation a name. Arabic or Urdu text is optional.'}
@@ -1487,6 +1487,9 @@ const styles = StyleSheet.create({
         fontSize: 13,
     },
     customZikrScreen: {
+        flex: 1,
+    },
+    customZikrBody: {
         flex: 1,
     },
     customZikrScreenHeader: {
