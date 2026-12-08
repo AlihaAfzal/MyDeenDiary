@@ -1094,14 +1094,14 @@ export default function TasbeehScreen({ navigation }: any) {
             <Modal visible={customZikrModalVisible} animationType="slide" onRequestClose={() => setCustomZikrModalVisible(false)}>
                 <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.primary }]} edges={['top']}>
                     <StatusBar style="light" />
-                    <View style={[styles.customZikrScreenHeader, { backgroundColor: colors.primary }]}>
-                        <TouchableOpacity onPress={() => setCustomZikrModalVisible(false)} style={styles.modalCloseIconBtn} accessibilityLabel={isUrdu ? 'واپس' : 'Back'}>
+                    <View style={[styles.headerContainer, { backgroundColor: colors.primary }]}>
+                        <TouchableOpacity onPress={() => setCustomZikrModalVisible(false)} style={styles.headerIconButton} accessibilityLabel={isUrdu ? 'واپس' : 'Back'}>
                             <Ionicons name="arrow-back" size={23} color="#FFFFFF" />
                         </TouchableOpacity>
-                        <Text style={[styles.customZikrScreenTitle, { fontFamily: fonts.bold }]}>
+                        <Text style={[styles.headerTitle, { fontFamily: fonts.bold }]}>
                             {isUrdu ? 'نیا ذکر شامل کریں' : 'Add Recitation'}
                         </Text>
-                        <View style={styles.modalCloseIconBtn} />
+                        <View style={styles.headerIconButton} />
                     </View>
                     <KeyboardAvoidingView style={[styles.customZikrBody, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                         <ScrollView contentContainerStyle={styles.customZikrScreenContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
