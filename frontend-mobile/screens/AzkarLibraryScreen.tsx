@@ -533,12 +533,12 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                 />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={[styles.categoryDetailTitle, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]} numberOfLines={1}>
+                                <Text style={[styles.categoryDetailTitle, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]} numberOfLines={1}>
                                     {isUrdu
                                         ? ((azkarCollections as any)[selectedCategoryKey]?.titleUr || (azkarCollections as any)[selectedCategoryKey]?.title)
                                         : (azkarCollections as any)[selectedCategoryKey]?.title}
                                 </Text>
-                                <Text style={[styles.categoryCardSub, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 14, lineHeight: 20 }]} numberOfLines={1}>
+                                <Text style={[styles.categoryCardSub, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 13, lineHeight: 18 }]} numberOfLines={1}>
                                     {isUrdu
                                         ? ((azkarCollections as any)[selectedCategoryKey]?.subtitleUr || (azkarCollections as any)[selectedCategoryKey]?.subtitle)
                                         : (azkarCollections as any)[selectedCategoryKey]?.subtitle}
@@ -921,10 +921,10 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                                 <Ionicons name={cat.icon || 'book-outline'} size={22} color={colors.primary} />
                                             </View>
                                             <View style={{ flex: 1 }}>
-                                                <Text style={[styles.categoryCardTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 18, lineHeight: 25 }]}>
+                                                <Text style={[styles.categoryCardTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
                                                     {isUrdu ? (cat.titleUr || cat.title) : cat.title}
                                                 </Text>
-                                                <Text style={[styles.categoryCardSub, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 14, lineHeight: 20 }]}>
+                                                <Text style={[styles.categoryCardSub, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 13, lineHeight: 18 }]}>
                                                     {isUrdu ? (cat.subtitleUr || cat.subtitle) : cat.subtitle}
                                                 </Text>
                                             </View>

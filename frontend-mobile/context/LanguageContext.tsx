@@ -21,7 +21,7 @@ export interface LanguageContextValue {
 
 export const URDU_SIZE_METRICS: Record<UrduSize, { fontSize: number; singleLineHeight: number; multiLineHeight: number }> = {
     small: { fontSize: 16, singleLineHeight: 22, multiLineHeight: 22 },
-    medium: { fontSize: 20, singleLineHeight: 27, multiLineHeight: 27 },
+    medium: { fontSize: 18, singleLineHeight: 25, multiLineHeight: 25 },
     large: { fontSize: 26, singleLineHeight: 35, multiLineHeight: 35 },
 };
 
@@ -39,7 +39,7 @@ const LanguageContext = createContext<LanguageContextValue>({
     fonts: FONTS,
     urduSize: 'medium',
     setUrduSize: async () => {},
-    urduFontSize: 20,
+    urduFontSize: 18,
     getUrduStyle: () => ({}),
     getUrduLineHeight: () => undefined,
 });
@@ -109,7 +109,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const fonts = isUrdu ? URDU_FONTS : FONTS;
-    const urduFontSize = URDU_SIZE_MAP[urduSize] || 20;
+    const urduFontSize = URDU_SIZE_MAP[urduSize] || 18;
 
     const getUrduStyle = (options?: { isMultiLine?: boolean; fontSize?: number; tightPadding?: boolean }): TextStyle => {
         const metrics = URDU_SIZE_METRICS[urduSize];

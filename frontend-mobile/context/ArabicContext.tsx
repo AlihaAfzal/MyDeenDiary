@@ -153,7 +153,7 @@ const ArabicContext = createContext<ArabicContextType>({
     setUrduFont: async () => {},
     arabicFontSize: 24,
     setArabicFontSize: async () => {},
-    urduFontSize: 20,
+    urduFontSize: 18,
     setUrduFontSize: async () => {},
     arabicColor: 'default',
     setArabicColor: async () => {},
@@ -179,7 +179,7 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     // Font Sizes (16 to 40)
     const [arabicFontSize, setArabicFontSizeState] = useState<number>(24);
-    const [urduFontSize, setUrduFontSizeState] = useState<number>(20);
+    const [urduFontSize, setUrduFontSizeState] = useState<number>(18);
 
     // Text Colors
     const [arabicColor, setArabicColorState] = useState<string>('default');
@@ -326,7 +326,7 @@ export const ArabicProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const setUrduSize = async (size: ArabicSize) => {
         setUrduSizeState(size);
-        const num = size === 'small' ? 16 : size === 'medium' ? 20 : 26;
+        const num = size === 'small' ? 16 : size === 'medium' ? 18 : 26;
         setUrduFontSizeState(num);
         await AsyncStorage.setItem(STORAGE_KEY_URDU_SIZE, size).catch(() => {});
         await AsyncStorage.setItem(STORAGE_KEY_URDU_FONT_SIZE, num.toString()).catch(() => {});
