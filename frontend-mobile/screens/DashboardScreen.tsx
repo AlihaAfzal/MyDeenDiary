@@ -281,7 +281,8 @@ export default function DashboardScreen({ navigation, route }: any) {
 
             // Check if user account was created today or later
             const createdDateStr = await getAccountCreationDate(email);
-            if (createdDateStr > yesterdayStr) {
+            // A new account has no prior tracked day to review yet.
+            if (!email || createdDateStr >= getLocalDateStr()) {
                 return;
             }
 
