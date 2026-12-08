@@ -952,7 +952,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                 </View>
 
                                 {/* Surahs List Cards */}
-                                {DAILY_SURAHS.map((surah) => {
+                                {DAILY_SURAHS.filter((surah) => surah.id !== 'al_kahf_first_10').map((surah) => {
                                     const isKahf = surah.surahNumber === 18;
                                     return (
                                         <TouchableOpacity
