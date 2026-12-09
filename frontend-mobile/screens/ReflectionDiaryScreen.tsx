@@ -143,7 +143,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const diaryPage = isDark ? '#28241F' : pageTone === 'plain' ? '#FFFFFF' : pageTone === 'soft' ? '#EEF7F0' : '#FFF5E8';
     const pageRule = isDark ? '#775A57' : '#E7BEB4';
     const selectedFontLabel = URDU_CURATED_FONTS.find(font => font.fontFamily === entryFontFamily)?.[isUrdu ? 'nameUr' : 'nameEn'] || (entryFontStyle === 'handwriting' ? (isUrdu ? 'ہینڈ رائٹنگ' : 'Handwriting') : entryFontStyle === 'calligraphy' ? 'Serif' : (isUrdu ? 'سادہ' : 'Simple'));
-    const writingLineHeight = isUrdu
+    const selectedWritingIsUrdu = URDU_CURATED_FONTS.some(font => font.fontFamily === entryFontFamily);
+    const writingLineHeight = selectedWritingIsUrdu
         ? Math.max(28, Math.round(entryFontSize * 1.58))
         : entryFontFamily === 'cursive'
             ? Math.max(27, Math.round(entryFontSize * 1.62))
@@ -904,7 +905,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 </Text>
                                 <TextInput
                                     accessibilityLabel={isUrdu ? 'خط کا عنوان' : 'Letter heading'}
-                                    style={[styles.letterHeadingInput, { color: journal.ink, fontFamily: entryFontFamily, fontSize: Math.max(17, entryFontSize + 1) }, isUrdu && { textAlign: 'right', writingDirection: 'rtl' }]}
+                                    style={[styles.letterHeadingInput, { color: journal.ink, fontFamily: entryFontFamily, fontSize: Math.max(17, entryFontSize + 1) }, { textAlign: selectedWritingIsUrdu ? 'right' : 'left', writingDirection: selectedWritingIsUrdu ? 'rtl' : 'ltr' }]}
                                     placeholder={isUrdu ? 'عنوان (اختیاری)' : 'Heading (optional)'}
                                     placeholderTextColor={journal.muted}
                                     value={entryHeading}
@@ -916,7 +917,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                         styles.diaryInput,
                                         { color: journal.ink, fontFamily: entryFontFamily, fontSize: entryFontSize },
                                         { lineHeight: writingLineHeight },
-                                        isUrdu && { textAlign: 'right', writingDirection: 'rtl' },
+                                        { textAlign: selectedWritingIsUrdu ? 'right' : 'left', writingDirection: selectedWritingIsUrdu ? 'rtl' : 'ltr' },
                                     ]}
                                     placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
                                     placeholderTextColor={journal.muted}
