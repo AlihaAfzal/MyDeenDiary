@@ -346,6 +346,15 @@ export default function UnmarkedPrayersResolutionModal({
                         )}
                     </View>
 
+                    {!exemptDaysEnabled && (
+                        <View style={[styles.exemptHint, { backgroundColor: isDark ? '#211D2B' : '#F5F3FF', borderColor: '#C4B5FD' }]}>
+                            <Ionicons name="information-circle-outline" size={17} color="#7C3AED" />
+                            <Text style={[styles.exemptHintText, { color: isDark ? '#DDD6FE' : '#5B21B6', fontFamily: fonts.regular }]}>
+                                {isUrdu ? 'اگر یہ دن نماز کے لیے مستثنیٰ تھا تو Settings میں Exempt days فعال کریں۔' : 'If this was an exempt day, enable Exempt days in Settings so it is not counted as missed or added to Qaza.'}
+                            </Text>
+                        </View>
+                    )}
+
                     {/* Unmarked Prayers List */}
                     <ScrollView style={styles.listScroll} contentContainerStyle={styles.listContent}>
                         {unmarkedPrayers.map((prayer) => {
@@ -555,6 +564,8 @@ const styles = StyleSheet.create({
     quickActionText: {
         fontSize: 12,
     },
+    exemptHint: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, borderWidth: 1, borderRadius: 10, padding: 9, marginBottom: 8 },
+    exemptHintText: { flex: 1, fontSize: 11.5, lineHeight: 17 },
     listScroll: {
         maxHeight: 260,
     },
