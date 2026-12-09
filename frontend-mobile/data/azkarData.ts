@@ -163,11 +163,11 @@ export const azkarCollections: Record<string, CategoryInfo> = {
         ]
     },
     after_salah: {
-        title: "Post-Salah Adhkar",
+        title: "After Salah Adhkar",
         titleUr: "نماز کے بعد کے اذکار",
         subtitle: "Supplications right after completing the 5 daily Farz prayers",
         subtitleUr: "پانچوں وقت کی فرض نمازوں کے سلام کے فوراً بعد کے مسنون اذکار",
-        icon: "hand-left-outline",
+        icon: "checkmark-done-circle-outline",
         items: [
             {
                 id: "s_astaghfirullah",
