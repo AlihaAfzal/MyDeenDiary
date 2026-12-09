@@ -1447,7 +1447,6 @@ export default function DashboardScreen({ navigation, route }: any) {
                         <Animated.View key={color} style={[styles.confettiDot, { backgroundColor: color, transform: [{ translateY: streakFloat.interpolate({ inputRange: [0, 1], outputRange: [30, -90 - index * 12] }) }, { translateX: (index - 2.5) * 28 }] }]} />
                     ))}
                     <View style={[styles.prayerCelebrationCard, { backgroundColor: colors.surface }]}>
-                        <Ionicons name="sparkles" size={38} color={colors.primary} />
                         <Text style={[styles.prayerCelebrationTitle, { color: colors.primary, fontFamily: fonts.bold }]}>{isUrdu ? 'ماشاءاللہ' : 'MashaAllah'}</Text>
                         <Text style={[styles.prayerCelebrationText, { color: colors.text, fontFamily: fonts.medium }]}>{isUrdu ? 'آپ نے آج کی پانچوں نمازیں مکمل کر لیں۔' : 'All five prayers completed for today.'}</Text>
                         <Animated.Text style={[styles.streakFloatText, { color: colors.primary, fontFamily: fonts.bold, opacity: streakFloat, transform: [{ translateY: streakFloat.interpolate({ inputRange: [0, 1], outputRange: [12, -18] }) }] }]}>+1</Animated.Text>
