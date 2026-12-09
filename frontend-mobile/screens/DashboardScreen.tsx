@@ -1454,13 +1454,13 @@ export default function DashboardScreen({ navigation, route }: any) {
             </Modal>
 
             <Modal visible={guideVisible} animationType="slide" onRequestClose={() => setGuideVisible(false)}>
-                <SafeAreaView style={[styles.guideScreen, { backgroundColor: colors.background }]}>
+                <SafeAreaView style={[styles.guideScreen, { backgroundColor: colors.primary }]} edges={['top', 'bottom']}>
                     <View style={[styles.guideHeader, { backgroundColor: colors.primary }]}>
                         <TouchableOpacity onPress={() => setGuideVisible(false)}><Ionicons name="arrow-back" size={23} color="#FFFFFF" /></TouchableOpacity>
                         <Text style={[styles.guideTitle, { color: '#FFFFFF', fontFamily: fonts.bold }]}>{isUrdu ? 'ایپ رہنما' : 'My Deen Diary Guide'}</Text>
                         <View style={{ width: 23 }} />
                     </View>
-                    <ScrollView contentContainerStyle={styles.guideContent}>
+                    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.guideContent}>
                         {[
                             ['Prayer tracking', 'Mark each Farz prayer as prayed. Completing all five on a date earns one continuous streak day.'],
                             ['Monthly Log', 'Review and update prayer and Azkar records by date.'],
