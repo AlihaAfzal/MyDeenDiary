@@ -810,26 +810,24 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     ? (isUrdu ? 'خط میں ترمیم کریں' : 'Edit letter')
                                     : (isUrdu ? 'نیا خط' : 'New letter')}
                             </Text>
-                            <TouchableOpacity
-                                style={styles.headerIconBtn}
-                                onPress={() => setPreferencesVisible(true)}
-                                accessibilityRole="button"
-                                accessibilityLabel={isUrdu ? 'ترجیحات' : 'Letter preferences'}
-                            >
-                                <Ionicons name="options-outline" size={20} color="#FFFFFF" />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={styles.headerIconBtn}
-                                onPress={handleSaveEntry}
-                                disabled={saving}
-                                accessibilityRole="button"
-                            >
-                                {saving ? (
-                                    <ActivityIndicator size="small" color="#FFFFFF" />
-                                ) : (
-                                    <Ionicons name="checkmark" size={24} color="#FFFFFF" />
-                                )}
-                            </TouchableOpacity>
+                            <View style={styles.headerActions}>
+                                <TouchableOpacity
+                                    style={styles.headerIconBtn}
+                                    onPress={() => setPreferencesVisible(true)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={isUrdu ? 'ترجیحات' : 'Letter preferences'}
+                                >
+                                    <Ionicons name="options-outline" size={20} color="#FFFFFF" />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={styles.headerIconBtn}
+                                    onPress={handleSaveEntry}
+                                    disabled={saving}
+                                    accessibilityRole="button"
+                                >
+                                    {saving ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="checkmark" size={24} color="#FFFFFF" />}
+                                </TouchableOpacity>
+                            </View>
                         </View>
                     </SafeAreaView>
 
@@ -1081,7 +1079,7 @@ const styles = StyleSheet.create({
     backButton: { width: 42, height: 42, justifyContent: 'center', alignItems: 'center' },
     headerCopy: { flex: 1, alignItems: 'center' },
     headerTitle: { color: '#FFFFFF', fontSize: 18, textAlign: 'center' },
-    composerHeaderTitle: { position: 'absolute', left: 72, right: 72 },
+    composerHeaderTitle: { position: 'absolute', left: 0, right: 0, zIndex: 0 },
     headerSubtitle: { color: '#E7F3EB', fontSize: 12, textAlign: 'center', marginTop: 2 },
     urduAlignment: { textAlign: 'right' },
     addHeaderBtn: {
@@ -1093,6 +1091,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     headerIconBtn: { width: 40, height: 42, justifyContent: 'center', alignItems: 'center' },
+    headerActions: { flexDirection: 'row', alignItems: 'center', width: 80, zIndex: 2 },
     preferenceBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.42)', justifyContent: 'flex-end' },
     preferenceSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 30 },
     preferenceTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
