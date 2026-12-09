@@ -794,7 +794,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                         <View ref={heroTargetRef} collapsable={false} style={styles.ayahCard}>
                             <View style={styles.ayahHeaderRow}>
                                 <View style={styles.ayahTagPill}>
-                                    <Text style={[styles.ayahTagText, { color: colors.goldLight, fontFamily: fonts.bold }]}>
+                                    <Text style={[styles.ayahTagText, { color: '#FFFFFF', fontFamily: fonts.bold }]}>
                                         {t('ayahOfTheDay')}
                                     </Text>
                                 </View>
