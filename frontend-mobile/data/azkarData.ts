@@ -502,3 +502,61 @@ if (!azkarCollections.sleep.items.some((item) => item.id === 'sl_core_sleep_dua'
         reference: "Sahih al-Bukhari"
     });
 }
+
+const morningUpdates: Record<string, Partial<AzkarItem>> = {
+    m_kursi: { arabic: "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ. اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ، لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ، لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ، مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ، يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ، وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ، وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ، وَلَا يَئُودُهُ حِفْظُهُمَا، وَهُوَ الْعَلِيُّ الْعَظِيمُ.", repeat: 1, reference: "Surah Al-Baqarah (2:255)" },
+    m_muawwidhat: { arabic: "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ. قُلْ هُوَ اللَّهُ أَحَدٌ، اللَّهُ الصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ.\n\nبِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ. قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، مِنْ شَرِّ مَا خَلَقَ، وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ.\n\nبِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ. قُلْ أَعُوذُ بِرَبِّ النَّاسِ، مَلِكِ النَّاسِ، إِلَهِ النَّاسِ، مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ، الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ، مِنَ الْجِنَّةِ وَالنَّاسِ.", repeat: 3, reference: "Sunan Abi Dawud and Jami` at-Tirmidhi" },
+    m_sayyidul_istighfar: { repeat: 1, reference: "Sahih al-Bukhari (6306)" },
+    m_ya_hayyu: { arabic: "يَا حَيُّ يَا قَيُّومُ، بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ", repeat: 1, reference: "Sunan an-Nasa'i and Al-Hakim" },
+    m_raditu: { repeat: 3, reference: "Sunan Abi Dawud and Jami` at-Tirmidhi" },
+    m_bismillah_ladi: { repeat: 3, reference: "Sunan Abi Dawud and Jami` at-Tirmidhi" },
+    m_anxiety: { arabic: "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَأَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ، وَأَعُوذُ بِكَ مِنَ الْجُبْنِ وَالْبُخْلِ، وَأَعُوذُ بِكَ مِنْ غَلَبَةِ الدَّيْنِ وَقَهْرِ الرِّجَالِ.", transliteration: "Allahumma inni a'udhu bika minal-hammi wal-hazan, wal-ajzi wal-kasal, wal-jubni wal-bukhl, wa ghalabatid-dayni wa qahrir-rijal.", english: "O Allah, I seek refuge in You from anxiety, sorrow, incapacity, laziness, cowardice, miserliness, the burden of debt, and being overpowered by people.", repeat: 1, reference: "Sahih al-Bukhari" },
+    m_afiyah: { arabic: "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي وَمَالِي، اللَّهُمَّ اسْتُرْ عَوْرَاتِي وَآمِنْ رَوْعَاتِي، وَاحْفَظْنِي مِنْ بَيْنِ يَدَيَّ وَمِنْ خَلْفِي وَعَنْ يَمِينِي وَعَنْ شِمَالِي وَمِنْ فَوْقِي، وَأَعُوذُ بِعَظَمَتِكَ أَنْ أُغْتَالَ مِنْ تَحْتِي.", transliteration: "Allahumma inni as'alukal-afiyata fid-dunya wal-akhirah.", english: "O Allah, I ask You for well-being in this world and the Hereafter, and protection for my religion, family, wealth, and from every direction.", repeat: 1, reference: "Sunan Abi Dawud (5074)" },
+    m_tawhid: { arabic: "أَصْبَحْنَا عَلَى فِطْرَةِ الْإِسْلَامِ، وَعَلَى كَلِمَةِ الْإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفًا مُسْلِمًا وَمَا كَانَ مِنَ الْمُشْرِكِينَ.", transliteration: "Asbahna ala fitratil-Islam, wa kalimatil-ikhlas, wa dini nabiyyina Muhammad, wa millati abina Ibrahim.", english: "We begin the morning upon the natural way of Islam, the word of sincerity, the religion of our Prophet Muhammad, and the way of our father Ibrahim.", repeat: 1, reference: "Musnad Ahmad" },
+    m_praise_morning: { arabic: "أَصْبَحْتُ أُثْنِي عَلَيْكَ حَمْدًا، وَأَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ.", transliteration: "Asbahtu uthni alayka hamdan, wa ash-hadu an la ilaha illallah.", english: "I begin the morning praising You, and I bear witness that there is no deity except Allah.", repeat: 3, reference: "Sunan Abi Dawud" },
+    m_good_day: { arabic: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", transliteration: "Asbahna wa asbahal-mulku lillah, wal-hamdu lillah, la ilaha illallahu wahdahu la sharika lah.", english: "We enter the morning and all sovereignty belongs to Allah. Praise is for Allah. There is no deity except Allah alone, without partner.", repeat: 1, reference: "Sahih Muslim" },
+    m_bless_day: { arabic: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ رَبِّ الْعَالَمِينَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذَا الْيَوْمِ، فَتْحَهُ وَنَصْرَهُ وَنُورَهُ وَبَرَكَتَهُ وَهُدَاهُ.", transliteration: "Asbahna wa asbahal-mulku lillahi rabbil-alamin. Allahumma inni as'aluka khayra hadhal-yawm.", english: "We enter the morning and all sovereignty belongs to Allah, Lord of the worlds. O Allah, I ask You for the good, victory, light, blessing, and guidance of this day.", repeat: 1, reference: "Sunan Abi Dawud" },
+    m_shahada: { arabic: "اللَّهُمَّ إِنِّي أَصْبَحْتُ أُشْهِدُكَ وَأُشْهِدُ حَمَلَةَ عَرْشِكَ وَمَلَائِكَتَكَ وَجَمِيعَ خَلْقِكَ أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ.", transliteration: "Allahumma inni asbahtu ush-hiduka wa ush-hidu hamalata arshika wa mala'ikataka wa jami'a khalqik.", english: "O Allah, I enter the morning calling You, Your bearers of the Throne, Your angels, and all creation to witness that You are Allah, without partner, and Muhammad is Your servant and Messenger.", repeat: 4, reference: "Sunan Abi Dawud" },
+    m_bika_asbahna: { arabic: "اللَّهُمَّ بِكَ أَصْبَحْنَا وَبِكَ أَمْسَيْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ.", transliteration: "Allahumma bika asbahna wa bika amsayna, wa bika nahya wa bika namut, wa ilaykan-nushur.", english: "O Allah, by You we enter the morning and evening, by You we live and die, and to You is the resurrection.", repeat: 1, reference: "Jami` at-Tirmidhi" },
+    m_health: { arabic: "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ.", transliteration: "Allahumma afini fi badani, Allahumma afini fi sam'i, Allahumma afini fi basari, la ilaha illa ant.", english: "O Allah, grant health to my body, hearing, and sight. There is no deity except You.", repeat: 3, reference: "Sunan Abi Dawud" },
+    m_hasbi: { arabic: "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.", transliteration: "Hasbiyallahu la ilaha illa Huwa, alayhi tawakkaltu, wa Huwa Rabbul-Arshil-Azeem.", english: "Allah is sufficient for me. There is no deity except Him. Upon Him I rely, and He is Lord of the Mighty Throne.", repeat: 7, reference: "Sunan Abi Dawud" },
+    m_subhanallah_100: { arabic: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.", transliteration: "Subhanallahi wa bihamdih.", english: "Glory is to Allah and praise is His.", repeat: 100, reference: "Sahih Muslim" },
+    m_lailaha_100: { arabic: "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", transliteration: "La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamd, wa Huwa ala kulli shay'in qadir.", english: "There is no deity except Allah alone, without partner. To Him belongs sovereignty and praise, and He is over all things capable.", repeat: 100, reference: "Sahih al-Bukhari and Sahih Muslim" },
+    m_tasbih_100: { arabic: "سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَاللَّهُ أَكْبَرُ.", transliteration: "Subhanallah, walhamdulillah, wallahu akbar.", english: "Glory is to Allah, praise is for Allah, and Allah is the Greatest.", repeat: 100, reference: "Sahih Muslim" },
+    m_istighfar_100: { arabic: "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ.", transliteration: "Astaghfirullaha wa atubu ilayh.", english: "I seek Allah's forgiveness and repent to Him.", repeat: 100, reference: "Sahih Muslim" }
+};
+
+const morningItems = azkarCollections.morning.items.map((item) => ({ ...item, ...(morningUpdates[item.id] || {}) }));
+const morningUrdu: Record<string, string> = {
+    m_anxiety: "اے اللہ! میں پریشانی، غم، کمزوری، سستی، بزدلی، بخل، قرض کے بوجھ اور لوگوں کے غلبے سے تیری پناہ مانگتا ہوں۔",
+    m_afiyah: "اے اللہ! میں دنیا اور آخرت میں عافیت مانگتا ہوں، اور اپنے دین، دنیا، اہل و مال کی حفاظت چاہتا ہوں۔",
+    m_tawhid: "ہم اسلام کی فطرت، کلمۂ اخلاص، اپنے نبی محمد ﷺ کے دین اور ابراہیم علیہ السلام کی ملت پر صبح کرتے ہیں۔",
+    m_praise_morning: "میں صبح تیری حمد بیان کرتے ہوئے کرتا ہوں اور گواہی دیتا ہوں کہ اللہ کے سوا کوئی معبود نہیں۔",
+    m_good_day: "ہم نے صبح کی اور بادشاہی اللہ ہی کی ہے۔ تمام تعریف اللہ کے لیے ہے اور وہ ہر چیز پر قادر ہے۔",
+    m_bless_day: "اے اللہ! میں آج کے دن کی بھلائی، فتح، نصرت، نور، برکت اور ہدایت مانگتا ہوں۔",
+    m_shahada: "اے اللہ! میں تجھے، تیرے فرشتوں اور تمام مخلوق کو گواہ بناتا ہوں کہ تو ہی اللہ ہے اور محمد ﷺ تیرے بندے اور رسول ہیں۔",
+    m_bika_asbahna: "اے اللہ! تیرے ہی ذریعے ہم صبح کرتے ہیں، تیرے ہی ذریعے شام کرتے ہیں، تیرے ہی ذریعے جیتے اور مرتے ہیں، اور تیری طرف اٹھنا ہے۔",
+    m_health: "اے اللہ! میرے جسم، سماعت اور بصارت کو عافیت دے، تیرے سوا کوئی معبود نہیں۔",
+    m_hasbi: "میرے لیے اللہ کافی ہے، اس کے سوا کوئی معبود نہیں۔ میں اسی پر بھروسہ کرتا ہوں اور وہ عرش عظیم کا رب ہے۔",
+    m_subhanallah_100: "اللہ پاک ہے اور اسی کے لیے حمد ہے۔",
+    m_lailaha_100: "اللہ کے سوا کوئی معبود نہیں، وہ اکیلا ہے، اس کا کوئی شریک نہیں، بادشاہی اور حمد اسی کے لیے ہے۔",
+    m_tasbih_100: "اللہ پاک ہے، تمام حمد اللہ کے لیے ہے اور اللہ سب سے بڑا ہے۔",
+    m_istighfar_100: "میں اللہ سے بخشش مانگتا ہوں اور اسی کی طرف توبہ کرتا ہوں۔"
+};
+const morningAdditions: AzkarItem[] = [
+    { id: 'm_anxiety', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_afiyah', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_tawhid', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_praise_morning', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_good_day', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_bless_day', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_shahada', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_bika_asbahna', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_health', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_hasbi', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_subhanallah_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_lailaha_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_tasbih_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
+    { id: 'm_istighfar_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' }
+].map((item) => ({ ...item, ...(morningUpdates[item.id] || {}), urdu: morningUrdu[item.id] || item.urdu }));
+azkarCollections.morning.items = [...morningItems, ...morningAdditions.filter((addition) => !morningItems.some((item) => item.id === addition.id))];
