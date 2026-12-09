@@ -1121,7 +1121,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    headerIconBtn: { width: 40, height: 42, justifyContent: 'center', alignItems: 'center' },
+    headerIconBtn: { width: 40, height: 42, justifyContent: 'center', alignItems: 'center', zIndex: 2 },
     headerActions: { flexDirection: 'row', alignItems: 'center', width: 80, zIndex: 2 },
     preferenceBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.42)', justifyContent: 'flex-end' },
     preferenceSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 30 },
