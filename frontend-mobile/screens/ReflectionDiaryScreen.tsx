@@ -581,7 +581,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             <SafeAreaView style={{ backgroundColor: colors.primary }} edges={['top']}>
                 <View style={styles.headerBar}>
                     <TouchableOpacity
-                        style={styles.backButton}
+                        style={styles.headerIconBtn}
                         onPress={() => {
                             soundHapticService.triggerFeedback();
                             navigation.goBack();
@@ -590,7 +590,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         accessibilityLabel={isUrdu ? 'واپس جائیں' : 'Go back'}
                         activeOpacity={0.7}
                     >
-                        <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+                        <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
                     </TouchableOpacity>
                     <View style={styles.headerCopy}>
                         <Text accessibilityRole="header" style={[styles.headerTitle, { fontFamily: fonts.bold }]}>
@@ -782,12 +782,12 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                     <SafeAreaView edges={['top']} style={{ backgroundColor: colors.primary }}>
                         <View style={styles.headerBar}>
                             <TouchableOpacity
-                                style={styles.backButton}
+                                style={styles.headerIconBtn}
                                 onPress={() => setModalVisible(false)}
                                 accessibilityRole="button"
                                 accessibilityLabel={isUrdu ? 'واپس جائیں' : 'Go back'}
                             >
-                                <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+                                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
                             </TouchableOpacity>
                             <Text accessibilityRole="header" style={[styles.headerTitle, { fontFamily: fonts.bold, flex: 1 }]}>
                                 {editingEntry
