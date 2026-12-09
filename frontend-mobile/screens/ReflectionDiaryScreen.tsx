@@ -920,7 +920,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 />
                             </View>
 
-                            <View style={[styles.letterActionBar, { backgroundColor: journal.paper, borderColor: journal.line }]}>
+                            <View style={[styles.letterActionBar, styles.letterActionBarHidden, { backgroundColor: journal.paper, borderColor: journal.line }]}>
                                 {([
                                     ['text-outline', isUrdu ? 'فونٹ' : 'Font', () => { setPreferenceFocus('font'); setPreferencesVisible(true); }],
                                     ['resize-outline', isUrdu ? 'سائز' : 'Size', () => { setPreferenceFocus('size'); setPreferencesVisible(true); }],
@@ -1000,6 +1000,20 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 })}
                             </View>
                         </ScrollView>
+                        <View style={[styles.letterActionBar, styles.letterActionBarFixed, { backgroundColor: journal.paper, borderColor: journal.line }]}>
+                            {([
+                                ['text-outline', isUrdu ? 'فونٹ' : 'Font', () => { setPreferenceFocus('font'); setPreferencesVisible(true); }],
+                                ['resize-outline', isUrdu ? 'سائز' : 'Size', () => { setPreferenceFocus('size'); setPreferencesVisible(true); }],
+                                ['color-palette-outline', isUrdu ? 'رنگ' : 'Color', () => { setPreferenceFocus('color'); setPreferencesVisible(true); }],
+                                ['heart-outline', isUrdu ? 'کیفیت' : 'How I feel', () => { setPreferenceFocus('mood'); setPreferencesVisible(true); }],
+                                ['bulb-outline', isUrdu ? 'تجاویز' : 'Prompts', () => { setPreferenceFocus('prompts'); setPreferencesVisible(true); }],
+                            ] as const).map(([icon, label, onPress]) => (
+                                <TouchableOpacity key={label} style={styles.letterActionItem} onPress={onPress} accessibilityRole="button">
+                                    <Ionicons name={icon as any} size={18} color={colors.primary} />
+                                    <Text style={[styles.letterActionLabel, { color: colors.primary, fontFamily: fonts.medium }]} numberOfLines={1}>{label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
                     </SafeAreaView>
                 </KeyboardAvoidingView>
             </Modal>
@@ -1388,6 +1402,8 @@ const styles = StyleSheet.create({
     visiblePreferencesText: { flex: 1, fontSize: 12 },
     pageColorSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, marginRight: 8 },
     letterActionBar: { minHeight: 62, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 },
+    letterActionBarHidden: { display: 'none' },
+    letterActionBarFixed: { position: 'absolute', left: 16, right: 16, bottom: 12, zIndex: 10 },
     letterActionItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54 },
     letterActionLabel: { fontSize: 10 },
     entryHeadingText: { fontSize: 17, marginBottom: 6 },
