@@ -795,6 +795,28 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 })}
                             </View>
                         </>
+                        <View style={styles.preferenceOptionGroup}>
+                            <TouchableOpacity style={styles.preferenceOptionHeader} onPress={() => setExpandedComposerSection(expandedComposerSection === 'mood' ? null : 'mood')}>
+                                <Text style={[styles.preferenceLabel, { color: journal.ink, fontFamily: fonts.semiBold }]}>{isUrdu ? 'دل کی کیفیت' : 'How I feel'}</Text>
+                                <Ionicons name={expandedComposerSection === 'mood' ? 'chevron-up' : 'chevron-down'} size={17} color={journal.accent} />
+                            </TouchableOpacity>
+                            {expandedComposerSection === 'mood' && <View style={styles.preferenceChoices}>{MOOD_OPTIONS.map(mood => (
+                                <TouchableOpacity key={mood.id} onPress={() => { setSelectedMood(selectedMood === mood.id ? undefined : mood.id); setExpandedComposerSection(null); }} style={[styles.preferenceChip, { borderColor: selectedMood === mood.id ? journal.accent : journal.line, backgroundColor: selectedMood === mood.id ? journal.tint : journal.canvas }]}>
+                                    <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: fonts.medium }]}>{isUrdu ? mood.labelUr : mood.labelEn}</Text>
+                                </TouchableOpacity>
+                            ))}</View>}
+                        </View>
+                        <View style={styles.preferenceOptionGroup}>
+                            <TouchableOpacity style={styles.preferenceOptionHeader} onPress={() => setExpandedComposerSection(expandedComposerSection === 'prompts' ? null : 'prompts')}>
+                                <Text style={[styles.preferenceLabel, { color: journal.ink, fontFamily: fonts.semiBold }]}>{isUrdu ? 'لکھنے کی تجاویز' : 'Writing prompts'}</Text>
+                                <Ionicons name={expandedComposerSection === 'prompts' ? 'chevron-up' : 'chevron-down'} size={17} color={journal.accent} />
+                            </TouchableOpacity>
+                            {expandedComposerSection === 'prompts' && <View style={styles.preferenceChoices}>{LETTER_PROMPTS.map(prompt => (
+                                <TouchableOpacity key={prompt.id} onPress={() => { handlePromptChipPress(isUrdu ? prompt.starterUr : prompt.starterEn); setExpandedComposerSection(null); }} style={[styles.preferenceChip, { borderColor: journal.line, backgroundColor: journal.canvas }]}>
+                                    <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: fonts.medium }]}>{isUrdu ? prompt.chipUr : prompt.chipEn}</Text>
+                                </TouchableOpacity>
+                            ))}</View>}
+                        </View>
                         <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'حروف کا سائز' : 'Letter size'}</Text>
                         <View style={styles.sizeControlRow}>
                             <TouchableOpacity onPress={() => setEntryFontSize(size => Math.max(14, size - 1))} style={styles.sizeControlButton}><Text style={styles.sizeControlText}>−</Text></TouchableOpacity>
@@ -902,8 +924,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     ['text-outline', isUrdu ? 'فونٹ' : 'Font', () => setPreferencesVisible(true)],
                                     ['resize-outline', isUrdu ? 'سائز' : 'Size', () => setPreferencesVisible(true)],
                                     ['color-palette-outline', isUrdu ? 'رنگ' : 'Color', () => setPreferencesVisible(true)],
-                                    ['heart-outline', isUrdu ? 'کیفیت' : 'How I feel', () => setExpandedComposerSection(expandedComposerSection === 'mood' ? null : 'mood')],
-                                    ['bulb-outline', isUrdu ? 'تجاویز' : 'Prompts', () => setExpandedComposerSection(expandedComposerSection === 'prompts' ? null : 'prompts')],
+                                    ['heart-outline', isUrdu ? 'کیفیت' : 'How I feel', () => { setExpandedComposerSection('mood'); setPreferencesVisible(true); }],
+                                    ['bulb-outline', isUrdu ? 'تجاویز' : 'Prompts', () => { setExpandedComposerSection('prompts'); setPreferencesVisible(true); }],
                                 ] as const).map(([icon, label, onPress]) => (
                                     <TouchableOpacity key={label} style={styles.letterActionItem} onPress={onPress} accessibilityRole="button">
                                         <Ionicons name={icon as any} size={18} color={journal.accent} />
@@ -1147,6 +1169,8 @@ const styles = StyleSheet.create({
     preferenceChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 10 },
     preferenceChip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
     preferenceChipText: { fontSize: 13 },
+    preferenceOptionGroup: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#D9E1DA', paddingTop: 8, marginTop: 4 },
+    preferenceOptionHeader: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     sizeControlRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 10 },
     sizeControlButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF2EC' },
     sizeControlText: { fontSize: 22, color: '#28583E' },
@@ -1372,7 +1396,7 @@ const styles = StyleSheet.create({
     fontChoice: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
     fontChoiceText: { fontSize: 13 },
     diaryInput: { flexGrow: 1, minHeight: 220, padding: 0, fontSize: 16, lineHeight: 27, textAlignVertical: 'top' },
-    composerOptions: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12 },
+    composerOptions: { display: 'none', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12 },
     composerOptionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 },
     composerOptionLabel: { flex: 1, fontSize: 14 },
     composerOptionValue: { fontSize: 13 },
