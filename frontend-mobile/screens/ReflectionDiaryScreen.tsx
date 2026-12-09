@@ -848,7 +848,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 />
                                 <View pointerEvents="none" style={styles.diaryRules}>
                                     {Array.from({ length: 12 }).map((_, index) => (
-                                        <View key={index} style={[styles.diaryRule, { backgroundColor: pageRule, top: 52 + index * 27 }]} />
+                                        <View key={index} style={[styles.diaryRule, { backgroundColor: pageRule, top: 52 + index * (isUrdu ? Math.max(28, entryFontSize * 1.55) : Math.max(25, entryFontSize * 1.5)) }]} />
                                     ))}
                                 </View>
                                 <Text style={[styles.composerDate, { color: journal.muted, fontFamily: fonts.medium }, isUrdu && styles.urduAlignment]}>
@@ -867,7 +867,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     style={[
                                         styles.diaryInput,
                                         { color: journal.ink, fontFamily: entryFontFamily, fontSize: entryFontSize },
-                                        isUrdu && { textAlign: 'right', writingDirection: 'rtl', lineHeight: 30 },
+                                        isUrdu && { textAlign: 'right', writingDirection: 'rtl', lineHeight: Math.max(28, entryFontSize * 1.55) },
+                                        !isUrdu && { lineHeight: Math.max(25, entryFontSize * 1.5) },
                                     ]}
                                     placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
                                     placeholderTextColor={journal.muted}
