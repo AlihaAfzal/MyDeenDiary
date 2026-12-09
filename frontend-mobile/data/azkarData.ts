@@ -433,3 +433,72 @@ export const azkarCollections: Record<string, CategoryInfo> = {
         ]
     }
 };
+
+// Keep the Before Sleep set aligned with the requested recitation text and counts.
+const beforeSleepUpdates: Record<string, Partial<AzkarItem>> = {
+    sl_surah_sajdah_mulk: {
+        arabic: "الٓمٓ تَنْزِيلُ ... (سورة السجدة)\nتَبَارَكَ الَّذِي ... (سورة الملك)",
+        transliteration: "Surah As-Sajdah and Surah Al-Mulk (1x).",
+        english: "Recite Surah As-Sajdah and Surah Al-Mulk before sleeping for intercession and protection.",
+        repeat: 1,
+        reference: "Before Sleep Adhkar reference"
+    },
+    sl_ayat_al_kursi: {
+        arabic: "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ. اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ، لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ، لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ، مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ، يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ، وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ، وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ، وَلَا يَئُودُهُ حِفْظُهُمَا، وَهُوَ الْعَلِيُّ الْعَظِيمُ.",
+        transliteration: "Ayat al-Kursi (1x).",
+        english: "Recite Ayat al-Kursi once for protection throughout the night until morning.",
+        repeat: 1,
+        reference: "Surah Al-Baqarah (2:255)"
+    },
+    sl_last_two_baqarah: {
+        transliteration: "The last two verses of Surah Al-Baqarah (2:285-286), 1x.",
+        english: "Recite the last two verses of Surah Al-Baqarah at night as a shield of sufficiency.",
+        repeat: 1,
+        reference: "Surah Al-Baqarah (2:285-286)"
+    },
+    sl_protection_punishment: {
+        arabic: "اَللّٰهُمَّ قِنِيْ عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ.",
+        transliteration: "Allahumma qini adhabaka yawma tab'athu ibadak.",
+        english: "O Allah, protect me from Your punishment on the day You resurrect Your servants.",
+        repeat: 3,
+        reference: "Sunan Abi Dawud"
+    },
+    sl_thank_allah_blessing: {
+        arabic: "اَلْحَمْدُ لِلّٰهِ الَّذِيْ أَطْعَمَنَا وَسَقَانَا، وَكَفَانَا، وَآوَانَا، فَكَمْ مِّمَّنْ لَا كَافِيَ لَهُ وَلَا مُؤْوِيَ.",
+        transliteration: "Al-hamdu lillahil-ladhi at'amana wa saqana, wa kafana, wa awana.",
+        english: "All praise is for Allah, Who provided us food and drink, sufficed us, and sheltered us.",
+        repeat: 1,
+        reference: "Sahih Muslim"
+    },
+    sl_protect_four_evils: {
+        arabic: "اَللّٰهُمَّ فَاطِرَ السَّمٰوَاتِ وَالْأَرْضِ، عَالِمَ الْغَيْبِ وَالشَّهَادَةِ، رَبَّ كُلِّ شَيْءٍ وَّمَلِيْكَهُ، أَشْهَدُ أَنْ لَّا إِلٰهَ إِلَّا أَنْتَ، أَعُوْذُ بِكَ مِنْ شَرِّ نَفْسِيْ، وَمِنْ شَرِّ الشَّيْطَانِ وَشِرْكِهِ، وَأَنْ أَقْتَرِفَ عَلَىٰ نَفْسِيْ سُوْءًا أَوْ أَجُرَّهُ إِلَىٰ مُسْلِمٍ.",
+        transliteration: "Allahumma fatiras-samawati wal-ard, alimal-ghaybi wash-shahadah, rabba kulli shay'in wa malikah, a'udhu bika min sharri nafsi wa min sharri ash-shaytani wa shirkih.",
+        english: "O Allah, Creator of the heavens and earth, I seek refuge in You from the evil of my soul, Satan, and his association of partners.",
+        repeat: 1,
+        reference: "Sahih Muslim"
+    },
+    sl_protection_evil_debt: {
+        arabic: "اَللّٰهُمَّ رَبَّ السَّمٰوَاتِ وَرَبَّ الْأَرْضِ وَرَبَّ الْعَرْشِ الْعَظِيْمِ، رَبَّنَا وَرَبَّ كُلِّ شَيْءٍ، فَالِقَ الْحَبِّ وَالنَّوَىٰ، وَمُنْزِلَ التَّوْرَاةِ وَالْإِنْجِيْلِ وَالْفُرْقَانِ، أَعُوْذُ بِكَ مِنْ شَرِّ كُلِّ شَيْءٍ أَنْتَ آخِذٌ بِنَاصِيَتِهِ، اَللّٰهُمَّ أَنْتَ الْأَوَّلُ فَلَيْسَ قَبْلَكَ شَيْءٌ، وَأَنْتَ الْآخِرُ فَلَيْسَ بَعْدَكَ شَيْءٌ، وَأَنْتَ الظَّاهِرُ فَلَيْسَ فَوْقَكَ شَيْءٌ، وَأَنْتَ الْبَاطِنُ فَلَيْسَ دُوْنَكَ شَيْءٌ، اِقْضِ عَنَّا الدَّيْنَ وَأَغْنِنَا مِنَ الْفَقْرِ.",
+        transliteration: "Allahumma rabban-samawati wa rabban-ardi wa rabbal-arshil-azim, rabbana wa rabba kulli shay, faliqal-habbi wan-nawa, wa munzilat-tawrati wal-injili wal-furqan, a'udhu bika min sharri kulli shay'in anta akhidhun binasiyatih. Allahumma antal-awwalu falaysa qablaka shay, wa antal-akhir falaysa ba'daka shay, wa antaz-zahiru falaysa fawqaka shay, wa antal-batinu falaysa dunaka shay, iqdi annad-dayna wa aghnina minal-faqr.",
+        english: "O Allah, Lord of the heavens, earth, and mighty throne, protect me from the evil of everything You control, settle our debt, and enrich us from poverty.",
+        repeat: 1,
+        reference: "Sahih Muslim"
+    }
+};
+
+azkarCollections.sleep.items = azkarCollections.sleep.items.map((item) => ({
+    ...item,
+    ...(beforeSleepUpdates[item.id] || {}),
+}));
+
+if (!azkarCollections.sleep.items.some((item) => item.id === 'sl_core_sleep_dua')) {
+    azkarCollections.sleep.items.push({
+        id: 'sl_core_sleep_dua',
+        arabic: "اللَّهُمَّ بِاسْمِكَ أَمُوتُ وَأَحْيَا",
+        transliteration: "Allahumma bismika amutu wa ahya (1x).",
+        english: "In Your name, O Allah, I die and I live.",
+        urdu: "اے اللہ! تیرے ہی نام کے ساتھ مرتا اور جیتا ہوں۔",
+        repeat: 1,
+        reference: "Sahih al-Bukhari"
+    });
+}
