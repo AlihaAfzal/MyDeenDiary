@@ -151,6 +151,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             : entryFontFamily === 'serif'
                 ? Math.max(26, Math.round(entryFontSize * 1.55))
                 : Math.max(25, Math.round(entryFontSize * 1.5));
+    const writingRuleTop = selectedWritingIsUrdu ? 52 : 58;
 
     // Modal state for Reading Full Letter
     const [readingEntry, setReadingEntry] = useState<ReflectionEntry | null>(null);
@@ -897,7 +898,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 />
                                 <View pointerEvents="none" style={styles.diaryRules}>
                                     {Array.from({ length: 12 }).map((_, index) => (
-                                        <View key={index} style={[styles.diaryRule, { backgroundColor: pageRule, top: 52 + index * writingLineHeight }]} />
+                                        <View key={index} style={[styles.diaryRule, { backgroundColor: pageRule, top: writingRuleTop + index * writingLineHeight }]} />
                                     ))}
                                 </View>
                                 <Text style={[styles.composerDate, { color: journal.muted, fontFamily: fonts.medium }, isUrdu && styles.urduAlignment]}>
