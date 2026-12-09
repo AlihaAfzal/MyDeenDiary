@@ -2027,10 +2027,10 @@ export default function ProfileScreen({ navigation }: any) {
                     onRequestClose={() => setEditProfileModalVisible(false)}
                 >
                     <KeyboardAvoidingView
-                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        behavior="padding"
                         style={styles.actionSheetOverlay}
                     >
-                        <View style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border, maxHeight: '90%' }]}>
                             {/* Centered Grab Handle Bar */}
                             <View style={[styles.sheetGrabHandle, { backgroundColor: isDark ? '#4B5563' : '#D1D5DB' }]} />
 
@@ -2052,6 +2052,7 @@ export default function ProfileScreen({ navigation }: any) {
                                 </TouchableOpacity>
                             </View>
 
+                            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
                             <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold, marginTop: 6 }]}>
                                 {t('fullName')}
                             </Text>
@@ -2090,6 +2091,7 @@ export default function ProfileScreen({ navigation }: any) {
                                     </Text>
                                 )}
                             </TouchableOpacity>
+                            </ScrollView>
                         </View>
                     </KeyboardAvoidingView>
                 </Modal>
