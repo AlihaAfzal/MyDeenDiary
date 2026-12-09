@@ -943,7 +943,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                                     {isUrdu ? (cat.subtitleUr || cat.subtitle) : cat.subtitle}
                                                 </Text>
                                             </View>
-                                            <Ionicons name="arrow-forward" size={17} color={colors.primary} />
+                                            <Ionicons name="chevron-forward" size={19} color={colors.primary} />
                                         </TouchableOpacity>
                                     );
                                 })}
