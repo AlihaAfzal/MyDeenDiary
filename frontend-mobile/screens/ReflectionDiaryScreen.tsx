@@ -147,11 +147,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const writingLineHeight = selectedWritingIsUrdu
         ? Math.max(28, Math.round(entryFontSize * 1.58))
         : entryFontFamily === 'cursive'
-            ? Math.max(27, Math.round(entryFontSize * 1.62))
+            ? Math.max(29, Math.round(entryFontSize * 1.72))
             : entryFontFamily === 'serif'
-                ? Math.max(26, Math.round(entryFontSize * 1.55))
-                : Math.max(25, Math.round(entryFontSize * 1.5));
-    const writingRuleTop = selectedWritingIsUrdu ? 52 : 58;
+                ? Math.max(28, Math.round(entryFontSize * 1.65))
+                : Math.max(27, Math.round(entryFontSize * 1.62));
+    const writingRuleTop = selectedWritingIsUrdu ? 52 : 68;
 
     // Modal state for Reading Full Letter
     const [readingEntry, setReadingEntry] = useState<ReflectionEntry | null>(null);
