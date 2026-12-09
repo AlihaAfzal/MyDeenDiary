@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useArabic, URDU_CURATED_FONTS, UrduFontOption } from '../context/ArabicContext';
 import { soundHapticService } from '../services/soundHapticsService';
 import { API_BASE_URL, fetchWithTimeout } from './config';
 
@@ -115,6 +116,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         ? { canvas: '#141B17', paper: '#1C2520', ink: '#ECF2E9', muted: '#B0BEB2', line: '#39463D', accent: '#B4D6BD', tint: '#29382F', button: '#C3DEC9', onButton: '#192C21' }
         : { canvas: '#F7F6F1', paper: '#FFFFFF', ink: '#212D26', muted: '#56645B', line: '#DDDFD6', accent: '#28583E', tint: '#EBF0E9', button: '#28583E', onButton: '#FFFFFF' };
     const { t, fonts, isUrdu } = useLanguage();
+    const { urduFont, setUrduFont, getUrduStyle } = useArabic();
 
     const [entries, setEntries] = useState<ReflectionEntry[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -130,8 +132,10 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const [selectedMood, setSelectedMood] = useState<LetterMood | undefined>(undefined);
     const [saving, setSaving] = useState<boolean>(false);
     const [expandedComposerSection, setExpandedComposerSection] = useState<'mood' | 'prompts' | null>(null);
+    const [preferencesVisible, setPreferencesVisible] = useState(false);
+    const [pageTone, setPageTone] = useState<'warm' | 'plain' | 'soft'>('warm');
     const composerMood = MOOD_OPTIONS.find(mood => mood.id === selectedMood);
-    const diaryPage = isDark ? '#28241F' : '#FFF5E8';
+    const diaryPage = isDark ? '#28241F' : pageTone === 'plain' ? '#FFFFFF' : pageTone === 'soft' ? '#EEF7F0' : '#FFF5E8';
     const pageRule = isDark ? '#775A57' : '#E7BEB4';
 
     // Modal state for Reading Full Letter
@@ -165,6 +169,9 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
     useEffect(() => {
         loadReflections();
+        AsyncStorage.getItem('lettersPageTone').then(value => {
+            if (value === 'plain' || value === 'soft' || value === 'warm') setPageTone(value);
+        }).catch(() => undefined);
     }, []);
 
     const loadReflections = async () => {
@@ -539,7 +546,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         styles.entryBodyText,
                         {
                             color: journal.ink,
-                            fontFamily: letterFontFamily,
+                            fontFamily: isUrdu ? urduFont : letterFontFamily,
                             includeFontPadding: false,
                         },
                         isUrdu && { fontSize: 16, lineHeight: 26, textAlign: 'right', writingDirection: 'rtl' },
@@ -601,6 +608,14 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         activeOpacity={0.8}
                     >
                         <Ionicons name="add" size={20} color="#FFFFFF" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.headerIconBtn}
+                        onPress={() => setPreferencesVisible(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel={isUrdu ? 'ترجیحات' : 'Letter preferences'}
+                    >
+                        <Ionicons name="options-outline" size={20} color="#FFFFFF" />
                     </TouchableOpacity>
                 </View>
             </SafeAreaView>
@@ -720,6 +735,44 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             />
 
             <Modal
+                visible={preferencesVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setPreferencesVisible(false)}
+            >
+                <View style={styles.preferenceBackdrop}>
+                    <View style={[styles.preferenceSheet, { backgroundColor: journal.paper }]}>
+                        <View style={styles.preferenceTitleRow}>
+                            <Text style={[styles.preferenceTitle, { color: journal.ink, fontFamily: fonts.bold }]}>{isUrdu ? 'خط کی ترجیحات' : 'Letter preferences'}</Text>
+                            <TouchableOpacity onPress={() => setPreferencesVisible(false)} accessibilityLabel="Close preferences">
+                                <Ionicons name="close" size={22} color={journal.ink} />
+                            </TouchableOpacity>
+                        </View>
+                        {isUrdu && <>
+                            <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{'اردو فونٹ'}</Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.preferenceChoices}>
+                                {URDU_CURATED_FONTS.map(font => {
+                                    const selected = urduFont === font.id;
+                                    return <TouchableOpacity key={font.id} onPress={() => setUrduFont(font.id as UrduFontOption)} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
+                                        <Text style={[styles.preferenceChipText, getUrduStyle({ customFactor: 0.78 }), { color: journal.ink }]}>{font.nameEn}</Text>
+                                    </TouchableOpacity>;
+                                })}
+                            </ScrollView>
+                        </>}
+                        <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'صفحے کا رنگ' : 'Page color'}</Text>
+                        <View style={styles.preferenceChoices}>
+                            {([['warm', isUrdu ? 'گرم' : 'Warm'], ['plain', isUrdu ? 'سادہ' : 'Plain'], ['soft', isUrdu ? 'نرم سبز' : 'Soft green']] as const).map(([tone, label]) => {
+                                const selected = pageTone === tone;
+                                return <TouchableOpacity key={tone} onPress={() => { setPageTone(tone); AsyncStorage.setItem('lettersPageTone', tone).catch(() => undefined); }} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: tone === 'warm' ? '#FFF5E8' : tone === 'plain' ? '#FFFFFF' : '#EEF7F0' }]}>
+                                    <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: fonts.medium }]}>{label}</Text>
+                                </TouchableOpacity>;
+                            })}
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
+            <Modal
                 visible={modalVisible}
                 animationType="slide"
                 presentationStyle="fullScreen"
@@ -780,7 +833,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     accessibilityLabel={isUrdu ? 'خط تحریر کریں' : 'Write your letter'}
                                     style={[
                                         styles.diaryInput,
-                                        { color: journal.ink, fontFamily: entryFontStyle === 'handwriting' ? 'cursive' : entryFontStyle === 'calligraphy' ? 'serif' : fonts.regular },
+                                        { color: journal.ink, fontFamily: isUrdu ? urduFont : entryFontStyle === 'handwriting' ? 'cursive' : entryFontStyle === 'calligraphy' ? 'serif' : fonts.regular },
                                         isUrdu && { textAlign: 'right', writingDirection: 'rtl', lineHeight: 30 },
                                     ]}
                                     placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
@@ -1027,10 +1080,19 @@ const styles = StyleSheet.create({
         width: 42,
         height: 42,
         borderRadius: 12,
-        backgroundColor: 'rgba(255, 255, 255, 0.18)',
+        backgroundColor: 'transparent',
         justifyContent: 'center',
         alignItems: 'center',
     },
+    headerIconBtn: { width: 40, height: 42, justifyContent: 'center', alignItems: 'center' },
+    preferenceBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.42)', justifyContent: 'flex-end' },
+    preferenceSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 30 },
+    preferenceTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
+    preferenceTitle: { fontSize: 18 },
+    preferenceLabel: { fontSize: 13, marginBottom: 9, marginTop: 4 },
+    preferenceChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 10 },
+    preferenceChip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
+    preferenceChipText: { fontSize: 13 },
     scrollContent: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40 },
     promptsSection: {
         marginBottom: 16,
