@@ -511,6 +511,8 @@ export async function syncPrayerMissedStatusForDate(
     }
 
     const { appMissedDates, exemptDates } = await loadRawQazaRecords(email);
+    const hanafiWitr = !(await isWitrOptional(email));
+    const autoWitrDates = await loadAutoWitrMissedDates(email);
     const isExempt = !!exemptDates[dateStr]?.includes(prayerKey);
 
     const currentMissedForDate = new Set<QazaPrayerKey>(appMissedDates[dateStr] || []);
@@ -519,6 +521,19 @@ export async function syncPrayerMissedStatusForDate(
         currentMissedForDate.delete(prayerKey);
     } else {
         currentMissedForDate.add(prayerKey);
+    }
+
+    // In Hanafi fiqh, an Isha miss also creates one Witr Qaza for that date.
+    // Track only automatic Witr entries so manual Witr edits are never removed.
+    if (hanafiWitr && prayerKey === 'isha') {
+        if (!isPrayed && !isExempt) {
+            currentMissedForDate.add('witr');
+            autoWitrDates[dateStr] = true;
+        } else if (autoWitrDates[dateStr]) {
+            currentMissedForDate.delete('witr');
+            delete autoWitrDates[dateStr];
+        }
+        await saveAutoWitrMissedDates(email, autoWitrDates);
     }
 
     const updatedMissedDates = {
@@ -556,6 +571,8 @@ export async function syncMonthMissedPrayersToQaza(
 
     const { appMissedDates, exemptDates } = await loadRawQazaRecords(email);
     const updatedMissedDates = { ...appMissedDates };
+    const hanafiWitr = !(await isWitrOptional(email));
+    const autoWitrDates = await loadAutoWitrMissedDates(email);
     let hasChanges = false;
 
     const prayersToTrack: QazaPrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -586,6 +603,17 @@ export async function syncMonthMissedPrayersToQaza(
             }
         });
 
+        if (hanafiWitr) {
+            const isIshaMissed = existingMisses.has('isha');
+            if (isIshaMissed) {
+                existingMisses.add('witr');
+                autoWitrDates[dateStr] = true;
+            } else if (autoWitrDates[dateStr]) {
+                existingMisses.delete('witr');
+                delete autoWitrDates[dateStr];
+            }
+        }
+
         if ([...existingMisses].sort().join(',') !== originalMisses) {
             if (existingMisses.size > 0) {
                 updatedMissedDates[dateStr] = Array.from(existingMisses);
@@ -598,6 +626,9 @@ export async function syncMonthMissedPrayersToQaza(
 
     if (hasChanges) {
         await AsyncStorage.setItem(getAppMissedQazaKey(emailKey), JSON.stringify(updatedMissedDates));
+    }
+    if (hanafiWitr) {
+        await saveAutoWitrMissedDates(email, autoWitrDates);
     }
 
     const updatedStats = await calculateQazaStats(email);
@@ -653,6 +684,23 @@ export async function isWitrOptional(email?: string | null): Promise<boolean> {
     } catch {
         return false;
     }
+}
+
+const getAutoWitrMissedKey = (email?: string | null): string =>
+    `userAutoWitrMissed_${getEmailKey(email)}`;
+
+async function loadAutoWitrMissedDates(email?: string | null): Promise<Record<string, boolean>> {
+    try {
+        const raw = await AsyncStorage.getItem(getAutoWitrMissedKey(email));
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+async function saveAutoWitrMissedDates(email: string | null | undefined, dates: Record<string, boolean>): Promise<void> {
+    await AsyncStorage.setItem(getAutoWitrMissedKey(email), JSON.stringify(dates)).catch(() => {});
 }
 
 /**
