@@ -150,6 +150,8 @@ export default function DashboardScreen({ navigation, route }: any) {
     const [streak, setStreak] = useState(7);
     const [bestStreak, setBestStreak] = useState(14);
     const [drawerVisible, setDrawerVisible] = useState(false);
+    const [guideVisible, setGuideVisible] = useState(false);
+    const [streakHistoryVisible, setStreakHistoryVisible] = useState(false);
     const [walkthroughVisible, setWalkthroughVisible] = useState(false);
     const walkthroughActive = useRef(false);
     const shouldLaunchWalkthrough = route?.params?.startWalkthrough === true;
@@ -794,12 +796,12 @@ export default function DashboardScreen({ navigation, route }: any) {
                                 </Text>
                             </View>
 
-                            <View style={styles.streakBadge}>
+                            <TouchableOpacity style={styles.streakBadge} onPress={() => setStreakHistoryVisible(true)} activeOpacity={0.75}>
                                 <Ionicons name="flame" size={13} color="#FF7A00" style={{ marginRight: 4 }} />
                                 <Text style={[styles.streakBadgeText, { fontFamily: fonts.bold, includeFontPadding: false }]}>
                                     {streak} {t('dayStreak')} | {t('best')}: {bestStreak}
                                 </Text>
-                            </View>
+                            </TouchableOpacity>
                         </View>
 
                         {/* Ayah of the Day Card */}
@@ -1434,7 +1436,48 @@ export default function DashboardScreen({ navigation, route }: any) {
                 streak={streak}
                 bestStreak={bestStreak}
                 onOpenWalkthrough={() => setWalkthroughVisible(true)}
+                onOpenGuide={() => setGuideVisible(true)}
             />
+
+            <Modal visible={streakHistoryVisible} transparent animationType="slide" onRequestClose={() => setStreakHistoryVisible(false)}>
+                <View style={styles.infoModalBackdrop}>
+                    <View style={[styles.infoModalCard, { backgroundColor: colors.surface }]}>
+                        <View style={styles.infoModalHeader}>
+                            <Text style={[styles.infoModalTitle, { color: colors.text, fontFamily: fonts.bold }]}>{isUrdu ? 'اسٹریک کی تفصیل' : 'Streak History'}</Text>
+                            <TouchableOpacity onPress={() => setStreakHistoryVisible(false)}><Ionicons name="close" size={22} color={colors.secondaryText} /></TouchableOpacity>
+                        </View>
+                        <Text style={[styles.infoModalBody, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                            {isUrdu ? `موجودہ اسٹریک: ${streak} دن\nبہترین اسٹریک: ${bestStreak} دن\nپانچوں فرض نمازیں مکمل کرنے پر دن میں ایک اضافہ ہوتا ہے۔` : `Current streak: ${streak} days\nBest streak: ${bestStreak} days\nComplete all five prayers to earn one streak day. A missed day breaks the current streak.`}
+                        </Text>
+                    </View>
+                </View>
+            </Modal>
+
+            <Modal visible={guideVisible} animationType="slide" onRequestClose={() => setGuideVisible(false)}>
+                <SafeAreaView style={[styles.guideScreen, { backgroundColor: colors.background }]}>
+                    <View style={[styles.guideHeader, { backgroundColor: colors.primary }]}>
+                        <TouchableOpacity onPress={() => setGuideVisible(false)}><Ionicons name="arrow-back" size={23} color="#FFFFFF" /></TouchableOpacity>
+                        <Text style={[styles.guideTitle, { color: '#FFFFFF', fontFamily: fonts.bold }]}>{isUrdu ? 'ایپ رہنما' : 'My Deen Diary Guide'}</Text>
+                        <View style={{ width: 23 }} />
+                    </View>
+                    <ScrollView contentContainerStyle={styles.guideContent}>
+                        {[
+                            ['Prayer tracking', 'Mark each Farz prayer as prayed. Completing all five on a date earns one continuous streak day.'],
+                            ['Monthly Log', 'Review and update prayer and Azkar records by date.'],
+                            ['Qaza', 'Missed past prayers are tracked by date and prayer slot without duplicate entries.'],
+                            ['Azkar', 'Open Morning, Evening, Before Sleep, or After Salah and use Tap to count.'],
+                            ['Quran', 'Choose Card or Mushaf mode and adjust script, font size, translation, and colors in reading settings.'],
+                            ['Reminders', 'Configure prayer, Azkar, and daily review reminders from Settings.'],
+                            ['Themes and language', 'Change light or dark theme, language, and reading preferences in Settings.'],
+                        ].map(([title, description]) => (
+                            <View key={title} style={[styles.guideItem, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}>
+                                <Text style={[styles.guideItemTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>{title}</Text>
+                                <Text style={[styles.guideItemDescription, { color: colors.secondaryText, fontFamily: fonts.regular }]}>{description}</Text>
+                            </View>
+                        ))}
+                    </ScrollView>
+                </SafeAreaView>
+            </Modal>
 
             {/* Introductory App Walkthrough Modal */}
             <WalkthroughModal
@@ -1848,6 +1891,18 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         letterSpacing: 0.2,
     },
+    infoModalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    infoModalCard: { padding: 22, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
+    infoModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+    infoModalTitle: { fontSize: 19 },
+    infoModalBody: { fontSize: 15, lineHeight: 24, paddingBottom: 12 },
+    guideScreen: { flex: 1 },
+    guideHeader: { height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 },
+    guideTitle: { fontSize: 18 },
+    guideContent: { padding: 18, gap: 12 },
+    guideItem: { borderWidth: 1, borderRadius: 14, padding: 15 },
+    guideItemTitle: { fontSize: 16, marginBottom: 5 },
+    guideItemDescription: { fontSize: 14, lineHeight: 21 },
     ayahCard: {
         backgroundColor: 'rgba(255, 255, 255, 0.12)',
         borderRadius: 16,

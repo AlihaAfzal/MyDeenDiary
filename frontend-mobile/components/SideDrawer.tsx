@@ -22,6 +22,7 @@ interface SideDrawerProps {
     streak: number;
     bestStreak: number;
     onOpenWalkthrough?: () => void;
+    onOpenGuide?: () => void;
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -34,6 +35,7 @@ export default function SideDrawer({
     streak,
     bestStreak,
     onOpenWalkthrough,
+    onOpenGuide,
 }: SideDrawerProps) {
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
@@ -171,6 +173,22 @@ export default function SideDrawer({
                                     </View>
                                     <Text style={[styles.navRowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
                                         {t('homeTab')}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={[styles.navRow, { borderBottomColor: colors.borderLight }]}
+                                    onPress={() => {
+                                        onClose();
+                                        onOpenGuide?.();
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <View style={[styles.iconBox, { backgroundColor: colors.background }]}>
+                                        <Ionicons name="book-outline" size={18} color={colors.primary} />
+                                    </View>
+                                    <Text style={[styles.navRowText, { color: colors.text, fontFamily: fonts.semiBold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
+                                        {isUrdu ? 'رہنما' : 'Guide'}
                                     </Text>
                                 </TouchableOpacity>
 
