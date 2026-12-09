@@ -859,18 +859,6 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
                     <SafeAreaView edges={['bottom']} style={styles.fullContainer}>
                         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.composerContent}>
-                            <TouchableOpacity
-                                style={[styles.visiblePreferences, { backgroundColor: journal.paper, borderColor: journal.line }]}
-                                onPress={() => setPreferencesVisible(true)}
-                                accessibilityRole="button"
-                                accessibilityLabel={isUrdu ? 'تحریر کی ترجیحات' : 'Writing preferences'}
-                            >
-                                <Text style={[styles.visiblePreferencesText, { color: journal.muted, fontFamily: entryFontFamily }]} numberOfLines={1}>
-                                    Aa  {selectedFontLabel} · {entryFontSize}
-                                </Text>
-                                <View style={[styles.pageColorSwatch, { backgroundColor: diaryPage, borderColor: pageRule }]} />
-                                <Ionicons name="chevron-forward" size={15} color={journal.muted} />
-                            </TouchableOpacity>
                             <View style={[styles.diaryPage, { backgroundColor: diaryPage, borderColor: journal.line }]}>
                                 <View
                                     pointerEvents="none"
@@ -907,6 +895,21 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     value={entryText}
                                     onChangeText={setEntryText}
                                 />
+                            </View>
+
+                            <View style={[styles.letterActionBar, { backgroundColor: journal.paper, borderColor: journal.line }]}>
+                                {([
+                                    ['text-outline', isUrdu ? 'فونٹ' : 'Font', () => setPreferencesVisible(true)],
+                                    ['resize-outline', isUrdu ? 'سائز' : 'Size', () => setPreferencesVisible(true)],
+                                    ['color-palette-outline', isUrdu ? 'رنگ' : 'Color', () => setPreferencesVisible(true)],
+                                    ['heart-outline', isUrdu ? 'کیفیت' : 'How I feel', () => setExpandedComposerSection(expandedComposerSection === 'mood' ? null : 'mood')],
+                                    ['bulb-outline', isUrdu ? 'تجاویز' : 'Prompts', () => setExpandedComposerSection(expandedComposerSection === 'prompts' ? null : 'prompts')],
+                                ] as const).map(([icon, label, onPress]) => (
+                                    <TouchableOpacity key={label} style={styles.letterActionItem} onPress={onPress} accessibilityRole="button">
+                                        <Ionicons name={icon as any} size={18} color={journal.accent} />
+                                        <Text style={[styles.letterActionLabel, { color: journal.muted, fontFamily: fonts.medium }]} numberOfLines={1}>{label}</Text>
+                                    </TouchableOpacity>
+                                ))}
                             </View>
 
                             <View style={[styles.composerOptions, { backgroundColor: journal.paper, borderColor: journal.line }]}>
@@ -1359,6 +1362,9 @@ const styles = StyleSheet.create({
     visiblePreferences: { minHeight: 34, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', paddingVertical: 6, marginBottom: 10 },
     visiblePreferencesText: { flex: 1, fontSize: 12 },
     pageColorSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, marginRight: 8 },
+    letterActionBar: { minHeight: 62, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 },
+    letterActionItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54 },
+    letterActionLabel: { fontSize: 10 },
     entryHeadingText: { fontSize: 17, marginBottom: 6 },
     fontPicker: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12 },
     fontPickerLabel: { fontSize: 14, marginBottom: 9 },
