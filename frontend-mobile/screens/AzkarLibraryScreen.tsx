@@ -916,7 +916,6 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             {isUrdu ? 'اپنے وقت کے مطابق ذکر منتخب کریں' : 'Choose a collection for this moment'}
                                         </Text>
                                     </View>
-                                    <Ionicons name="sparkles-outline" size={20} color={colors.primary} />
                                 </View>
 
                                 {/* Category Cards */}
@@ -1587,20 +1586,21 @@ const styles = StyleSheet.create({
         paddingBottom: 16,
     },
     ayahBanner: {
-        padding: 16,
-        borderRadius: 14,
-        marginBottom: 16,
+        paddingVertical: 11,
+        paddingHorizontal: 13,
+        borderRadius: 12,
+        marginBottom: 12,
         borderWidth: 1,
     },
     ayahArabic: {
-        fontSize: 18,
-        marginBottom: 6,
+        fontSize: 16,
+        marginBottom: 3,
     },
     ayahTranslation: {
-        fontSize: 12.5,
+        fontSize: 11.5,
         textAlign: 'center',
-        lineHeight: 18,
-        marginBottom: 6,
+        lineHeight: 16,
+        marginBottom: 3,
     },
     ayahReference: {
         fontSize: 11,
