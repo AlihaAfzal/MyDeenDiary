@@ -480,6 +480,23 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         );
     };
 
+    const closeComposer = () => {
+        const hasChanges = Boolean(entryText.trim() || entryHeading.trim() || selectedMood || entryFontSize !== (editingEntry?.fontSize || 18) || entryFontFamily !== (editingEntry?.fontFamily || fonts.regular));
+        if (!hasChanges) {
+            setModalVisible(false);
+            return;
+        }
+        Alert.alert(
+            isUrdu ? 'خط محفوظ نہیں ہے' : 'Save this letter?',
+            isUrdu ? 'کیا آپ اس خط کو محفوظ کرنا چاہتے ہیں؟' : 'You have unsaved changes. Would you like to save them?',
+            [
+                { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
+                { text: isUrdu ? 'محفوظ نہ کریں' : 'Discard', style: 'destructive', onPress: () => setModalVisible(false) },
+                { text: isUrdu ? 'محفوظ کریں' : 'Save', onPress: () => { void handleSaveEntry(); } },
+            ]
+        );
+    };
+
     const filteredEntries = useMemo(() => {
         if (!searchQuery.trim()) return entries;
         const q = searchQuery.toLowerCase();
@@ -800,14 +817,14 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 visible={modalVisible}
                 animationType="slide"
                 presentationStyle="fullScreen"
-                onRequestClose={() => setModalVisible(false)}
+                onRequestClose={closeComposer}
             >
                 <KeyboardAvoidingView behavior="padding" style={[styles.fullContainer, { backgroundColor: journal.canvas }]}>
                     <SafeAreaView edges={['top']} style={{ backgroundColor: colors.primary }}>
                         <View style={styles.headerBar}>
                             <TouchableOpacity
                                 style={styles.headerIconBtn}
-                                onPress={() => setModalVisible(false)}
+                                onPress={closeComposer}
                                 accessibilityRole="button"
                                 accessibilityLabel={isUrdu ? 'واپس جائیں' : 'Go back'}
                             >
