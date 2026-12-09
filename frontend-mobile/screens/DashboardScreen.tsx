@@ -279,12 +279,11 @@ export default function DashboardScreen({ navigation, route }: any) {
             const yesterdayStr = getLocalDateStr(yesterday);
             const emailKey = getEmailKey(email);
 
-            // Check if user account was created today or later
+            // Keep brand-new accounts from being asked about dates before they started.
+            // The tracked-day check below also handles accounts whose stored creation
+            // date is ahead because the backend and device use different time zones.
             const createdDateStr = await getAccountCreationDate(email);
-            // A new account has no prior tracked day to review yet.
-            if (!email || createdDateStr >= getLocalDateStr()) {
-                return;
-            }
+            const isNewAccountBoundary = !email || createdDateStr >= getLocalDateStr();
 
             // Check if yesterday was already resolved or dismissed
             const lastReviewed = await AsyncStorage.getItem(`lastReviewedUnmarkedDate_${emailKey}`);
@@ -314,6 +313,20 @@ export default function DashboardScreen({ navigation, route }: any) {
                     if (!cachedMatrix) return;
                 }
             }
+
+            // A new account is eligible only when yesterday is already a tracked day.
+            // Returning users therefore still get the prompt on the next calendar day,
+            // even if the stored creation date falls on today's date.
+            if (isNewAccountBoundary) {
+                const yesterdayDay = yesterday.getDate();
+                const hasTrackedYesterday = ALL_FARZ_PRAYERS.some((p) =>
+                    Object.prototype.hasOwnProperty.call(savedMatrix, `${p.key}_${yesterdayDay}`) ||
+                    Object.prototype.hasOwnProperty.call(savedMatrix, `${p.key}_review_missed_${yesterdayDay}`) ||
+                    Object.prototype.hasOwnProperty.call(savedMatrix, `${p.key}_exempt_${yesterdayDay}`)
+                );
+                if (!hasTrackedYesterday) return;
+            }
+
             const yesterdayPrayers = await loadTodayPrayers(email, yesterdayStr);
             const { appMissedDates, exemptDates } = await loadRawQazaRecords(email);
             const day = yesterday.getDate();
