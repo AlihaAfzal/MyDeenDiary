@@ -2070,9 +2070,10 @@ export default function ProfileScreen({ navigation }: any) {
                             <TextInput
                                 style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
                                 value={email}
-                                onChangeText={setEmail}
                                 keyboardType="email-address"
                                 autoCapitalize="none"
+                                editable={false}
+                                selectTextOnFocus={false}
                                 placeholder="Enter email"
                                 placeholderTextColor={colors.textPlaceholder}
                             />
