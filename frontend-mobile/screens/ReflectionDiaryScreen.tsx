@@ -151,7 +151,6 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             : entryFontFamily === 'serif'
                 ? Math.max(28, Math.round(entryFontSize * 1.65))
                 : Math.max(27, Math.round(entryFontSize * 1.62));
-    const writingRuleTop = selectedWritingIsUrdu ? 52 : 68;
 
     // Modal state for Reading Full Letter
     const [readingEntry, setReadingEntry] = useState<ReflectionEntry | null>(null);
@@ -896,11 +895,6 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     pointerEvents="none"
                                     style={[styles.diaryMargin, isUrdu ? { right: 14 } : { left: 14 }, { backgroundColor: pageRule }]}
                                 />
-                                <View pointerEvents="none" style={styles.diaryRules}>
-                                    {Array.from({ length: 12 }).map((_, index) => (
-                                        <View key={index} style={[styles.diaryRule, { backgroundColor: pageRule, top: writingRuleTop + index * writingLineHeight }]} />
-                                    ))}
-                                </View>
                                 <Text style={[styles.composerDate, { color: journal.muted, fontFamily: fonts.medium }, isUrdu && styles.urduAlignment]}>
                                     {formatLetterDateTime(editingEntry?.updatedAt || new Date().toISOString(), isUrdu)}
                                 </Text>
@@ -1403,8 +1397,6 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     diaryMargin: { position: 'absolute', width: StyleSheet.hairlineWidth, top: 0, bottom: 0 },
-    diaryRules: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-    diaryRule: { position: 'absolute', left: 14, right: 14, height: StyleSheet.hairlineWidth, opacity: 0.55 },
     composerDate: { fontSize: 12, marginBottom: 10 },
     letterHeadingInput: { fontSize: 19, marginBottom: 10, paddingVertical: 3 },
     visiblePreferences: { minHeight: 34, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', paddingVertical: 6, marginBottom: 10 },
