@@ -1173,7 +1173,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                                 activeOpacity={0.7}
                             >
                                 <View style={[styles.featureIconBadge, { backgroundColor: isDark ? '#162b20' : '#EAF5EE' }]}>
-                                    <Ionicons name="create-outline" size={22} color={colors.primary} />
+                                    <Ionicons name="mail-open-outline" size={22} color={colors.primary} />
                                 </View>
                                 <Text
                                     style={[

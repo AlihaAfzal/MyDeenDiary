@@ -27,6 +27,8 @@ export interface ReflectionEntry {
     id: string;
     date: string; // YYYY-MM-DD
     text: string;
+    heading?: string;
+    fontStyle?: 'simple' | 'handwriting' | 'calligraphy';
     mood?: LetterMood;
     hijriDate?: string;
     updatedAt: string;
@@ -122,6 +124,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const [modalVisible, setModalVisible] = useState<boolean>(false);
     const [editingEntry, setEditingEntry] = useState<ReflectionEntry | null>(null);
     const [entryText, setEntryText] = useState<string>('');
+    const [entryHeading, setEntryHeading] = useState<string>('');
+    const [entryFontStyle, setEntryFontStyle] = useState<'simple' | 'handwriting' | 'calligraphy'>('simple');
     const [entryDate, setEntryDate] = useState<string>('');
     const [selectedMood, setSelectedMood] = useState<LetterMood | undefined>(undefined);
     const [saving, setSaving] = useState<boolean>(false);
@@ -205,6 +209,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 id: r.id || `cloud_${r.date}`,
                                 date: r.date,
                                 text: r.text,
+                                heading: r.heading,
+                                fontStyle: r.fontStyle,
                                 mood: r.mood,
                                 hijriDate: r.hijriDate || r.hijri_date,
                                 updatedAt: r.updated_at || r.date,
@@ -259,6 +265,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         setEditingEntry(null);
         setEntryDate(todayStr);
         setEntryText(presetPrompt || '');
+        setEntryHeading('');
+        setEntryFontStyle('simple');
         setSelectedMood(undefined);
         setExpandedComposerSection(null);
         setModalVisible(true);
@@ -269,6 +277,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         setEditingEntry(entry);
         setEntryDate(entry.date);
         setEntryText(entry.text);
+        setEntryHeading(entry.heading || '');
+        setEntryFontStyle(entry.fontStyle || 'simple');
         setSelectedMood(entry.mood);
         setReadingEntry(null);
         setExpandedComposerSection(null);
@@ -310,6 +320,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         ? {
                               ...item,
                               text: entryText.trim(),
+                              heading: entryHeading.trim() || undefined,
+                              fontStyle: entryFontStyle,
                               mood: selectedMood,
                               hijriDate: item.hijriDate || calculatedHijri,
                               updatedAt: nowIso,
@@ -324,6 +336,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             ? {
                                   ...item,
                                   text: entryText.trim(),
+                                  heading: entryHeading.trim() || undefined,
+                                  fontStyle: entryFontStyle,
                                   mood: selectedMood || item.mood,
                                   hijriDate: item.hijriDate || calculatedHijri,
                                   updatedAt: nowIso,
@@ -335,6 +349,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         id: `letter_${Date.now()}`,
                         date: todayStr,
                         text: entryText.trim(),
+                        heading: entryHeading.trim() || undefined,
+                        fontStyle: entryFontStyle,
                         mood: selectedMood,
                         hijriDate: calculatedHijri,
                         updatedAt: nowIso,
@@ -453,6 +469,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     }, [entries, searchQuery]);
 
     const renderEntryCard = (entry: ReflectionEntry) => {
+        const letterFontFamily = entry.fontStyle === 'handwriting' ? 'cursive' : entry.fontStyle === 'calligraphy' ? 'serif' : fonts.regular;
         const moodObj = entry.mood ? MOOD_OPTIONS.find((m) => m.id === entry.mood) : null;
         const hijriDisplay = entry.hijriDate || getHijriDateString(entry.updatedAt || entry.date, isUrdu);
         const formattedStamp = formatLetterDateTime(entry.updatedAt || entry.date, isUrdu);
@@ -516,12 +533,13 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 ) : null}
 
                 {/* Excerpt Body */}
+                {entry.heading ? <Text style={[styles.entryHeadingText, { color: journal.ink, fontFamily: fonts.semiBold }]}>{entry.heading}</Text> : null}
                 <Text
                     style={[
                         styles.entryBodyText,
                         {
                             color: journal.ink,
-                            fontFamily: fonts.regular,
+                            fontFamily: letterFontFamily,
                             includeFontPadding: false,
                         },
                         isUrdu && { fontSize: 16, lineHeight: 26, textAlign: 'right', writingDirection: 'rtl' },
@@ -582,7 +600,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         accessibilityLabel={isUrdu ? 'نیا خط لکھیں' : 'Write a letter'}
                         activeOpacity={0.8}
                     >
-                        <Ionicons name="create-outline" size={20} color="#FFFFFF" />
+                        <Ionicons name="mail-open-outline" size={20} color="#FFFFFF" />
                     </TouchableOpacity>
                 </View>
             </SafeAreaView>
@@ -751,10 +769,18 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     {formatLetterDateTime(editingEntry?.updatedAt || new Date().toISOString(), isUrdu)}
                                 </Text>
                                 <TextInput
+                                    accessibilityLabel={isUrdu ? 'خط کا عنوان' : 'Letter heading'}
+                                    style={[styles.letterHeadingInput, { color: journal.ink, fontFamily: fonts.semiBold }, isUrdu && { textAlign: 'right', writingDirection: 'rtl' }]}
+                                    placeholder={isUrdu ? 'عنوان (اختیاری)' : 'Heading (optional)'}
+                                    placeholderTextColor={journal.muted}
+                                    value={entryHeading}
+                                    onChangeText={setEntryHeading}
+                                />
+                                <TextInput
                                     accessibilityLabel={isUrdu ? 'خط تحریر کریں' : 'Write your letter'}
                                     style={[
                                         styles.diaryInput,
-                                        { color: journal.ink, fontFamily: fonts.regular },
+                                        { color: journal.ink, fontFamily: entryFontStyle === 'handwriting' ? 'cursive' : entryFontStyle === 'calligraphy' ? 'serif' : fonts.regular },
                                         isUrdu && { textAlign: 'right', writingDirection: 'rtl', lineHeight: 30 },
                                     ]}
                                     placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
@@ -764,6 +790,21 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     value={entryText}
                                     onChangeText={setEntryText}
                                 />
+                            </View>
+
+                            <View style={[styles.fontPicker, { backgroundColor: journal.paper, borderColor: journal.line }]}>
+                                <Text style={[styles.fontPickerLabel, { color: journal.ink, fontFamily: fonts.semiBold }]}>{isUrdu ? 'تحریر کا انداز' : 'Writing style'}</Text>
+                                <View style={styles.fontPickerChoices}>
+                                    {([
+                                        ['simple', isUrdu ? 'سادہ' : 'Simple'],
+                                        ['handwriting', isUrdu ? 'ہاتھ سے' : 'Handwriting'],
+                                        ['calligraphy', isUrdu ? 'خطاطی' : 'Calligraphy'],
+                                    ] as const).map(([styleKey, label]) => (
+                                        <TouchableOpacity key={styleKey} onPress={() => setEntryFontStyle(styleKey)} style={[styles.fontChoice, { borderColor: entryFontStyle === styleKey ? journal.accent : journal.line, backgroundColor: entryFontStyle === styleKey ? journal.tint : journal.canvas }]}>
+                                            <Text style={[styles.fontChoiceText, { color: journal.ink, fontFamily: styleKey === 'handwriting' ? 'cursive' : styleKey === 'calligraphy' ? 'serif' : fonts.regular }]}>{label}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
                             </View>
 
                             <View style={[styles.composerOptions, { backgroundColor: journal.paper, borderColor: journal.line }]}>
@@ -1195,6 +1236,13 @@ const styles = StyleSheet.create({
     },
     diaryMargin: { position: 'absolute', width: StyleSheet.hairlineWidth, top: 0, bottom: 0 },
     composerDate: { fontSize: 12, marginBottom: 10 },
+    letterHeadingInput: { fontSize: 19, marginBottom: 10, paddingVertical: 3 },
+    entryHeadingText: { fontSize: 17, marginBottom: 6 },
+    fontPicker: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12 },
+    fontPickerLabel: { fontSize: 14, marginBottom: 9 },
+    fontPickerChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    fontChoice: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
+    fontChoiceText: { fontSize: 13 },
     diaryInput: { flexGrow: 1, minHeight: 220, padding: 0, fontSize: 16, lineHeight: 27, textAlignVertical: 'top' },
     composerOptions: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12 },
     composerOptionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 },
