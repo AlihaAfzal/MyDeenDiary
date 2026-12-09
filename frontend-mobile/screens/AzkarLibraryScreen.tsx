@@ -907,21 +907,34 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                     </Text>
                                 </View>
 
+                                <View style={styles.librarySectionHeader}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[styles.librarySectionTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                                            {isUrdu ? 'روزانہ اذکار' : 'Daily remembrance'}
+                                        </Text>
+                                        <Text style={[styles.librarySectionSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                            {isUrdu ? 'اپنے وقت کے مطابق ذکر منتخب کریں' : 'Choose a collection for this moment'}
+                                        </Text>
+                                    </View>
+                                    <Ionicons name="sparkles-outline" size={20} color={colors.primary} />
+                                </View>
+
                                 {/* Category Cards */}
                                 {categoryKeys.map((key) => {
                                     const cat = (azkarCollections as any)[key];
+                                    const categoryIcon = key.toLowerCase().includes('morning') ? 'sunny-outline' : key.toLowerCase().includes('evening') ? 'moon-outline' : key.toLowerCase().includes('sleep') ? 'moon-outline' : key.toLowerCase().includes('salah') ? 'people-outline' : (cat.icon || 'book-outline');
                                     return (
                                         <TouchableOpacity
                                             key={key}
-                                            style={[styles.categoryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                                            style={[styles.categoryCard, { backgroundColor: colors.surface, borderBottomColor: colors.borderLight }]}
                                             onPress={() => {
                                                 soundHapticService.triggerFeedback();
                                                 setSelectedCategoryKey(key);
                                             }}
                                             activeOpacity={0.8}
                                         >
-                                            <View style={[styles.cardIconCircle, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
-                                                <Ionicons name={cat.icon || 'book-outline'} size={22} color={colors.primary} />
+                                            <View style={[styles.cardIconCircle, { backgroundColor: colors.primaryLight }]}>
+                                                <Ionicons name={categoryIcon as any} size={21} color={colors.primary} />
                                             </View>
                                             <View style={{ flex: 1 }}>
                                                 <Text style={[styles.categoryCardTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16, lineHeight: 22 }]}>
@@ -931,7 +944,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                                     {isUrdu ? (cat.subtitleUr || cat.subtitle) : cat.subtitle}
                                                 </Text>
                                             </View>
-                                            <Ionicons name="chevron-forward" size={18} color={colors.secondaryText} />
+                                            <Ionicons name="arrow-forward" size={17} color={colors.primary} />
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -1596,10 +1609,10 @@ const styles = StyleSheet.create({
     categoryCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 14,
-        borderRadius: 12,
-        borderWidth: 1,
-        marginBottom: 10,
+        paddingVertical: 15,
+        paddingHorizontal: 4,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        marginBottom: 1,
         gap: 12,
     },
     cardIconCircle: {
@@ -1608,7 +1621,7 @@ const styles = StyleSheet.create({
         borderRadius: 22,
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 1,
+        borderWidth: 0,
     },
     categoryCardTitle: {
         fontSize: 15,
@@ -1618,6 +1631,15 @@ const styles = StyleSheet.create({
         marginTop: 2,
         lineHeight: 16,
     },
+    librarySectionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 4,
+        marginBottom: 8,
+        paddingHorizontal: 2,
+    },
+    librarySectionTitle: { fontSize: 17 },
+    librarySectionSubtitle: { fontSize: 12, marginTop: 3 },
     categorySubHeader: {
         flexDirection: 'row',
         alignItems: 'center',
