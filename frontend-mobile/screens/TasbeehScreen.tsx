@@ -13,7 +13,6 @@ import {
     KeyboardAvoidingView,
     Platform,
     Animated,
-    StatusBar as NativeStatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -181,13 +180,6 @@ export default function TasbeehScreen({ navigation }: any) {
     const [customZikrModalVisible, setCustomZikrModalVisible] = useState<boolean>(false);
     const [historyModalVisible, setHistoryModalVisible] = useState<boolean>(false);
     const [celebrationVisible, setCelebrationVisible] = useState<boolean>(false);
-
-    useEffect(() => {
-        if (customZikrModalVisible) {
-            (NativeStatusBar as any).setBackgroundColor(colors.primary);
-            NativeStatusBar.setBarStyle('light-content');
-        }
-    }, [customZikrModalVisible, colors.primary]);
 
     // Inputs inside modals
     const [customTargetInput, setCustomTargetInput] = useState<string>('');
