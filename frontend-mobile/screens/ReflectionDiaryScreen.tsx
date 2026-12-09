@@ -141,6 +141,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const composerMood = MOOD_OPTIONS.find(mood => mood.id === selectedMood);
     const diaryPage = isDark ? '#28241F' : pageTone === 'plain' ? '#FFFFFF' : pageTone === 'soft' ? '#EEF7F0' : '#FFF5E8';
     const pageRule = isDark ? '#775A57' : '#E7BEB4';
+    const selectedFontLabel = URDU_CURATED_FONTS.find(font => font.fontFamily === entryFontFamily)?.[isUrdu ? 'nameUr' : 'nameEn'] || (entryFontStyle === 'handwriting' ? (isUrdu ? 'ہینڈ رائٹنگ' : 'Handwriting') : entryFontStyle === 'calligraphy' ? 'Serif' : (isUrdu ? 'سادہ' : 'Simple'));
 
     // Modal state for Reading Full Letter
     const [readingEntry, setReadingEntry] = useState<ReflectionEntry | null>(null);
@@ -879,6 +880,18 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     value={entryHeading}
                                     onChangeText={setEntryHeading}
                                 />
+                                <TouchableOpacity
+                                    style={[styles.visiblePreferences, { borderColor: pageRule }]}
+                                    onPress={() => setPreferencesVisible(true)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={isUrdu ? 'تحریر کی ترجیحات' : 'Writing preferences'}
+                                >
+                                    <Text style={[styles.visiblePreferencesText, { color: journal.muted, fontFamily: entryFontFamily }]} numberOfLines={1}>
+                                        Aa  {selectedFontLabel} · {entryFontSize}
+                                    </Text>
+                                    <View style={[styles.pageColorSwatch, { backgroundColor: diaryPage, borderColor: pageRule }]} />
+                                    <Ionicons name="chevron-forward" size={15} color={journal.muted} />
+                                </TouchableOpacity>
                                 <TextInput
                                     accessibilityLabel={isUrdu ? 'خط تحریر کریں' : 'Write your letter'}
                                     style={[
@@ -1343,6 +1356,9 @@ const styles = StyleSheet.create({
     diaryRule: { position: 'absolute', left: 14, right: 14, height: StyleSheet.hairlineWidth, opacity: 0.55 },
     composerDate: { fontSize: 12, marginBottom: 10 },
     letterHeadingInput: { fontSize: 19, marginBottom: 10, paddingVertical: 3 },
+    visiblePreferences: { minHeight: 34, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', paddingVertical: 6, marginBottom: 10 },
+    visiblePreferencesText: { flex: 1, fontSize: 12 },
+    pageColorSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, marginRight: 8 },
     entryHeadingText: { fontSize: 17, marginBottom: 6 },
     fontPicker: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12 },
     fontPickerLabel: { fontSize: 14, marginBottom: 9 },
