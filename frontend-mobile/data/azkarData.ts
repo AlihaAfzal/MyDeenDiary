@@ -559,7 +559,14 @@ const morningAdditions: AzkarItem[] = [
     { id: 'm_tasbih_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
     { id: 'm_istighfar_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' }
 ].map((item) => ({ ...item, ...(morningUpdates[item.id] || {}), urdu: morningUrdu[item.id] || item.urdu }));
-azkarCollections.morning.items = [...morningItems, ...morningAdditions.filter((addition) => !morningItems.some((item) => item.id === addition.id))];
+azkarCollections.morning.items = [...morningItems, ...morningAdditions.filter((addition) => !morningItems.some((item) => item.id === addition.id))].map((item) => ({
+    ...item,
+    arabic: item.arabic || '',
+    transliteration: item.transliteration || '',
+    english: item.english || '',
+    urdu: item.urdu || '',
+    reference: item.reference || '',
+}));
 
 const eveningAdditions: AzkarItem[] = [
     { id: 'e_anxiety', arabic: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَأَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ، وَأَعُوذُ بِكَ مِنَ الْجُبْنِ وَالْبُخْلِ، وَأَعُوذُ بِكَ مِنْ غَلَبَةِ الدَّيْنِ وَقَهْرِ الرِّجَالِ.', transliteration: "Allahumma inni a'udhu bika minal-hammi wal-hazan, wal-ajzi wal-kasal, wal-jubni wal-bukhl, wa ghalabatid-dayni wa qahrir-rijal.", english: 'O Allah, I seek refuge in You from anxiety, sorrow, incapacity, laziness, cowardice, miserliness, debt, and being overpowered by people.', urdu: 'اے اللہ! میں پریشانی، غم، کمزوری، سستی، بزدلی، بخل، قرض اور لوگوں کے غلبے سے تیری پناہ مانگتا ہوں۔', repeat: 1, reference: 'Sahih al-Bukhari' },
