@@ -31,6 +31,7 @@ export interface ReflectionEntry {
     heading?: string;
     fontStyle?: 'simple' | 'handwriting' | 'calligraphy';
     fontSize?: number;
+    fontFamily?: string;
     mood?: LetterMood;
     hijriDate?: string;
     updatedAt: string;
@@ -129,6 +130,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const [entryText, setEntryText] = useState<string>('');
     const [entryHeading, setEntryHeading] = useState<string>('');
     const [entryFontStyle, setEntryFontStyle] = useState<'simple' | 'handwriting' | 'calligraphy'>('simple');
+    const [entryFontFamily, setEntryFontFamily] = useState<string>(fonts.regular);
     const [entryFontSize, setEntryFontSize] = useState(18);
     const [entryDate, setEntryDate] = useState<string>('');
     const [selectedMood, setSelectedMood] = useState<LetterMood | undefined>(undefined);
@@ -221,6 +223,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 heading: r.heading,
                                 fontStyle: r.fontStyle,
                                 fontSize: r.font_size || r.fontSize,
+                                fontFamily: r.font_family || r.fontFamily,
                                 mood: r.mood,
                                 hijriDate: r.hijriDate || r.hijri_date,
                                 updatedAt: r.updated_at || r.date,
@@ -277,6 +280,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         setEntryText(presetPrompt || '');
         setEntryHeading('');
         setEntryFontStyle('simple');
+        setEntryFontFamily(fonts.regular);
         setEntryFontSize(18);
         setSelectedMood(undefined);
         setExpandedComposerSection(null);
@@ -290,6 +294,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         setEntryText(entry.text);
         setEntryHeading(entry.heading || '');
         setEntryFontStyle(entry.fontStyle || 'simple');
+        setEntryFontFamily(entry.fontFamily || fonts.regular);
         setEntryFontSize(entry.fontSize || 18);
         setSelectedMood(entry.mood);
         setReadingEntry(null);
@@ -335,6 +340,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                               heading: entryHeading.trim() || undefined,
                               fontStyle: entryFontStyle,
                               fontSize: entryFontSize,
+                              fontFamily: entryFontFamily,
                               mood: selectedMood,
                               hijriDate: item.hijriDate || calculatedHijri,
                               updatedAt: nowIso,
@@ -352,6 +358,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                   heading: entryHeading.trim() || undefined,
                                   fontStyle: entryFontStyle,
                                   fontSize: entryFontSize,
+                                  fontFamily: entryFontFamily,
                                   mood: selectedMood || item.mood,
                                   hijriDate: item.hijriDate || calculatedHijri,
                                   updatedAt: nowIso,
@@ -366,6 +373,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         heading: entryHeading.trim() || undefined,
                         fontStyle: entryFontStyle,
                         fontSize: entryFontSize,
+                        fontFamily: entryFontFamily,
                         mood: selectedMood,
                         hijriDate: calculatedHijri,
                         updatedAt: nowIso,
@@ -548,13 +556,13 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 ) : null}
 
                 {/* Excerpt Body */}
-                {entry.heading ? <Text style={[styles.entryHeadingText, { color: journal.ink, fontFamily: isUrdu ? urduFont : letterFontFamily, fontSize: Math.max(16, (entry.fontSize || 16) + 1) }]}>{entry.heading}</Text> : null}
+                {entry.heading ? <Text style={[styles.entryHeadingText, { color: journal.ink, fontFamily: entry.fontFamily || letterFontFamily, fontSize: Math.max(16, (entry.fontSize || 16) + 1) }]}>{entry.heading}</Text> : null}
                 <Text
                     style={[
                         styles.entryBodyText,
                         {
                             color: journal.ink,
-                            fontFamily: isUrdu ? urduFont : letterFontFamily,
+                            fontFamily: entry.fontFamily || letterFontFamily,
                             fontSize: entry.fontSize || 16,
                             includeFontPadding: false,
                         },
@@ -750,11 +758,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             </TouchableOpacity>
                         </View>
                         <>
-                            <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'اردو فونٹ' : 'Writing font'}</Text>
+                            <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'اردو فونٹ' : 'Urdu fonts'}</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.preferenceChoices}>
                                 {URDU_CURATED_FONTS.map(font => {
                                     const selected = urduFont === font.id;
-                                    return <TouchableOpacity key={font.id} onPress={() => setUrduFont(font.id as UrduFontOption)} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
+                                    return <TouchableOpacity key={font.id} onPress={() => { setUrduFont(font.id as UrduFontOption); setEntryFontFamily(font.fontFamily); }} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
                                         <Text style={[styles.preferenceChipText, getUrduStyle({ customFactor: 0.78 }), { color: journal.ink }]}>{isUrdu ? font.nameUr : font.nameEn}</Text>
                                     </TouchableOpacity>;
                                 })}
@@ -763,7 +771,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             <View style={styles.preferenceChoices}>
                                 {([['simple', isUrdu ? 'سادہ' : 'Simple'], ['handwriting', isUrdu ? 'ہینڈ رائٹنگ' : 'Handwriting'], ['calligraphy', isUrdu ? 'سیرف' : 'Serif']] as const).map(([key, label]) => {
                                     const selected = entryFontStyle === key;
-                                    return <TouchableOpacity key={key} onPress={() => setEntryFontStyle(key)} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
+                                    return <TouchableOpacity key={key} onPress={() => { setEntryFontStyle(key); setEntryFontFamily(key === 'handwriting' ? 'cursive' : key === 'calligraphy' ? 'serif' : fonts.regular); }} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
                                         <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: key === 'handwriting' ? 'cursive' : key === 'calligraphy' ? 'serif' : fonts.regular }]}>{label}</Text>
                                     </TouchableOpacity>;
                                 })}
@@ -843,7 +851,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 </Text>
                                 <TextInput
                                     accessibilityLabel={isUrdu ? 'خط کا عنوان' : 'Letter heading'}
-                                    style={[styles.letterHeadingInput, { color: journal.ink, fontFamily: isUrdu ? urduFont : entryFontStyle === 'handwriting' ? 'cursive' : entryFontStyle === 'calligraphy' ? 'serif' : fonts.semiBold, fontSize: Math.max(17, entryFontSize + 1) }, isUrdu && { textAlign: 'right', writingDirection: 'rtl' }]}
+                                    style={[styles.letterHeadingInput, { color: journal.ink, fontFamily: entryFontFamily, fontSize: Math.max(17, entryFontSize + 1) }, isUrdu && { textAlign: 'right', writingDirection: 'rtl' }]}
                                     placeholder={isUrdu ? 'عنوان (اختیاری)' : 'Heading (optional)'}
                                     placeholderTextColor={journal.muted}
                                     value={entryHeading}
@@ -853,7 +861,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     accessibilityLabel={isUrdu ? 'خط تحریر کریں' : 'Write your letter'}
                                     style={[
                                         styles.diaryInput,
-                                        { color: journal.ink, fontFamily: isUrdu ? urduFont : entryFontStyle === 'handwriting' ? 'cursive' : entryFontStyle === 'calligraphy' ? 'serif' : fonts.regular, fontSize: entryFontSize },
+                                        { color: journal.ink, fontFamily: entryFontFamily, fontSize: entryFontSize },
                                         isUrdu && { textAlign: 'right', writingDirection: 'rtl', lineHeight: 30 },
                                     ]}
                                     placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
