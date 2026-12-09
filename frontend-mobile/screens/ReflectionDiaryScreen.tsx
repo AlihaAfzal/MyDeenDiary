@@ -548,7 +548,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 ) : null}
 
                 {/* Excerpt Body */}
-                {entry.heading ? <Text style={[styles.entryHeadingText, { color: journal.ink, fontFamily: fonts.semiBold }]}>{entry.heading}</Text> : null}
+                {entry.heading ? <Text style={[styles.entryHeadingText, { color: journal.ink, fontFamily: isUrdu ? urduFont : letterFontFamily, fontSize: Math.max(16, (entry.fontSize || 16) + 1) }]}>{entry.heading}</Text> : null}
                 <Text
                     style={[
                         styles.entryBodyText,
@@ -751,19 +751,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         </View>
                         <>
                             <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'اردو فونٹ' : 'Writing font'}</Text>
-                            <View style={styles.preferenceChoices}>
-                                {([['simple', 'Simple'], ['handwriting', 'Handwriting'], ['calligraphy', 'Serif']] as const).map(([key, label]) => {
-                                    const selected = entryFontStyle === key;
-                                    return <TouchableOpacity key={key} onPress={() => setEntryFontStyle(key)} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
-                                        <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: key === 'handwriting' ? 'cursive' : key === 'calligraphy' ? 'serif' : fonts.regular }]}>{label}</Text>
-                                    </TouchableOpacity>;
-                                })}
-                            </View>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.preferenceChoices}>
                                 {URDU_CURATED_FONTS.map(font => {
                                     const selected = urduFont === font.id;
                                     return <TouchableOpacity key={font.id} onPress={() => setUrduFont(font.id as UrduFontOption)} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
-                                        <Text style={[styles.preferenceChipText, getUrduStyle({ customFactor: 0.78 }), { color: journal.ink }]}>{font.nameEn}</Text>
+                                        <Text style={[styles.preferenceChipText, getUrduStyle({ customFactor: 0.78 }), { color: journal.ink }]}>{isUrdu ? font.nameUr : font.nameEn}</Text>
                                     </TouchableOpacity>;
                                 })}
                             </ScrollView>
@@ -853,7 +845,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 </Text>
                                 <TextInput
                                     accessibilityLabel={isUrdu ? 'خط کا عنوان' : 'Letter heading'}
-                                    style={[styles.letterHeadingInput, { color: journal.ink, fontFamily: fonts.semiBold }, isUrdu && { textAlign: 'right', writingDirection: 'rtl' }]}
+                                    style={[styles.letterHeadingInput, { color: journal.ink, fontFamily: isUrdu ? urduFont : entryFontStyle === 'handwriting' ? 'cursive' : entryFontStyle === 'calligraphy' ? 'serif' : fonts.semiBold, fontSize: Math.max(17, entryFontSize + 1) }, isUrdu && { textAlign: 'right', writingDirection: 'rtl' }]}
                                     placeholder={isUrdu ? 'عنوان (اختیاری)' : 'Heading (optional)'}
                                     placeholderTextColor={journal.muted}
                                     value={entryHeading}
@@ -873,21 +865,6 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     value={entryText}
                                     onChangeText={setEntryText}
                                 />
-                            </View>
-
-                            <View style={[styles.fontPicker, { backgroundColor: journal.paper, borderColor: journal.line }]}>
-                                <Text style={[styles.fontPickerLabel, { color: journal.ink, fontFamily: fonts.semiBold }]}>{isUrdu ? 'تحریر کا انداز' : 'Writing style'}</Text>
-                                <View style={styles.fontPickerChoices}>
-                                    {([
-                                        ['simple', isUrdu ? 'سادہ' : 'Simple'],
-                                        ['handwriting', isUrdu ? 'ہاتھ سے' : 'Handwriting'],
-                                        ['calligraphy', isUrdu ? 'سیرف' : 'Serif'],
-                                    ] as const).map(([styleKey, label]) => (
-                                        <TouchableOpacity key={styleKey} onPress={() => setEntryFontStyle(styleKey)} style={[styles.fontChoice, { borderColor: entryFontStyle === styleKey ? journal.accent : journal.line, backgroundColor: entryFontStyle === styleKey ? journal.tint : journal.canvas }]}>
-                                            <Text style={[styles.fontChoiceText, { color: journal.ink, fontFamily: styleKey === 'handwriting' ? 'cursive' : styleKey === 'calligraphy' ? 'serif' : fonts.regular }]}>{label}</Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
                             </View>
 
                             <View style={[styles.composerOptions, { backgroundColor: journal.paper, borderColor: journal.line }]}>
