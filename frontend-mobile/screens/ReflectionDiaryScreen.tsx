@@ -920,7 +920,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 />
                             </View>
 
-                            <View style={[styles.letterActionBar, styles.letterActionBarHidden, { backgroundColor: journal.paper, borderColor: journal.line }]}>
+                            <View style={[styles.letterActionBar, styles.letterActionBarHidden, { display: 'none', backgroundColor: journal.paper, borderColor: journal.line }]}>
                                 {([
                                     ['text-outline', isUrdu ? 'فونٹ' : 'Font', () => { setPreferenceFocus('font'); setPreferencesVisible(true); }],
                                     ['resize-outline', isUrdu ? 'سائز' : 'Size', () => { setPreferenceFocus('size'); setPreferencesVisible(true); }],
