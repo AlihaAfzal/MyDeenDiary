@@ -137,6 +137,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const [saving, setSaving] = useState<boolean>(false);
     const [expandedComposerSection, setExpandedComposerSection] = useState<'mood' | 'prompts' | null>(null);
     const [preferencesVisible, setPreferencesVisible] = useState(false);
+    const [preferenceFocus, setPreferenceFocus] = useState<'font' | 'size' | 'color' | 'mood' | 'prompts' | null>(null);
     const [pageTone, setPageTone] = useState<'warm' | 'plain' | 'soft'>('warm');
     const composerMood = MOOD_OPTIONS.find(mood => mood.id === selectedMood);
     const diaryPage = isDark ? '#28241F' : pageTone === 'plain' ? '#FFFFFF' : pageTone === 'soft' ? '#EEF7F0' : '#FFF5E8';
@@ -775,7 +776,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 <Ionicons name="close" size={22} color={journal.ink} />
                             </TouchableOpacity>
                         </View>
-                        <>
+                        {(!preferenceFocus || preferenceFocus === 'font') && <>
                             <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'اردو فونٹ' : 'Urdu fonts'}</Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.preferenceChoices}>
                                 {URDU_CURATED_FONTS.map(font => {
@@ -794,8 +795,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     </TouchableOpacity>;
                                 })}
                             </View>
-                        </>
-                        <View style={styles.preferenceOptionGroup}>
+                        </>}
+                        {(!preferenceFocus || preferenceFocus === 'mood') && <View style={styles.preferenceOptionGroup}>
                             <TouchableOpacity style={styles.preferenceOptionHeader} onPress={() => setExpandedComposerSection(expandedComposerSection === 'mood' ? null : 'mood')}>
                                 <Text style={[styles.preferenceLabel, { color: journal.ink, fontFamily: fonts.semiBold }]}>{isUrdu ? 'دل کی کیفیت' : 'How I feel'}</Text>
                                 <Ionicons name={expandedComposerSection === 'mood' ? 'chevron-up' : 'chevron-down'} size={17} color={journal.accent} />
@@ -805,8 +806,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: fonts.medium }]}>{isUrdu ? mood.labelUr : mood.labelEn}</Text>
                                 </TouchableOpacity>
                             ))}</View>}
-                        </View>
-                        <View style={styles.preferenceOptionGroup}>
+                        </View>}
+                        {(!preferenceFocus || preferenceFocus === 'prompts') && <View style={styles.preferenceOptionGroup}>
                             <TouchableOpacity style={styles.preferenceOptionHeader} onPress={() => setExpandedComposerSection(expandedComposerSection === 'prompts' ? null : 'prompts')}>
                                 <Text style={[styles.preferenceLabel, { color: journal.ink, fontFamily: fonts.semiBold }]}>{isUrdu ? 'لکھنے کی تجاویز' : 'Writing prompts'}</Text>
                                 <Ionicons name={expandedComposerSection === 'prompts' ? 'chevron-up' : 'chevron-down'} size={17} color={journal.accent} />
@@ -816,14 +817,14 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: fonts.medium }]}>{isUrdu ? prompt.chipUr : prompt.chipEn}</Text>
                                 </TouchableOpacity>
                             ))}</View>}
-                        </View>
-                        <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'حروف کا سائز' : 'Letter size'}</Text>
+                        </View>}
+                        {(!preferenceFocus || preferenceFocus === 'size') && <><Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'حروف کا سائز' : 'Letter size'}</Text>
                         <View style={styles.sizeControlRow}>
                             <TouchableOpacity onPress={() => setEntryFontSize(size => Math.max(14, size - 1))} style={styles.sizeControlButton}><Text style={styles.sizeControlText}>−</Text></TouchableOpacity>
                             <Text style={[styles.sizeValue, { color: journal.ink, fontFamily: fonts.semiBold }]}>{entryFontSize}</Text>
                             <TouchableOpacity onPress={() => setEntryFontSize(size => Math.min(30, size + 1))} style={styles.sizeControlButton}><Text style={styles.sizeControlText}>+</Text></TouchableOpacity>
-                        </View>
-                        <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'صفحے کا رنگ' : 'Page color'}</Text>
+                        </View></>}
+                        {(!preferenceFocus || preferenceFocus === 'color') && <><Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'صفحے کا رنگ' : 'Page color'}</Text>
                         <View style={styles.preferenceChoices}>
                             {([['warm', isUrdu ? 'گرم' : 'Warm'], ['plain', isUrdu ? 'سادہ' : 'Plain'], ['soft', isUrdu ? 'نرم سبز' : 'Soft green']] as const).map(([tone, label]) => {
                                 const selected = pageTone === tone;
@@ -831,7 +832,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: fonts.medium }]}>{label}</Text>
                                 </TouchableOpacity>;
                             })}
-                        </View>
+                        </View></>}
                     </View>
                 </View>
             </Modal>
@@ -861,7 +862,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             <View style={styles.headerActions}>
                                 <TouchableOpacity
                                     style={styles.headerIconBtn}
-                                    onPress={() => setPreferencesVisible(true)}
+                                onPress={() => { setPreferenceFocus(null); setPreferencesVisible(true); }}
                                     accessibilityRole="button"
                                     accessibilityLabel={isUrdu ? 'ترجیحات' : 'Letter preferences'}
                                 >
@@ -921,11 +922,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
                             <View style={[styles.letterActionBar, { backgroundColor: journal.paper, borderColor: journal.line }]}>
                                 {([
-                                    ['text-outline', isUrdu ? 'فونٹ' : 'Font', () => setPreferencesVisible(true)],
-                                    ['resize-outline', isUrdu ? 'سائز' : 'Size', () => setPreferencesVisible(true)],
-                                    ['color-palette-outline', isUrdu ? 'رنگ' : 'Color', () => setPreferencesVisible(true)],
-                                    ['heart-outline', isUrdu ? 'کیفیت' : 'How I feel', () => { setExpandedComposerSection('mood'); setPreferencesVisible(true); }],
-                                    ['bulb-outline', isUrdu ? 'تجاویز' : 'Prompts', () => { setExpandedComposerSection('prompts'); setPreferencesVisible(true); }],
+                                    ['text-outline', isUrdu ? 'فونٹ' : 'Font', () => { setPreferenceFocus('font'); setPreferencesVisible(true); }],
+                                    ['resize-outline', isUrdu ? 'سائز' : 'Size', () => { setPreferenceFocus('size'); setPreferencesVisible(true); }],
+                                    ['color-palette-outline', isUrdu ? 'رنگ' : 'Color', () => { setPreferenceFocus('color'); setPreferencesVisible(true); }],
+                                    ['heart-outline', isUrdu ? 'کیفیت' : 'How I feel', () => { setPreferenceFocus('mood'); setPreferencesVisible(true); }],
+                                    ['bulb-outline', isUrdu ? 'تجاویز' : 'Prompts', () => { setPreferenceFocus('prompts'); setPreferencesVisible(true); }],
                                 ] as const).map(([icon, label, onPress]) => (
                                     <TouchableOpacity key={label} style={styles.letterActionItem} onPress={onPress} accessibilityRole="button">
                                         <Ionicons name={icon as any} size={18} color={journal.accent} />
