@@ -62,6 +62,12 @@ import {
 
 const PRAYERS_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
+const getCalendarDayGap = (olderDate: string, newerDate: string): number => {
+    const older = new Date(`${olderDate}T00:00:00`);
+    const newer = new Date(`${newerDate}T00:00:00`);
+    return Math.round((newer.getTime() - older.getTime()) / 86400000);
+};
+
 const PRAYER_DETAILS: Record<string, {
     titleEn: string;
     titleUr: string;
@@ -385,7 +391,11 @@ export default function DashboardScreen({ navigation, route }: any) {
 
             const savedStreak = await AsyncStorage.getItem(`userStreak_${email}`);
             const savedBest = await AsyncStorage.getItem(`userBestStreak_${email}`);
-            setStreak(savedStreak ? parseInt(savedStreak, 10) : 0);
+            const lastStreakDate = await AsyncStorage.getItem(`lastStreakDate_${email}`);
+            const todayStr = getLocalDateStr();
+            const currentStreak = savedStreak ? parseInt(savedStreak, 10) : 0;
+            const streakIsContinuous = !lastStreakDate || getCalendarDayGap(lastStreakDate, todayStr) <= 1;
+            setStreak(streakIsContinuous ? currentStreak : 0);
             setBestStreak(savedBest ? parseInt(savedBest, 10) : 0);
 
             try {
@@ -575,7 +585,9 @@ export default function DashboardScreen({ navigation, route }: any) {
                     const todayStr = getLocalDateStr();
                     const lastStreakDate = await AsyncStorage.getItem(`lastStreakDate_${email}`);
                     if (lastStreakDate !== todayStr) {
-                        const newStreak = streak + 1;
+                        const newStreak = lastStreakDate && getCalendarDayGap(lastStreakDate, todayStr) === 1
+                            ? streak + 1
+                            : 1;
                         const newBest = Math.max(bestStreak, newStreak);
                         setStreak(newStreak);
                         setBestStreak(newBest);
