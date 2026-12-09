@@ -600,7 +600,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         accessibilityLabel={isUrdu ? 'نیا خط لکھیں' : 'Write a letter'}
                         activeOpacity={0.8}
                     >
-                        <Ionicons name="mail-open-outline" size={20} color="#FFFFFF" />
+                        <Ionicons name="add" size={20} color="#FFFFFF" />
                     </TouchableOpacity>
                 </View>
             </SafeAreaView>
@@ -798,7 +798,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     {([
                                         ['simple', isUrdu ? 'سادہ' : 'Simple'],
                                         ['handwriting', isUrdu ? 'ہاتھ سے' : 'Handwriting'],
-                                        ['calligraphy', isUrdu ? 'خطاطی' : 'Calligraphy'],
+                                        ['calligraphy', isUrdu ? 'سیرف' : 'Serif'],
                                     ] as const).map(([styleKey, label]) => (
                                         <TouchableOpacity key={styleKey} onPress={() => setEntryFontStyle(styleKey)} style={[styles.fontChoice, { borderColor: entryFontStyle === styleKey ? journal.accent : journal.line, backgroundColor: entryFontStyle === styleKey ? journal.tint : journal.canvas }]}>
                                             <Text style={[styles.fontChoiceText, { color: journal.ink, fontFamily: styleKey === 'handwriting' ? 'cursive' : styleKey === 'calligraphy' ? 'serif' : fonts.regular }]}>{label}</Text>
