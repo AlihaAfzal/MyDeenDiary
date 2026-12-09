@@ -593,7 +593,10 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                                 {isUrdu ? 'ہر سورت تین بار پڑھیں۔' : 'Recite each surah three times.'}
                                             </Text>
                                             {item.arabic.split('\n\n').map((section, sectionIndex) => {
-                                                const [bismillah, verseText] = section.split('\n');
+                                                const sectionLines = section.split('\n');
+                                                const hasBismillahLine = sectionLines.length > 1;
+                                                const bismillah = hasBismillahLine ? sectionLines.shift() : '';
+                                                const verseText = sectionLines.join('\n') || section;
                                                 const title = MORNING_SURAH_TITLES[sectionIndex];
                                                 return (
                                                     <View
