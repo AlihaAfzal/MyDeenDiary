@@ -240,6 +240,69 @@ export const azkarCollections: Record<string, CategoryInfo> = {
                 urdu: "تسبیح فاطمہ: سونے سے قبل ۳۳ مرتبہ سبحان اللہ، ۳۳ مرتبہ الحمد للہ اور ۳۴ مرتبہ اللہ اکبر پڑھیں۔ تھکاوٹ دور کرنے اور برکت کیلئے خادم سے بہتر ہے۔",
                 repeat: 34,
                 reference: "Sahih al-Bukhari (Tasbeeh Fatimi: Better than a servant for energy and ease)"
+            },
+            {
+                id: "sl_surah_sajdah_mulk",
+                arabic: "سُورَةُ السَّجْدَةِ وَسُورَةُ الْمُلْكِ",
+                transliteration: "Surah As-Sajdah and Surah Al-Mulk before sleeping.",
+                english: "Recite Surah As-Sajdah and Surah Al-Mulk before going to sleep.",
+                urdu: "سونے سے پہلے سورۃ السجدہ اور سورۃ الملک کی تلاوت کریں۔",
+                repeat: 1,
+                reference: "Before Sleep Adhkar reference"
+            },
+            {
+                id: "sl_ayat_al_kursi",
+                arabic: "آیَةُ الْکُرْسِيِّ",
+                transliteration: "Ayat al-Kursi (1x).",
+                english: "Recite Ayat al-Kursi once before sleeping.",
+                urdu: "سونے سے پہلے آیت الکرسی ایک مرتبہ پڑھیں۔",
+                repeat: 1,
+                reference: "Surah Al-Baqarah (2:255)"
+            },
+            {
+                id: "sl_last_two_baqarah",
+                arabic: "آمَنَ الرَّسُولُ بِمَا أُنْزِلَ إِلَيْهِ مِنْ رَبِّهِ وَالْمُؤْمِنُونَ ۚ كُلٌّ آمَنَ بِاللَّهِ وَمَلَائِكَتِهِ وَكُتُبِهِ وَرُسُلِهِ لَا نُفَرِّقُ بَيْنَ أَحَدٍ مِنْ رُسُلِهِ ۚ وَقَالُوا سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ (٢٨٥)\nلَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا ۚ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْ ۗ رَبَّنَا لَا تُؤَاخِذْنَا إِنْ نَسِينَا أَوْ أَخْطَأْنَا ۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَا إِصْرًا كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِنْ قَبْلِنَا ۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِ ۖ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَا ۚ أَنْتَ مَوْلَانَا فَانْصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ (٢٨٦)",
+                transliteration: "The last two verses of Surah Al-Baqarah (1x).",
+                english: "Recite the last two verses of Surah Al-Baqarah once before sleeping.",
+                urdu: "سونے سے پہلے سورۃ البقرہ کی آخری دو آیات ایک مرتبہ پڑھیں۔",
+                repeat: 1,
+                reference: "Sahih al-Bukhari and Sahih Muslim"
+            },
+            {
+                id: "sl_protection_punishment",
+                arabic: "اللَّهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ",
+                transliteration: "Allahumma qini adhabaka yawma tab'athu ibadak.",
+                english: "O Allah, protect me from Your punishment on the day You resurrect Your servants.",
+                urdu: "اے اللہ! جس دن تو اپنے بندوں کو اٹھائے گا اس دن مجھے اپنے عذاب سے بچا۔",
+                repeat: 1,
+                reference: "Sunan Abi Dawud"
+            },
+            {
+                id: "sl_thank_allah_blessing",
+                arabic: "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا، وَكَفَانَا، وَآوَانَا",
+                transliteration: "Al-hamdu lillahil-ladhi at'amana wa saqana, wa kafana, wa awana.",
+                english: "All praise is for Allah, Who provided us food and drink, sufficed us, and sheltered us.",
+                urdu: "تمام تعریفیں اللہ کے لیے ہیں جس نے ہمیں کھلایا پلایا، کافی ہوا اور پناہ دی۔",
+                repeat: 3,
+                reference: "Sahih Muslim"
+            },
+            {
+                id: "sl_protect_four_evils",
+                arabic: "اللَّهُمَّ فَاطِرَ السَّمَاوَاتِ وَالْأَرْضِ، عَالِمَ الْغَيْبِ وَالشَّهَادَةِ، رَبَّ كُلِّ شَيْءٍ وَمَلِيكَهُ، أَعُوذُ بِكَ مِنْ شَرِّ نَفْسِي وَمِنْ شَرِّ الشَّيْطَانِ وَشِرْكِهِ",
+                transliteration: "Allahumma fatiras-samawati wal-ard, alimal-ghaybi wash-shahadah, rabba kulli shay'in wa malikah, a'udhu bika min sharri nafsi wa min sharri ash-shaytani wa shirkih.",
+                english: "O Allah, Creator of the heavens and earth, I seek refuge in You from the evil of my soul, Satan, and his association of partners.",
+                urdu: "اے اللہ! میں اپنے نفس کے شر، شیطان کے شر اور اس کے شرک سے تیری پناہ مانگتا ہوں۔",
+                repeat: 1,
+                reference: "Sahih Muslim"
+            },
+            {
+                id: "sl_protection_evil_debt",
+                arabic: "اللَّهُمَّ إِنِّي أَعُوذُ بِوَجْهِكَ الْكَرِيمِ وَكَلِمَاتِكَ التَّامَّةِ مِنْ شَرِّ مَا أَنْتَ آخِذٌ بِنَاصِيَتِهِ",
+                transliteration: "Allahumma inni a'udhu bi-wajhikal-karim wa kalimatikat-tammah min sharri ma anta akhidhun bi-nasiyatih.",
+                english: "O Allah, I seek protection by Your Noble Countenance and perfect words from the evil of all that You control. You remove debt and sin.",
+                urdu: "اے اللہ! میں تیرے بزرگ چہرے اور تیرے کامل کلمات کے ذریعے ہر اس چیز کے شر سے پناہ مانگتا ہوں جسے تو قابو میں رکھتا ہے، اور قرض و گناہ دور کرنے والا تو ہی ہے۔",
+                repeat: 1,
+                reference: "Sunan Abi Dawud"
             }
         ]
     },
