@@ -143,6 +143,13 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const diaryPage = isDark ? '#28241F' : pageTone === 'plain' ? '#FFFFFF' : pageTone === 'soft' ? '#EEF7F0' : '#FFF5E8';
     const pageRule = isDark ? '#775A57' : '#E7BEB4';
     const selectedFontLabel = URDU_CURATED_FONTS.find(font => font.fontFamily === entryFontFamily)?.[isUrdu ? 'nameUr' : 'nameEn'] || (entryFontStyle === 'handwriting' ? (isUrdu ? 'ہینڈ رائٹنگ' : 'Handwriting') : entryFontStyle === 'calligraphy' ? 'Serif' : (isUrdu ? 'سادہ' : 'Simple'));
+    const writingLineHeight = isUrdu
+        ? Math.max(28, Math.round(entryFontSize * 1.58))
+        : entryFontFamily === 'cursive'
+            ? Math.max(27, Math.round(entryFontSize * 1.62))
+            : entryFontFamily === 'serif'
+                ? Math.max(26, Math.round(entryFontSize * 1.55))
+                : Math.max(25, Math.round(entryFontSize * 1.5));
 
     // Modal state for Reading Full Letter
     const [readingEntry, setReadingEntry] = useState<ReflectionEntry | null>(null);
@@ -889,7 +896,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 />
                                 <View pointerEvents="none" style={styles.diaryRules}>
                                     {Array.from({ length: 12 }).map((_, index) => (
-                                        <View key={index} style={[styles.diaryRule, { backgroundColor: pageRule, top: 52 + index * (isUrdu ? Math.max(28, entryFontSize * 1.55) : Math.max(25, entryFontSize * 1.5)) }]} />
+                                        <View key={index} style={[styles.diaryRule, { backgroundColor: pageRule, top: 52 + index * writingLineHeight }]} />
                                     ))}
                                 </View>
                                 <Text style={[styles.composerDate, { color: journal.muted, fontFamily: fonts.medium }, isUrdu && styles.urduAlignment]}>
@@ -908,8 +915,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     style={[
                                         styles.diaryInput,
                                         { color: journal.ink, fontFamily: entryFontFamily, fontSize: entryFontSize },
-                                        isUrdu && { textAlign: 'right', writingDirection: 'rtl', lineHeight: Math.max(28, entryFontSize * 1.55) },
-                                        !isUrdu && { lineHeight: Math.max(25, entryFontSize * 1.5) },
+                                        { lineHeight: writingLineHeight },
+                                        isUrdu && { textAlign: 'right', writingDirection: 'rtl' },
                                     ]}
                                     placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
                                     placeholderTextColor={journal.muted}
