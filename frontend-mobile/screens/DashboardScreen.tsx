@@ -152,6 +152,8 @@ export default function DashboardScreen({ navigation, route }: any) {
     const [drawerVisible, setDrawerVisible] = useState(false);
     const [guideVisible, setGuideVisible] = useState(false);
     const [streakHistoryVisible, setStreakHistoryVisible] = useState(false);
+    const [prayerCelebrationVisible, setPrayerCelebrationVisible] = useState(false);
+    const streakFloat = useRef(new Animated.Value(0)).current;
     const [walkthroughVisible, setWalkthroughVisible] = useState(false);
     const walkthroughActive = useRef(false);
     const shouldLaunchWalkthrough = route?.params?.startWalkthrough === true;
@@ -585,6 +587,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                 const allPrayersDone = updated.fajr && updated.dhuhr && updated.asr && updated.maghrib && updated.isha;
                 if (allPrayersDone && email) {
                     const todayStr = getLocalDateStr();
+                    const celebrationKey = `prayerCelebration_${email}_${todayStr}`;
                     const lastStreakDate = await AsyncStorage.getItem(`lastStreakDate_${email}`);
                     if (lastStreakDate !== todayStr) {
                         const newStreak = lastStreakDate && getCalendarDayGap(lastStreakDate, todayStr) === 1
@@ -596,6 +599,16 @@ export default function DashboardScreen({ navigation, route }: any) {
                         await AsyncStorage.setItem(`userStreak_${email}`, newStreak.toString());
                         await AsyncStorage.setItem(`userBestStreak_${email}`, newBest.toString());
                         await AsyncStorage.setItem(`lastStreakDate_${email}`, todayStr);
+                        if (!(await AsyncStorage.getItem(celebrationKey))) {
+                            await AsyncStorage.setItem(celebrationKey, '1');
+                            streakFloat.setValue(0);
+                            setPrayerCelebrationVisible(true);
+                            Animated.sequence([
+                                Animated.timing(streakFloat, { toValue: 1, duration: 700, useNativeDriver: true }),
+                                Animated.delay(1600),
+                                Animated.timing(streakFloat, { toValue: 0, duration: 300, useNativeDriver: true }),
+                            ]).start(() => setPrayerCelebrationVisible(false));
+                        }
                     }
                 }
             } catch {
@@ -1428,6 +1441,20 @@ export default function DashboardScreen({ navigation, route }: any) {
                 </ScrollView>
             </SafeAreaView>
 
+            <Modal visible={prayerCelebrationVisible} transparent animationType="fade" onRequestClose={() => setPrayerCelebrationVisible(false)}>
+                <View style={styles.prayerCelebrationBackdrop}>
+                    {['#F59E0B', '#10B981', '#3B82F6', '#EF4444', '#A855F7', '#14B8A6'].map((color, index) => (
+                        <Animated.View key={color} style={[styles.confettiDot, { backgroundColor: color, transform: [{ translateY: streakFloat.interpolate({ inputRange: [0, 1], outputRange: [30, -90 - index * 12] }) }, { translateX: (index - 2.5) * 28 }] }]} />
+                    ))}
+                    <View style={[styles.prayerCelebrationCard, { backgroundColor: colors.surface }]}>
+                        <Ionicons name="sparkles" size={38} color={colors.primary} />
+                        <Text style={[styles.prayerCelebrationTitle, { color: colors.primary, fontFamily: fonts.bold }]}>{isUrdu ? 'ماشاءاللہ' : 'MashaAllah'}</Text>
+                        <Text style={[styles.prayerCelebrationText, { color: colors.text, fontFamily: fonts.medium }]}>{isUrdu ? 'آپ نے آج کی پانچوں نمازیں مکمل کر لیں۔' : 'All five prayers completed for today.'}</Text>
+                        <Animated.Text style={[styles.streakFloatText, { color: colors.primary, fontFamily: fonts.bold, opacity: streakFloat, transform: [{ translateY: streakFloat.interpolate({ inputRange: [0, 1], outputRange: [12, -18] }) }] }]}>+1</Animated.Text>
+                    </View>
+                </View>
+            </Modal>
+
             {/* Slide-Out Side Navigation Drawer (65% Screen Width) */}
             <SideDrawer
                 visible={drawerVisible}
@@ -1891,6 +1918,12 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         letterSpacing: 0.2,
     },
+    prayerCelebrationBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.32)' },
+    prayerCelebrationCard: { width: 285, borderRadius: 22, padding: 26, alignItems: 'center', elevation: 8 },
+    prayerCelebrationTitle: { fontSize: 26, marginTop: 8 },
+    prayerCelebrationText: { fontSize: 14, textAlign: 'center', marginTop: 8 },
+    streakFloatText: { fontSize: 25, marginTop: 10 },
+    confettiDot: { position: 'absolute', width: 9, height: 14, borderRadius: 3 },
     infoModalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     infoModalCard: { padding: 22, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
     infoModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
