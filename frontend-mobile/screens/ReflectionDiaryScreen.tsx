@@ -751,15 +751,14 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         </View>
                         <>
                             <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'اردو فونٹ' : 'Writing font'}</Text>
-                            {!isUrdu && <View style={styles.preferenceChoices}>
+                            <View style={styles.preferenceChoices}>
                                 {([['simple', 'Simple'], ['handwriting', 'Handwriting'], ['calligraphy', 'Serif']] as const).map(([key, label]) => {
                                     const selected = entryFontStyle === key;
                                     return <TouchableOpacity key={key} onPress={() => setEntryFontStyle(key)} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
                                         <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: key === 'handwriting' ? 'cursive' : key === 'calligraphy' ? 'serif' : fonts.regular }]}>{label}</Text>
                                     </TouchableOpacity>;
                                 })}
-                            </View>}
-                            {isUrdu && <>
+                            </View>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.preferenceChoices}>
                                 {URDU_CURATED_FONTS.map(font => {
                                     const selected = urduFont === font.id;
@@ -768,7 +767,16 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     </TouchableOpacity>;
                                 })}
                             </ScrollView>
-                            </>}</>
+                            <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'انگریزی فونٹ' : 'English fonts'}</Text>
+                            <View style={styles.preferenceChoices}>
+                                {([['simple', isUrdu ? 'سادہ' : 'Simple'], ['handwriting', isUrdu ? 'ہینڈ رائٹنگ' : 'Handwriting'], ['calligraphy', isUrdu ? 'سیرف' : 'Serif']] as const).map(([key, label]) => {
+                                    const selected = entryFontStyle === key;
+                                    return <TouchableOpacity key={key} onPress={() => setEntryFontStyle(key)} style={[styles.preferenceChip, { borderColor: selected ? journal.accent : journal.line, backgroundColor: selected ? journal.tint : journal.canvas }]}>
+                                        <Text style={[styles.preferenceChipText, { color: journal.ink, fontFamily: key === 'handwriting' ? 'cursive' : key === 'calligraphy' ? 'serif' : fonts.regular }]}>{label}</Text>
+                                    </TouchableOpacity>;
+                                })}
+                            </View>
+                        </>
                         <Text style={[styles.preferenceLabel, { color: journal.muted, fontFamily: fonts.medium }]}>{isUrdu ? 'حروف کا سائز' : 'Letter size'}</Text>
                         <View style={styles.sizeControlRow}>
                             <TouchableOpacity onPress={() => setEntryFontSize(size => Math.max(14, size - 1))} style={styles.sizeControlButton}><Text style={styles.sizeControlText}>−</Text></TouchableOpacity>
@@ -805,7 +813,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             >
                                 <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
                             </TouchableOpacity>
-                            <Text accessibilityRole="header" style={[styles.headerTitle, { fontFamily: fonts.bold, flex: 1 }]}>
+                            <Text accessibilityRole="header" style={[styles.headerTitle, styles.composerHeaderTitle, { fontFamily: fonts.bold }]}>
                                 {editingEntry
                                     ? (isUrdu ? 'خط میں ترمیم کریں' : 'Edit letter')
                                     : (isUrdu ? 'نیا خط' : 'New letter')}
@@ -819,7 +827,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 <Ionicons name="options-outline" size={20} color="#FFFFFF" />
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.composerSave}
+                                style={styles.headerIconBtn}
                                 onPress={handleSaveEntry}
                                 disabled={saving}
                                 accessibilityRole="button"
@@ -1096,6 +1104,7 @@ const styles = StyleSheet.create({
     backButton: { width: 42, height: 42, justifyContent: 'center', alignItems: 'center' },
     headerCopy: { flex: 1, alignItems: 'center' },
     headerTitle: { color: '#FFFFFF', fontSize: 18, textAlign: 'center' },
+    composerHeaderTitle: { position: 'absolute', left: 72, right: 72 },
     headerSubtitle: { color: '#E7F3EB', fontSize: 12, textAlign: 'center', marginTop: 2 },
     urduAlignment: { textAlign: 'right' },
     addHeaderBtn: {
