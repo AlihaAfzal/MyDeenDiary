@@ -859,6 +859,18 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
                     <SafeAreaView edges={['bottom']} style={styles.fullContainer}>
                         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.composerContent}>
+                            <TouchableOpacity
+                                style={[styles.visiblePreferences, { backgroundColor: journal.paper, borderColor: journal.line }]}
+                                onPress={() => setPreferencesVisible(true)}
+                                accessibilityRole="button"
+                                accessibilityLabel={isUrdu ? 'تحریر کی ترجیحات' : 'Writing preferences'}
+                            >
+                                <Text style={[styles.visiblePreferencesText, { color: journal.muted, fontFamily: entryFontFamily }]} numberOfLines={1}>
+                                    Aa  {selectedFontLabel} · {entryFontSize}
+                                </Text>
+                                <View style={[styles.pageColorSwatch, { backgroundColor: diaryPage, borderColor: pageRule }]} />
+                                <Ionicons name="chevron-forward" size={15} color={journal.muted} />
+                            </TouchableOpacity>
                             <View style={[styles.diaryPage, { backgroundColor: diaryPage, borderColor: journal.line }]}>
                                 <View
                                     pointerEvents="none"
@@ -880,18 +892,6 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     value={entryHeading}
                                     onChangeText={setEntryHeading}
                                 />
-                                <TouchableOpacity
-                                    style={[styles.visiblePreferences, { borderColor: pageRule }]}
-                                    onPress={() => setPreferencesVisible(true)}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={isUrdu ? 'تحریر کی ترجیحات' : 'Writing preferences'}
-                                >
-                                    <Text style={[styles.visiblePreferencesText, { color: journal.muted, fontFamily: entryFontFamily }]} numberOfLines={1}>
-                                        Aa  {selectedFontLabel} · {entryFontSize}
-                                    </Text>
-                                    <View style={[styles.pageColorSwatch, { backgroundColor: diaryPage, borderColor: pageRule }]} />
-                                    <Ionicons name="chevron-forward" size={15} color={journal.muted} />
-                                </TouchableOpacity>
                                 <TextInput
                                     accessibilityLabel={isUrdu ? 'خط تحریر کریں' : 'Write your letter'}
                                     style={[
