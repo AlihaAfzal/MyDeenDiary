@@ -2620,4 +2620,719 @@ export const DAILY_SURAHS: DailySurahItem[] = [
       }
     ]
   }
+,
+  {
+    "id": "ar_rahman",
+    "surahNumber": 55,
+    "nameEn": "Surah Ar-Rahman",
+    "nameUr": "سورۃ الرحمن",
+    "titleEn": "The Most Merciful",
+    "titleUr": "نہایت مہربان",
+    "virtueEn": "The Bride of the Quran; reminds us of the countless blessings of Allah (Shuab al-Iman).",
+    "virtueUr": "قرآن کی دلہن؛ اللہ تعالیٰ کی بے شمار نعمتوں کی یاد دہانی (شعب الایمان)۔",
+    "fullSurah": true,
+    "totalAyahs": 78,
+    "ayahs": [
+      {
+        "numberInSurah": 1,
+        "arabic": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ٱلرَّحْمَٰنُ",
+        "english": "The Most Merciful",
+        "urduJalandhari": "(خدا جو) نہایت مہربان",
+        "urduKanzulIman": "رحمٰن"
+      },
+      {
+        "numberInSurah": 2,
+        "arabic": "عَلَّمَ ٱلْقُرْءَانَ",
+        "english": "Taught the Qur'an,",
+        "urduJalandhari": "اسی نے قرآن کی تعلیم فرمائی",
+        "urduKanzulIman": "نے اپنے محبوب کو قرآن سکھایا"
+      },
+      {
+        "numberInSurah": 3,
+        "arabic": "خَلَقَ ٱلْإِنسَٰنَ",
+        "english": "Created man,",
+        "urduJalandhari": "اسی نے انسان کو پیدا کیا",
+        "urduKanzulIman": "انسانیت کی جان محمد کو پیدا کیا،"
+      },
+      {
+        "numberInSurah": 4,
+        "arabic": "عَلَّمَهُ ٱلْبَيَانَ",
+        "english": "[And] taught him eloquence.",
+        "urduJalandhari": "اسی نے اس کو بولنا سکھایا",
+        "urduKanzulIman": "ما کان وما یکون کا بیان انہیں سکھایا"
+      },
+      {
+        "numberInSurah": 5,
+        "arabic": "ٱلشَّمْسُ وَٱلْقَمَرُ بِحُسْبَانٍۢ",
+        "english": "The sun and the moon [move] by precise calculation,",
+        "urduJalandhari": "سورج اور چاند ایک حساب مقرر سے چل رہے ہیں",
+        "urduKanzulIman": "سورج اور چاند حساب سے ہیں"
+      },
+      {
+        "numberInSurah": 6,
+        "arabic": "وَٱلنَّجْمُ وَٱلشَّجَرُ يَسْجُدَانِ",
+        "english": "And the stars and trees prostrate.",
+        "urduJalandhari": "اور بوٹیاں اور درخت سجدہ کر رہے ہیں",
+        "urduKanzulIman": "اور سبزے اور پیڑ سجدہ کرتے ہیں"
+      },
+      {
+        "numberInSurah": 7,
+        "arabic": "وَٱلسَّمَآءَ رَفَعَهَا وَوَضَعَ ٱلْمِيزَانَ",
+        "english": "And the heaven He raised and imposed the balance",
+        "urduJalandhari": "اور اسی نے آسمان کو بلند کیا اور ترازو قائم کی",
+        "urduKanzulIman": "اور آسمان کو اللہ نے بلند کیا اور ترازو رکھی"
+      },
+      {
+        "numberInSurah": 8,
+        "arabic": "أَلَّا تَطْغَوْا۟ فِى ٱلْمِيزَانِ",
+        "english": "That you not transgress within the balance.",
+        "urduJalandhari": "کہ ترازو (سے تولنے) میں حد سے تجاوز نہ کرو",
+        "urduKanzulIman": "کہ ترازو میں بے اعتدالی نہ کرو"
+      },
+      {
+        "numberInSurah": 9,
+        "arabic": "وَأَقِيمُوا۟ ٱلْوَزْنَ بِٱلْقِسْطِ وَلَا تُخْسِرُوا۟ ٱلْمِيزَانَ",
+        "english": "And establish weight in justice and do not make deficient the balance.",
+        "urduJalandhari": "اور انصاف کے ساتھ ٹھیک تولو۔ اور تول کم مت کرو",
+        "urduKanzulIman": "اور انصاف کے ساتھ تول قائم کرو اور وزن نہ گھٹاؤ،"
+      },
+      {
+        "numberInSurah": 10,
+        "arabic": "وَٱلْأَرْضَ وَضَعَهَا لِلْأَنَامِ",
+        "english": "And the earth He laid [out] for the creatures.",
+        "urduJalandhari": "اور اسی نے خلقت کے لئے زمین بچھائی",
+        "urduKanzulIman": "اور زمین رکھی مخلوق کے لیے"
+      },
+      {
+        "numberInSurah": 11,
+        "arabic": "فِيهَا فَٰكِهَةٌۭ وَٱلنَّخْلُ ذَاتُ ٱلْأَكْمَامِ",
+        "english": "Therein is fruit and palm trees having sheaths [of dates]",
+        "urduJalandhari": "اس میں میوے اور کھجور کے درخت ہیں جن کے خوشوں پر غلاف ہوتے ہیں",
+        "urduKanzulIman": "اس میں میوے اور غلاف والی کھجوریں"
+      },
+      {
+        "numberInSurah": 12,
+        "arabic": "وَٱلْحَبُّ ذُو ٱلْعَصْفِ وَٱلرَّيْحَانُ",
+        "english": "And grain having husks and scented plants.",
+        "urduJalandhari": "اور اناج جس کے ساتھ بھس ہوتا ہے اور خوشبودار پھول",
+        "urduKanzulIman": "اور بھُس کے ساتھ اناج اور خوشبو کے پھول،"
+      },
+      {
+        "numberInSurah": 13,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو (اے گروہ جن وانس) تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اے جن و انس! تم دونوں اپنے رب کی کون سی نعمت کو جھٹلاؤ گے"
+      },
+      {
+        "numberInSurah": 14,
+        "arabic": "خَلَقَ ٱلْإِنسَٰنَ مِن صَلْصَٰلٍۢ كَٱلْفَخَّارِ",
+        "english": "He created man from clay like [that of] pottery.",
+        "urduJalandhari": "اسی نے انسان کو ٹھیکرے کی طرح کھنکھناتی مٹی سے بنایا",
+        "urduKanzulIman": "اس نے آدمی کو بنا یا بجتی مٹی سے جیسے ٹھیکری"
+      },
+      {
+        "numberInSurah": 15,
+        "arabic": "وَخَلَقَ ٱلْجَآنَّ مِن مَّارِجٍۢ مِّن نَّارٍۢ",
+        "english": "And He created the jinn from a smokeless flame of fire.",
+        "urduJalandhari": "اور جنات کو آگ کے شعلے سے پیدا کیا",
+        "urduKanzulIman": "اور جن کو پیدا فرمایا آگ کے لُوکے (لپیٹ) سے"
+      },
+      {
+        "numberInSurah": 16,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو تم دونوں اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 17,
+        "arabic": "رَبُّ ٱلْمَشْرِقَيْنِ وَرَبُّ ٱلْمَغْرِبَيْنِ",
+        "english": "[He is] Lord of the two sunrises and Lord of the two sunsets.",
+        "urduJalandhari": "وہی دونوں مشرقوں اور دونوں مغربوں کا مالک (ہے)",
+        "urduKanzulIman": "دونوں پورب کا رب اور دونوں پچھم کا رب"
+      },
+      {
+        "numberInSurah": 18,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو تم دونوں اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 19,
+        "arabic": "مَرَجَ ٱلْبَحْرَيْنِ يَلْتَقِيَانِ",
+        "english": "He released the two seas, meeting [side by side];",
+        "urduJalandhari": "اسی نے دو دریا رواں کئے جو آپس میں ملتے ہیں",
+        "urduKanzulIman": "اس نے دو سمندر بہائے کہ دیکھنے میں معلوم ہوں ملے ہوئے"
+      },
+      {
+        "numberInSurah": 20,
+        "arabic": "بَيْنَهُمَا بَرْزَخٌۭ لَّا يَبْغِيَانِ",
+        "english": "Between them is a barrier [so] neither of them transgresses.",
+        "urduJalandhari": "دونوں میں ایک آڑ ہے کہ (اس سے) تجاوز نہیں کرسکتے",
+        "urduKanzulIman": "اور ہے ان میں روک کہ ایک دوسرے پر بڑھ نہیں سکتا"
+      },
+      {
+        "numberInSurah": 21,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 22,
+        "arabic": "يَخْرُجُ مِنْهُمَا ٱللُّؤْلُؤُ وَٱلْمَرْجَانُ",
+        "english": "From both of them emerge pearl and coral.",
+        "urduJalandhari": "دونوں دریاؤں سے موتی اور مونگے نکلتے ہیں",
+        "urduKanzulIman": "ان میں سے موتی اور مونگا نکلتا ہے،"
+      },
+      {
+        "numberInSurah": 23,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 24,
+        "arabic": "وَلَهُ ٱلْجَوَارِ ٱلْمُنشَـَٔاتُ فِى ٱلْبَحْرِ كَٱلْأَعْلَٰمِ",
+        "english": "And to Him belong the ships [with sails] elevated in the sea like mountains.",
+        "urduJalandhari": "اور جہاز بھی اسی کے ہیں جو دریا میں پہاڑوں کی طرح اونچے کھڑے ہوتے ہیں",
+        "urduKanzulIman": "اور اسی کی ہیں وہ چلنے والیاں کہ دریا میں اٹھی ہوئی ہیں جیسے پہاڑ"
+      },
+      {
+        "numberInSurah": 25,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 26,
+        "arabic": "كُلُّ مَنْ عَلَيْهَا فَانٍۢ",
+        "english": "Everyone upon the earth will perish,",
+        "urduJalandhari": "جو (مخلوق) زمین پر ہے سب کو فنا ہونا ہے",
+        "urduKanzulIman": "زمین پر جتنے ہیں سب کو فنا ہے"
+      },
+      {
+        "numberInSurah": 27,
+        "arabic": "وَيَبْقَىٰ وَجْهُ رَبِّكَ ذُو ٱلْجَلَٰلِ وَٱلْإِكْرَامِ",
+        "english": "And there will remain the Face of your Lord, Owner of Majesty and Honor.",
+        "urduJalandhari": "اور تمہارے پروردگار ہی کی ذات (بابرکات) جو صاحب جلال وعظمت ہے باقی رہے گی",
+        "urduKanzulIman": "اور باقی ہے تمہارے رب کی ذات عظمت اور بزرگی والا"
+      },
+      {
+        "numberInSurah": 28,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 29,
+        "arabic": "يَسْـَٔلُهُۥ مَن فِى ٱلسَّمَٰوَٰتِ وَٱلْأَرْضِ ۚ كُلَّ يَوْمٍ هُوَ فِى شَأْنٍۢ",
+        "english": "Whoever is within the heavens and earth asks Him; every day He is bringing about a matter.",
+        "urduJalandhari": "آسمان اور زمین میں جتنے لوگ ہیں سب اسی سے مانگتے ہیں۔ وہ ہر روز کام میں مصروف رہتا ہے",
+        "urduKanzulIman": "اسی کے منگتا ہیں جتنے آسمانوں اور زمین میں ہیں اسے ہر دن ایک کام ہے"
+      },
+      {
+        "numberInSurah": 30,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 31,
+        "arabic": "سَنَفْرُغُ لَكُمْ أَيُّهَ ٱلثَّقَلَانِ",
+        "english": "We will attend to you, O prominent beings.",
+        "urduJalandhari": "اے دونوں جماعتو! ہم عنقریب تمہاری طرف متوجہ ہوتے ہیں",
+        "urduKanzulIman": "جلد سب کام نبٹا کر ہم تمہارے حساب کا قصد فرماتے ہیں اے دونوں بھاری گروہ"
+      },
+      {
+        "numberInSurah": 32,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 33,
+        "arabic": "يَٰمَعْشَرَ ٱلْجِنِّ وَٱلْإِنسِ إِنِ ٱسْتَطَعْتُمْ أَن تَنفُذُوا۟ مِنْ أَقْطَارِ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضِ فَٱنفُذُوا۟ ۚ لَا تَنفُذُونَ إِلَّا بِسُلْطَٰنٍۢ",
+        "english": "O company of jinn and mankind, if you are able to pass beyond the regions of the heavens and the earth, then pass. You will not pass except by authority [from Allah].",
+        "urduJalandhari": "اے گروہِ جن وانس اگر تمہیں قدرت ہو کہ آسمان اور زمین کے کناروں سے نکل جاؤ تو نکل جاؤ۔ اور زور کے سوا تم نکل سکنے ہی کے نہیں",
+        "urduKanzulIman": "اے جن و انسان کے گروہ اگر تم سے ہوسکے کہ آسمانوں اور زمین کے کناروں سے نکل جاؤ تو نکل جاؤ، جہاں نکل کر جاؤ گے اسی کی سلطنت ہے"
+      },
+      {
+        "numberInSurah": 34,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 35,
+        "arabic": "يُرْسَلُ عَلَيْكُمَا شُوَاظٌۭ مِّن نَّارٍۢ وَنُحَاسٌۭ فَلَا تَنتَصِرَانِ",
+        "english": "There will be sent upon you a flame of fire and smoke, and you will not defend yourselves.",
+        "urduJalandhari": "تم پر آگ کے شعلے اور دھواں چھوڑ دیا جائے گا تو پھر تم مقابلہ نہ کرسکو گے",
+        "urduKanzulIman": "تم پر چھوڑی جائے گی بے دھویں کی آگ کی لپٹ اور بے لپٹ کا کالا دھواں تو پھر بدلا نہ لے سکو گے"
+      },
+      {
+        "numberInSurah": 36,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 37,
+        "arabic": "فَإِذَا ٱنشَقَّتِ ٱلسَّمَآءُ فَكَانَتْ وَرْدَةًۭ كَٱلدِّهَانِ",
+        "english": "And when the heaven is split open and becomes rose-colored like oil -",
+        "urduJalandhari": "پھر جب آسمان پھٹ کر تیل کی تلچھٹ کی طرح گلابی ہوجائے گا (تو) وہ کیسا ہولناک دن ہوگا",
+        "urduKanzulIman": "پھر جب آسمان پھٹ ائے گا تو گلاب کے پھول کا سا ہوجائے گا جیسے سرخ نری (بکرے کی رنگی ہوئی کھال)"
+      },
+      {
+        "numberInSurah": 38,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny? -",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 39,
+        "arabic": "فَيَوْمَئِذٍۢ لَّا يُسْـَٔلُ عَن ذَنۢبِهِۦٓ إِنسٌۭ وَلَا جَآنٌّۭ",
+        "english": "Then on that Day none will be asked about his sin among men or jinn.",
+        "urduJalandhari": "اس روز نہ تو کسی انسان سے اس کے گناہوں کے بارے میں پرسش کی جائے گی اور نہ کسی جن سے",
+        "urduKanzulIman": "تو اس دن گنہگار کے گناہ کی پوچھ نہ ہوگی کسی آدمی اور جِن سے"
+      },
+      {
+        "numberInSurah": 40,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 41,
+        "arabic": "يُعْرَفُ ٱلْمُجْرِمُونَ بِسِيمَٰهُمْ فَيُؤْخَذُ بِٱلنَّوَٰصِى وَٱلْأَقْدَامِ",
+        "english": "The criminals will be known by their marks, and they will be seized by the forelocks and the feet.",
+        "urduJalandhari": "گنہگار اپنے چہرے ہی سے پہچان لئے جائیں گے تو پیشانی کے بالوں اور پاؤں سے پکڑ لئے جائیں گے",
+        "urduKanzulIman": "مجرم اپنے چہرے سے پہچانے جائیں گے تو ماتھا اور پاؤں پکڑ کر جہنم میں ڈالے جائیں گے"
+      },
+      {
+        "numberInSurah": 42,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے"
+      },
+      {
+        "numberInSurah": 43,
+        "arabic": "هَٰذِهِۦ جَهَنَّمُ ٱلَّتِى يُكَذِّبُ بِهَا ٱلْمُجْرِمُونَ",
+        "english": "This is Hell, which the criminals deny.",
+        "urduJalandhari": "یہی وہ جہنم ہے جسے گنہگار لوگ جھٹلاتے تھے",
+        "urduKanzulIman": "یہ ہے وہ جہنم جسے مجرم جھٹلاتے ہیں،"
+      },
+      {
+        "numberInSurah": 44,
+        "arabic": "يَطُوفُونَ بَيْنَهَا وَبَيْنَ حَمِيمٍ ءَانٍۢ",
+        "english": "They will go around between it and scalding water, heated [to the utmost degree].",
+        "urduJalandhari": "وہ دوزخ اور کھولتے ہوئے گرم پانی کے درمیان گھومتے پھریں گے",
+        "urduKanzulIman": "پھیرے کریں گے اس میں اور انتہا کے جلتے کھولتے پانی میں"
+      },
+      {
+        "numberInSurah": 45,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 46,
+        "arabic": "وَلِمَنْ خَافَ مَقَامَ رَبِّهِۦ جَنَّتَانِ",
+        "english": "But for he who has feared the position of his Lord are two gardens -",
+        "urduJalandhari": "اور جو شخص اپنے پروردگار کے سامنے کھڑے ہونے سے ڈرا اس کے لئے دو باغ ہیں",
+        "urduKanzulIman": "اور جو اپنے رب کے حضور کھڑے ہونے سے ڈرے اس کے لیے دو جنتیں ہیں"
+      },
+      {
+        "numberInSurah": 47,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny? -",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 48,
+        "arabic": "ذَوَاتَآ أَفْنَانٍۢ",
+        "english": "Having [spreading] branches.",
+        "urduJalandhari": "ان دونوں میں بہت سی شاخیں (یعنی قسم قسم کے میووں کے درخت ہیں)",
+        "urduKanzulIman": "بہت سی ڈالوں والیاں"
+      },
+      {
+        "numberInSurah": 49,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 50,
+        "arabic": "فِيهِمَا عَيْنَانِ تَجْرِيَانِ",
+        "english": "In both of them are two springs, flowing.",
+        "urduJalandhari": "ان میں دو چشمے بہہ رہے ہیں",
+        "urduKanzulIman": "ان میں دو چشمے بہتے ہیں"
+      },
+      {
+        "numberInSurah": 51,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 52,
+        "arabic": "فِيهِمَا مِن كُلِّ فَٰكِهَةٍۢ زَوْجَانِ",
+        "english": "In both of them are of every fruit, two kinds.",
+        "urduJalandhari": "ان میں سب میوے دو دو قسم کے ہیں",
+        "urduKanzulIman": "ان میں ہر میوہ دو دو قسم کا،"
+      },
+      {
+        "numberInSurah": 53,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 54,
+        "arabic": "مُتَّكِـِٔينَ عَلَىٰ فُرُشٍۭ بَطَآئِنُهَا مِنْ إِسْتَبْرَقٍۢ ۚ وَجَنَى ٱلْجَنَّتَيْنِ دَانٍۢ",
+        "english": "[They are] reclining on beds whose linings are of silk brocade, and the fruit of the two gardens is hanging low.",
+        "urduJalandhari": "(اہل جنت) ایسے بچھونوں پر جن کے استرا طلس کے ہیں تکیہ لگائے ہوئے ہوں گے۔ اور دونوں باغوں کے میوے قریب (جھک رہے) ہیں",
+        "urduKanzulIman": "اور ایسے بچھونوں پر تکیہ لگائے جن کا اَستر قناویز کا اور دونوں کے میوے اتنے جھکے ہوئے کہ نیچے سے چن لو"
+      },
+      {
+        "numberInSurah": 55,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 56,
+        "arabic": "فِيهِنَّ قَٰصِرَٰتُ ٱلطَّرْفِ لَمْ يَطْمِثْهُنَّ إِنسٌۭ قَبْلَهُمْ وَلَا جَآنٌّۭ",
+        "english": "In them are women limiting [their] glances, untouched before them by man or jinni -",
+        "urduJalandhari": "ان میں نیچی نگاہ والی عورتیں ہیں جن کو اہل جنت سے پہلے نہ کسی انسان نے ہاتھ لگایا اور نہ کسی جن نے",
+        "urduKanzulIman": "ان بچھونوں پر وہ عورتیں ہیں کہ شوہر کے سوا کسی کو آنکھ اٹھا کر نہیں دیکھتیں ان سے پہلے انہیں نہ چھوا کسی آدمی اور نہ جِن نے،"
+      },
+      {
+        "numberInSurah": 57,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny? -",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 58,
+        "arabic": "كَأَنَّهُنَّ ٱلْيَاقُوتُ وَٱلْمَرْجَانُ",
+        "english": "As if they were rubies and coral.",
+        "urduJalandhari": "گویا وہ یاقوت اور مرجان ہیں",
+        "urduKanzulIman": "گویا وہ لعل اور یاقوت اور مونگا ہیں"
+      },
+      {
+        "numberInSurah": 59,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 60,
+        "arabic": "هَلْ جَزَآءُ ٱلْإِحْسَٰنِ إِلَّا ٱلْإِحْسَٰنُ",
+        "english": "Is the reward for good [anything] but good?",
+        "urduJalandhari": "نیکی کا بدلہ نیکی کے سوا کچھ نہیں ہے",
+        "urduKanzulIman": "نیکی کا بدلہ کیا ہے مگر نیکی"
+      },
+      {
+        "numberInSurah": 61,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 62,
+        "arabic": "وَمِن دُونِهِمَا جَنَّتَانِ",
+        "english": "And below them both [in excellence] are two [other] gardens -",
+        "urduJalandhari": "اور ان باغوں کے علاوہ دو باغ اور ہیں",
+        "urduKanzulIman": "اور ان کے سوا دو جنتیں اور ہیں"
+      },
+      {
+        "numberInSurah": 63,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny? -",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 64,
+        "arabic": "مُدْهَآمَّتَانِ",
+        "english": "Dark green [in color].",
+        "urduJalandhari": "دونوں خوب گہرے سبز",
+        "urduKanzulIman": "نہایت سبزی سے سیاہی کی جھلک دے رہی ہیں،"
+      },
+      {
+        "numberInSurah": 65,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 66,
+        "arabic": "فِيهِمَا عَيْنَانِ نَضَّاخَتَانِ",
+        "english": "In both of them are two springs, spouting.",
+        "urduJalandhari": "ان میں دو چشمے ابل رہے ہیں",
+        "urduKanzulIman": "ان میں دو چشمے ہیں چھلکتے ہوئے،"
+      },
+      {
+        "numberInSurah": 67,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 68,
+        "arabic": "فِيهِمَا فَٰكِهَةٌۭ وَنَخْلٌۭ وَرُمَّانٌۭ",
+        "english": "In both of them are fruit and palm trees and pomegranates.",
+        "urduJalandhari": "ان میں میوے اور کھجوریں اور انار ہیں",
+        "urduKanzulIman": "ان میں میوے اور کھجوریں اور انار ہیں،"
+      },
+      {
+        "numberInSurah": 69,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 70,
+        "arabic": "فِيهِنَّ خَيْرَٰتٌ حِسَانٌۭ",
+        "english": "In them are good and beautiful women -",
+        "urduJalandhari": "ان میں نیک سیرت (اور) خوبصورت عورتیں ہیں",
+        "urduKanzulIman": "ان میں عورتیں ہیں عادت کی نیک صورت کی اچھی"
+      },
+      {
+        "numberInSurah": 71,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny? -",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 72,
+        "arabic": "حُورٌۭ مَّقْصُورَٰتٌۭ فِى ٱلْخِيَامِ",
+        "english": "Fair ones reserved in pavilions -",
+        "urduJalandhari": "(وہ) حوریں (ہیں جو) خیموں میں مستور (ہیں)",
+        "urduKanzulIman": "حوریں ہیں خیموں میں پردہ نشین"
+      },
+      {
+        "numberInSurah": 73,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny? -",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 74,
+        "arabic": "لَمْ يَطْمِثْهُنَّ إِنسٌۭ قَبْلَهُمْ وَلَا جَآنٌّۭ",
+        "english": "Untouched before them by man or jinni -",
+        "urduJalandhari": "ان کو اہل جنت سے پہلے نہ کسی انسان نے ہاتھ لگایا اور نہ کسی جن نے",
+        "urduKanzulIman": "ان سے پہلے انہیں ہاتھ نہ لگایا کسی آدمی اور نہ کسی جِن نے،"
+      },
+      {
+        "numberInSurah": 75,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny? -",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے"
+      },
+      {
+        "numberInSurah": 76,
+        "arabic": "مُتَّكِـِٔينَ عَلَىٰ رَفْرَفٍ خُضْرٍۢ وَعَبْقَرِىٍّ حِسَانٍۢ",
+        "english": "Reclining on green cushions and beautiful fine carpets.",
+        "urduJalandhari": "سبز قالینوں اور نفیس مسندوں پر تکیہ لگائے بیٹھے ہوں گے",
+        "urduKanzulIman": "تکیہ لگائے ہوئے سبز بچھونوں اور منقش خوبصورت چاندنیوں پر،"
+      },
+      {
+        "numberInSurah": 77,
+        "arabic": "فَبِأَىِّ ءَالَآءِ رَبِّكُمَا تُكَذِّبَانِ",
+        "english": "So which of the favors of your Lord would you deny?",
+        "urduJalandhari": "تو تم اپنے پروردگار کی کون کون سی نعمت کو جھٹلاؤ گے؟",
+        "urduKanzulIman": "تو اپنے رب کی کونسی نعمت جھٹلاؤ گے،"
+      },
+      {
+        "numberInSurah": 78,
+        "arabic": "تَبَٰرَكَ ٱسْمُ رَبِّكَ ذِى ٱلْجَلَٰلِ وَٱلْإِكْرَامِ",
+        "english": "Blessed is the name of your Lord, Owner of Majesty and Honor.",
+        "urduJalandhari": "(اے محمدﷺ) تمہارا پروردگار جو صاحب جلال وعظمت ہے اس کا نام بڑا بابرکت ہے",
+        "urduKanzulIman": "بڑی برکت والا ہے تمہارے رب کا نام جو عظمت اور بزرگی والا،"
+      }
+    ]
+  },
+  {
+    "id": "al_muzzammil",
+    "surahNumber": 73,
+    "nameEn": "Surah Al-Muzzammil",
+    "nameUr": "سورۃ المزمل",
+    "titleEn": "The Enshrouded One",
+    "titleUr": "چادر اوڑھنے والے",
+    "virtueEn": "Encourages night prayer (Tahajjud), patience, and steady recitation of the Quran.",
+    "virtueUr": "قیامِ لیل (تہجد)، صبر اور قرآن کی ٹھہر ٹھہر کر تلاوت کی ترغیب۔",
+    "fullSurah": true,
+    "totalAyahs": 20,
+    "ayahs": [
+      {
+        "numberInSurah": 1,
+        "arabic": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ يَٰٓأَيُّهَا ٱلْمُزَّمِّلُ",
+        "english": "O you who wraps himself [in clothing],",
+        "urduJalandhari": "اے (محمدﷺ) جو کپڑے میں لپٹ رہے ہو",
+        "urduKanzulIman": "اے جھرمٹ مارنے والے"
+      },
+      {
+        "numberInSurah": 2,
+        "arabic": "قُمِ ٱلَّيْلَ إِلَّا قَلِيلًۭا",
+        "english": "Arise [to pray] the night, except for a little -",
+        "urduJalandhari": "رات کو قیام کیا کرو مگر تھوڑی سی رات",
+        "urduKanzulIman": "رات میں قیام فرما سوا کچھ رات کے"
+      },
+      {
+        "numberInSurah": 3,
+        "arabic": "نِّصْفَهُۥٓ أَوِ ٱنقُصْ مِنْهُ قَلِيلًا",
+        "english": "Half of it - or subtract from it a little",
+        "urduJalandhari": "(قیام) آدھی رات (کیا کرو)",
+        "urduKanzulIman": "آدھی رات یا اس سے کچھ تم کرو،"
+      },
+      {
+        "numberInSurah": 4,
+        "arabic": "أَوْ زِدْ عَلَيْهِ وَرَتِّلِ ٱلْقُرْءَانَ تَرْتِيلًا",
+        "english": "Or add to it, and recite the Qur'an with measured recitation.",
+        "urduJalandhari": "یا اس سے کچھ کم یا کچھ زیادہ اور قرآن کو ٹھہر ٹھہر کر پڑھا کرو",
+        "urduKanzulIman": "یا اس پر کچھ بڑھاؤ اور قرآن خوب ٹھہر ٹھہر کر پڑھو"
+      },
+      {
+        "numberInSurah": 5,
+        "arabic": "إِنَّا سَنُلْقِى عَلَيْكَ قَوْلًۭا ثَقِيلًا",
+        "english": "Indeed, We will cast upon you a heavy word.",
+        "urduJalandhari": "ہم عنقریب تم پر ایک بھاری فرمان نازل کریں گے",
+        "urduKanzulIman": "بیشک عنقریب ہم تم پر ایک بھاری بات ڈالیں گے"
+      },
+      {
+        "numberInSurah": 6,
+        "arabic": "إِنَّ نَاشِئَةَ ٱلَّيْلِ هِىَ أَشَدُّ وَطْـًۭٔا وَأَقْوَمُ قِيلًا",
+        "english": "Indeed, the hours of the night are more effective for concurrence [of heart and tongue] and more suitable for words.",
+        "urduJalandhari": "کچھ شک نہیں کہ رات کا اٹھنا (نفس بہیمی) کو سخت پامال کرتا ہے اور اس وقت ذکر بھی خوب درست ہوتا ہے",
+        "urduKanzulIman": "بیشک رات کا اٹھنا وہ زیادہ دباؤ ڈالتا ہے اور بات خوب سیدھی نکلتی ہے"
+      },
+      {
+        "numberInSurah": 7,
+        "arabic": "إِنَّ لَكَ فِى ٱلنَّهَارِ سَبْحًۭا طَوِيلًۭا",
+        "english": "Indeed, for you by day is prolonged occupation.",
+        "urduJalandhari": "دن کے وقت تو تمہیں اور بہت سے شغل ہوتے ہیں",
+        "urduKanzulIman": "بیشک دن میں تو تم کو بہت سے کام ہیں"
+      },
+      {
+        "numberInSurah": 8,
+        "arabic": "وَٱذْكُرِ ٱسْمَ رَبِّكَ وَتَبَتَّلْ إِلَيْهِ تَبْتِيلًۭا",
+        "english": "And remember the name of your Lord and devote yourself to Him with [complete] devotion.",
+        "urduJalandhari": "تو اپنے پروردگار کے نام کا ذکر کرو اور ہر طرف سے بےتعلق ہو کر اسی کی طرف متوجہ ہوجاؤ",
+        "urduKanzulIman": "اور اپنے رب کا نام یاد کرو اور سب سے ٹوٹ کر اسی کے ہو رہو"
+      },
+      {
+        "numberInSurah": 9,
+        "arabic": "رَّبُّ ٱلْمَشْرِقِ وَٱلْمَغْرِبِ لَآ إِلَٰهَ إِلَّا هُوَ فَٱتَّخِذْهُ وَكِيلًۭا",
+        "english": "[He is] the Lord of the East and the West; there is no deity except Him, so take Him as Disposer of [your] affairs.",
+        "urduJalandhari": "مشرق اور مغرب کا مالک (ہے اور) اس کے سوا کوئی معبود نہیں تو اسی کو اپنا کارساز بناؤ",
+        "urduKanzulIman": "وہ پورب کا رب اور پچھم کا رب اس کے سوا کوئی معبود نہیں تو تم اسی کو اپنا کارساز بناؤ"
+      },
+      {
+        "numberInSurah": 10,
+        "arabic": "وَٱصْبِرْ عَلَىٰ مَا يَقُولُونَ وَٱهْجُرْهُمْ هَجْرًۭا جَمِيلًۭا",
+        "english": "And be patient over what they say and avoid them with gracious avoidance.",
+        "urduJalandhari": "اور جو جو (دل آزار) باتیں یہ لوگ کہتے ہیں ان کو سہتے رہو اور اچھے طریق سے ان سے کنارہ کش رہو",
+        "urduKanzulIman": "اور کافروں کی باتوں پر صبر فرماؤ اور انہیں اچھی طرح چھوڑ دو"
+      },
+      {
+        "numberInSurah": 11,
+        "arabic": "وَذَرْنِى وَٱلْمُكَذِّبِينَ أُو۟لِى ٱلنَّعْمَةِ وَمَهِّلْهُمْ قَلِيلًا",
+        "english": "And leave Me with [the matter of] the deniers, those of ease [in life], and allow them respite a little.",
+        "urduJalandhari": "اور مجھے ان جھٹلانے والوں سے جو دولتمند ہیں سمجھ لینے دو اور ان کو تھوڑی سی مہلت دے دو",
+        "urduKanzulIman": "اور مجھ پر چھوڑو ان جھٹلانے والے مالداروں کو اور انہیں تھوڑی مہلت دو"
+      },
+      {
+        "numberInSurah": 12,
+        "arabic": "إِنَّ لَدَيْنَآ أَنكَالًۭا وَجَحِيمًۭا",
+        "english": "Indeed, with Us [for them] are shackles and burning fire",
+        "urduJalandhari": "کچھ شک نہیں کہ ہمارے پاس بیڑیاں ہیں اور بھڑکتی ہوئی آگ ہے",
+        "urduKanzulIman": "بیشک ہمارے پاس بھاری بیڑیاں ہیں اور بھڑکتی آگ،"
+      },
+      {
+        "numberInSurah": 13,
+        "arabic": "وَطَعَامًۭا ذَا غُصَّةٍۢ وَعَذَابًا أَلِيمًۭا",
+        "english": "And food that chokes and a painful punishment -",
+        "urduJalandhari": "اور گلوگیر کھانا ہے اور درد دینے والا عذاب (بھی) ہے",
+        "urduKanzulIman": "اور گلے میں پھنستا کھانا اور دردناک عذاب"
+      },
+      {
+        "numberInSurah": 14,
+        "arabic": "يَوْمَ تَرْجُفُ ٱلْأَرْضُ وَٱلْجِبَالُ وَكَانَتِ ٱلْجِبَالُ كَثِيبًۭا مَّهِيلًا",
+        "english": "On the Day the earth and the mountains will convulse and the mountains will become a heap of sand pouring down.",
+        "urduJalandhari": "جس دن زمین اور پہاڑ کانپنے لگیں اور پہاڑ ایسے بھر بھرے (گویا) ریت کے ٹیلے ہوجائیں",
+        "urduKanzulIman": "جس دن تھرتھرائیں گے زمین اور پہاڑ اور پہاڑ ہوجائیں گے ریتے کا ٹیلہ بہتا ہوا،"
+      },
+      {
+        "numberInSurah": 15,
+        "arabic": "إِنَّآ أَرْسَلْنَآ إِلَيْكُمْ رَسُولًۭا شَٰهِدًا عَلَيْكُمْ كَمَآ أَرْسَلْنَآ إِلَىٰ فِرْعَوْنَ رَسُولًۭا",
+        "english": "Indeed, We have sent to you a Messenger as a witness upon you just as We sent to Pharaoh a messenger.",
+        "urduJalandhari": "(اے اہل مکہ) جس طرح ہم نے فرعون کے پاس (موسیٰ کو) پیغمبر (بنا کر) بھیجا تھا (اسی طرح) تمہارے پاس بھی (محمدﷺ) رسول بھیجے ہیں جو تمہارے مقابلے میں گواہ ہوں گے",
+        "urduKanzulIman": "بیشک ہم نے تمہاری طرف ایک رسول بھیجے کہ تم پر حاضر ناظر ہیں جیسے ہم نے فرعون کی طرف رسول بھیجے"
+      },
+      {
+        "numberInSurah": 16,
+        "arabic": "فَعَصَىٰ فِرْعَوْنُ ٱلرَّسُولَ فَأَخَذْنَٰهُ أَخْذًۭا وَبِيلًۭا",
+        "english": "But Pharaoh disobeyed the messenger, so We seized him with a ruinous seizure.",
+        "urduJalandhari": "سو فرعون نے (ہمارے) پیغمبر کا کہا نہ مانا تو ہم نے اس کو بڑے وبال میں پکڑ لیا",
+        "urduKanzulIman": "تو فرعون نے اس رسول کا حکم نہ مانا تو ہم نے اسے سخت گرفت سے پکڑا،"
+      },
+      {
+        "numberInSurah": 17,
+        "arabic": "فَكَيْفَ تَتَّقُونَ إِن كَفَرْتُمْ يَوْمًۭا يَجْعَلُ ٱلْوِلْدَٰنَ شِيبًا",
+        "english": "Then how can you fear, if you disbelieve, a Day that will make the children white- haired?",
+        "urduJalandhari": "اگر تم بھی (ان پیغمبروں کو) نہ مانو گے تو اس دن سے کیونکر بچو گے جو بچّوں کو بوڑھا کر دے گا",
+        "urduKanzulIman": "پھر کیسے بچو گے اگر کفر کرو اس دن جو بچوں کو بوڑھا کردے گا"
+      },
+      {
+        "numberInSurah": 18,
+        "arabic": "ٱلسَّمَآءُ مُنفَطِرٌۢ بِهِۦ ۚ كَانَ وَعْدُهُۥ مَفْعُولًا",
+        "english": "The heaven will break apart therefrom; ever is His promise fulfilled.",
+        "urduJalandhari": "(اور) جس سے آسمان پھٹ جائے گا۔ یہ اس کا وعدہ (پورا) ہو کر رہے گا",
+        "urduKanzulIman": "آسمان اس کے صدمے سے پھٹ جائے گا، اللہ کا وعدہ ہوکر رہنا،"
+      },
+      {
+        "numberInSurah": 19,
+        "arabic": "إِنَّ هَٰذِهِۦ تَذْكِرَةٌۭ ۖ فَمَن شَآءَ ٱتَّخَذَ إِلَىٰ رَبِّهِۦ سَبِيلًا",
+        "english": "Indeed, this is a reminder, so whoever wills may take to his Lord a way.",
+        "urduJalandhari": "یہ (قرآن) تو نصیحت ہے۔ سو جو چاہے اپنے پروردگار تک (پہنچنے کا) رستہ اختیار کرلے",
+        "urduKanzulIman": "بیشک یہ نصیحت ہے، تو جو چاہے اپنے رب کی طرف راہ لے"
+      },
+      {
+        "numberInSurah": 20,
+        "arabic": "۞ إِنَّ رَبَّكَ يَعْلَمُ أَنَّكَ تَقُومُ أَدْنَىٰ مِن ثُلُثَىِ ٱلَّيْلِ وَنِصْفَهُۥ وَثُلُثَهُۥ وَطَآئِفَةٌۭ مِّنَ ٱلَّذِينَ مَعَكَ ۚ وَٱللَّهُ يُقَدِّرُ ٱلَّيْلَ وَٱلنَّهَارَ ۚ عَلِمَ أَن لَّن تُحْصُوهُ فَتَابَ عَلَيْكُمْ ۖ فَٱقْرَءُوا۟ مَا تَيَسَّرَ مِنَ ٱلْقُرْءَانِ ۚ عَلِمَ أَن سَيَكُونُ مِنكُم مَّرْضَىٰ ۙ وَءَاخَرُونَ يَضْرِبُونَ فِى ٱلْأَرْضِ يَبْتَغُونَ مِن فَضْلِ ٱللَّهِ ۙ وَءَاخَرُونَ يُقَٰتِلُونَ فِى سَبِيلِ ٱللَّهِ ۖ فَٱقْرَءُوا۟ مَا تَيَسَّرَ مِنْهُ ۚ وَأَقِيمُوا۟ ٱلصَّلَوٰةَ وَءَاتُوا۟ ٱلزَّكَوٰةَ وَأَقْرِضُوا۟ ٱللَّهَ قَرْضًا حَسَنًۭا ۚ وَمَا تُقَدِّمُوا۟ لِأَنفُسِكُم مِّنْ خَيْرٍۢ تَجِدُوهُ عِندَ ٱللَّهِ هُوَ خَيْرًۭا وَأَعْظَمَ أَجْرًۭا ۚ وَٱسْتَغْفِرُوا۟ ٱللَّهَ ۖ إِنَّ ٱللَّهَ غَفُورٌۭ رَّحِيمٌۢ",
+        "english": "Indeed, your Lord knows, [O Muhammad], that you stand [in prayer] almost two thirds of the night or half of it or a third of it, and [so do] a group of those with you. And Allah determines [the extent of] the night and the day. He has known that you [Muslims] will not be able to do it and has turned to you in forgiveness, so recite what is easy [for you] of the Qur'an. He has known that there will be among you those who are ill and others traveling throughout the land seeking [something] of the bounty of Allah and others fighting for the cause of Allah. So recite what is easy from it and establish prayer and give zakah and loan Allah a goodly loan. And whatever good you put forward for yourselves - you will find it with Allah. It is better and greater in reward. And seek forgiveness of Allah. Indeed, Allah is Forgiving and Merciful.",
+        "urduJalandhari": "تمہارا پروردگار خوب جانتا ہے کہ تم اور تمہارے ساتھ کے لوگ (کبھی) دو تہائی رات کے قریب اور (کبھی) آدھی رات اور (کبھی) تہائی رات قیام کیا کرتے ہو۔ اور خدا تو رات اور دن کا اندازہ رکھتا ہے۔ اس نے معلوم کیا کہ تم اس کو نباہ نہ سکو گے تو اس نے تم پر مہربانی کی۔ پس جتنا آسانی سے ہوسکے (اتنا) قرآن پڑھ لیا کرو۔ اس نے جانا کہ تم میں بعض بیمار بھی ہوتے ہیں اور بعض خدا کے فضل (یعنی معاش) کی تلاش میں ملک میں سفر کرتے ہیں اور بعض خدا کی راہ میں لڑتے ہیں۔ تو جتنا آسانی سے ہوسکے اتنا پڑھ لیا کرو۔ اور نماز پڑھتے رہو اور زکوٰة ادا کرتے رہو اور خدا کو نیک (اور خلوص نیت سے) قرض دیتے رہو۔ اور جو عمل نیک تم اپنے لئے آگے بھیجو گے اس کو خدا کے ہاں بہتر اور صلے میں بزرگ تر پاؤ گے۔ اور خدا سے بخشش مانگتے رہو۔ بےشک خدا بخشنے والا مہربان ہے",
+        "urduKanzulIman": "بیشک تمہارا رب جانتا ہے کہ تم قیام کرتے ہو کبھی دو تہائی رات کے قریب، کبھی آدمی رات، کبھی تہائی اور ایک جماعت تمہارے ساتھ والی اور اللہ رات اور دن کا اندازہ فرماتا ہے، اسے معلوم ہے کہ اے مسلمانو! تم سے رات کا شمار نہ ہوسکے گا تو اس نے اپنی مہر سے تم پر رجوع فرمائی اب قرآن میں سے جتنا تم پر آسان ہو اتنا پڑھو اسے معلوم ہے کہ عنقریب کچھ تم میں سے بیمار ہوں گے اور کچھ زمین میں سفر کریں گے اللہ کا فضل تلاش کرنے اور کچھ اللہ کی راہ میں لڑتے ہوں گے تو جتنا قرآن میسر ہو پڑھو اور نماز قائم رکھو اور زکوٰة دو اور اللہ کو اچھا قرض دو اور اپنے لیے جو بھلائی آگے بھیجو گے اسے اللہ کے پاس بہتر اور بڑے ثواب کی پاؤ گے، اور اللہ سے بخشش مانگو، بیشک اللہ بخشنے والا مہربان ہے،"
+      }
+    ]
+  }
 ];
