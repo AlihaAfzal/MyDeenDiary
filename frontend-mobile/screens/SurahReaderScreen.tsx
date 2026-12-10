@@ -13,6 +13,7 @@ import {
     Animated,
     Dimensions,
     ActivityIndicator,
+    Alert,
     Platform,
     BackHandler,
 } from 'react-native';
@@ -41,6 +42,8 @@ import {
     saveLastReadPosition,
     getLastReadPosition,
     getAllBookmarks,
+    getFavoriteSurahs,
+    toggleFavoriteSurah,
     toggleBookmark,
     isVerseInBookmarks,
     SurahDetail,
@@ -209,6 +212,8 @@ export default function SurahReaderScreen() {
     const [bookmarkedVerse, setBookmarkedVerse] = useState<number>(1);
     const [savedBookmarks, setSavedBookmarks] = useState<QuranBookmarkItem[]>([]);
     const [bookmarkToast, setBookmarkToast] = useState<string | null>(null);
+    const [favoriteSurahs, setFavoriteSurahs] = useState<number[] | null>(null);
+    const favoriteWrite = useRef(false);
 
     const flatListRef = useRef<FlatList<AyahItem>>(null);
     const currentReadingVerseRef = useRef<number>(initialVerse || 1);
@@ -218,6 +223,28 @@ export default function SurahReaderScreen() {
     const readerSettingsRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const readerBookmarkRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const readerSpotlight = useFirstWalkthrough('surah_reader');
+
+    useFocusEffect(useCallback(() => {
+        let active = true;
+        void getFavoriteSurahs().then(ids => {
+            if (active) setFavoriteSurahs(ids);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, []));
+
+    const handleToggleFavoriteSurah = async () => {
+        if (!surah || favoriteWrite.current) return;
+        favoriteWrite.current = true;
+        try {
+            soundHapticService.triggerFeedback();
+            setFavoriteSurahs(await toggleFavoriteSurah(surah.id));
+        } catch {
+            Alert.alert(isUrdu ? 'پسندیدہ سورت محفوظ نہیں ہو سکی' : 'Could not update favorite surahs');
+        } finally {
+            favoriteWrite.current = false;
+        }
+    };
+    const isFavoriteSurah = !!surah && !!favoriteSurahs?.includes(surah.id);
 
     const isMushafMode = settings.viewMode === 'arabic_only' || settings.viewMode === 'mushaf';
 
@@ -993,17 +1020,29 @@ export default function SurahReaderScreen() {
                         </Text>
                     </View>
 
-                    {/* Right-Side Settings & Bookmark Icons */}
                     <View style={styles.headerRightActions}>
                         <TouchableOpacity
+                            style={[styles.headerIconButton, styles.readerActionButton]}
+                            onPress={() => void handleToggleFavoriteSurah()}
+                            activeOpacity={0.7}
+                            hitSlop={{ top: 6, bottom: 6 }}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: isFavoriteSurah }}
+                            accessibilityLabel={isFavoriteSurah
+                                ? (isUrdu ? 'پسندیدہ سورت سے ہٹائیں' : 'Remove surah from favorites')
+                                : (isUrdu ? 'پسندیدہ سورت میں شامل کریں' : 'Add surah to favorites')}
+                        >
+                            <Ionicons name={isFavoriteSurah ? 'heart' : 'heart-outline'} size={21} color={isFavoriteSurah ? '#F59E0B' : '#FFFFFF'} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
                             ref={readerBookmarkRef}
-                            style={styles.headerIconButton}
+                            style={[styles.headerIconButton, styles.readerActionButton]}
                             onPress={() => {
                                 soundHapticService.triggerFeedback();
                                 handleSetBookmark(currentReadingVerseRef.current);
                             }}
                             activeOpacity={0.7}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            hitSlop={{ top: 6, bottom: 6 }}
                             accessibilityLabel="Bookmark current verse"
                         >
                             <Ionicons
@@ -1015,13 +1054,13 @@ export default function SurahReaderScreen() {
 
                         <TouchableOpacity
                             ref={readerSettingsRef}
-                            style={styles.headerIconButton}
+                            style={[styles.headerIconButton, styles.readerActionButton]}
                             onPress={() => {
                                 soundHapticService.triggerFeedback();
                                 setSettingsVisible(true);
                             }}
                             activeOpacity={0.7}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            hitSlop={{ top: 6, bottom: 6 }}
                             accessibilityLabel="Reader Settings"
                         >
                             <Ionicons name="options-outline" size={22} color="#FFFFFF" />
@@ -1469,6 +1508,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
+    readerActionButton: { width: 36 },
     toastContainer: {
         position: 'absolute',
         top: 14,

@@ -359,6 +359,38 @@ export async function getAllBookmarks(): Promise<QuranBookmarkItem[]> {
     return [];
 }
 
+async function getFavoritesKey(): Promise<string> {
+    const email = (await AsyncStorage.getItem('userEmail'))?.trim().toLowerCase();
+    return `quranFavoriteSurahs_${email || 'guest'}`;
+}
+
+async function readFavoriteSurahs(key: string): Promise<number[]> {
+    const saved = await AsyncStorage.getItem(key);
+    if (!saved) return [];
+    try {
+        const ids: unknown = JSON.parse(saved);
+        return Array.isArray(ids)
+            ? [...new Set(ids.filter(id => Number.isInteger(id) && id >= 1 && id <= 114))]
+            : [];
+    } catch {
+        return [];
+    }
+}
+
+export async function getFavoriteSurahs(): Promise<number[]> {
+    return readFavoriteSurahs(await getFavoritesKey());
+}
+
+export async function toggleFavoriteSurah(surahNumber: number): Promise<number[]> {
+    const key = await getFavoritesKey();
+    const current = await readFavoriteSurahs(key);
+    const updated = current.includes(surahNumber)
+        ? current.filter(id => id !== surahNumber)
+        : [surahNumber, ...current];
+    await AsyncStorage.setItem(key, JSON.stringify(updated));
+    return updated;
+}
+
 /**
  * Load the most recent bookmark if any exists.
  */

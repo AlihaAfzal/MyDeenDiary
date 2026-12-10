@@ -31,6 +31,7 @@ import {
     getQuranResumeOverview,
     saveLastReadPosition,
     getAllBookmarks,
+    getFavoriteSurahs,
     removeBookmark,
     SurahSummary,
     JuzItem,
@@ -78,6 +79,8 @@ export default function QuranScreen() {
     });
     const [bookmarks, setBookmarks] = useState<QuranBookmarkItem[]>([]);
     const [bookmarksModalVisible, setBookmarksModalVisible] = useState(false);
+    const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
+    const [favoritesVisible, setFavoritesVisible] = useState(false);
 
     const searchTargetRef = useRef<any>(null);
     const tabsTargetRef = useRef<any>(null);
@@ -114,6 +117,10 @@ export default function QuranScreen() {
     const surahs = useMemo(() => getSurahList(), []);
     const juzList = useMemo(() => getJuzList(), []);
 
+    const favoriteSurahs = useMemo(() => favoriteIds.flatMap(id => {
+        const surah = surahs.find(item => item.id === id);
+        return surah ? [surah] : [];
+    }), [favoriteIds, surahs]);
     const hasSurahResume = !searchQuery && Boolean(resumeOverview.surah || resumeOverview.overall);
     const hasJuzResume = !searchQuery && Boolean(resumeOverview.juz || resumeOverview.overall);
 
@@ -127,6 +134,11 @@ export default function QuranScreen() {
             getAllBookmarks().then((items) => {
                 setBookmarks(items);
             });
+
+            let active = true;
+            void getFavoriteSurahs().then(ids => {
+                if (active) setFavoriteIds(ids);
+            }).catch(() => {});
 
             // Check first-time spotlight for Quran screen scoped per user
             AsyncStorage.getItem('userEmail').then(async (email) => {
@@ -143,6 +155,7 @@ export default function QuranScreen() {
                     // Non-blocking
                 }
             });
+            return () => { active = false; };
         }, [])
     );
 
@@ -523,14 +536,16 @@ export default function QuranScreen() {
             {/* Standard Top Header (56px, theme primary background) */}
             <SafeAreaView style={{ backgroundColor: colors.primary }} edges={['top']}>
                 <View style={[styles.headerContainer, { backgroundColor: colors.primary }]}>
-                    <TouchableOpacity
-                        style={styles.headerIconButton}
-                        onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
-                        accessibilityLabel={isUrdu ? 'واپس جائیں' : 'Go back'}
-                        activeOpacity={0.7}
-                    >
-                        <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-                    </TouchableOpacity>
+                    <View style={styles.headerSide}>
+                        <TouchableOpacity
+                            style={styles.headerIconButton}
+                            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
+                            accessibilityLabel={isUrdu ? 'واپس جائیں' : 'Go back'}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+                        </TouchableOpacity>
+                    </View>
 
                     <Text
                         style={[
@@ -543,19 +558,59 @@ export default function QuranScreen() {
                         {isUrdu ? 'قرآن مجید' : 'The Quran'}
                     </Text>
 
-                    <TouchableOpacity
-                        style={styles.headerIconButton}
-                        onPress={() => setBookmarksModalVisible(true)}
-                        accessibilityLabel={isUrdu ? 'محفوظ نشانیاں' : 'Saved bookmarks'}
-                        activeOpacity={0.7}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    >
-                        <Ionicons name="bookmark-outline" size={22} color="#FFFFFF" />
-                        {bookmarks.length > 0 && (
-                            <View style={[styles.headerBadgeDot, { backgroundColor: '#F59E0B' }]} />
-                        )}
-                    </TouchableOpacity>
+                    <View style={[styles.headerSide, styles.headerActions]}>
+                        <TouchableOpacity
+                            style={styles.headerIconButton}
+                            onPress={() => setFavoritesVisible(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={isUrdu ? 'پسندیدہ سورتیں' : 'Favorite surahs'}
+                            activeOpacity={0.7}
+                            hitSlop={{ top: 6, bottom: 6 }}
+                        >
+                            <Ionicons name={favoriteIds.length ? 'heart' : 'heart-outline'} size={22} color={favoriteIds.length ? '#F59E0B' : '#FFFFFF'} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.headerIconButton}
+                            onPress={() => setBookmarksModalVisible(true)}
+                            accessibilityLabel={isUrdu ? 'محفوظ نشانیاں' : 'Saved bookmarks'}
+                            activeOpacity={0.7}
+                            hitSlop={{ top: 6, bottom: 6 }}
+                        >
+                            <Ionicons name="bookmark-outline" size={22} color="#FFFFFF" />
+                            {bookmarks.length > 0 && (
+                                <View style={[styles.headerBadgeDot, { backgroundColor: '#F59E0B' }]} />
+                            )}
+                        </TouchableOpacity>
+                    </View>
                 </View>
+
+                {!isSearchFocused && searchQuery.trim().length === 0 && (
+                    <View ref={tabsTargetRef} collapsable={false} style={styles.tabBar}>
+                        {([
+                            ['surah', isUrdu ? 'سورتیں' : 'Surah', 'book-outline'],
+                            ['juz', isUrdu ? 'پارے' : 'Juz', 'layers-outline'],
+                        ] as const).map(([tab, label, icon]) => {
+                            const selected = activeTab === tab;
+                            return (
+                                <Pressable
+                                    key={tab}
+                                    style={[styles.tabItem, selected && { borderBottomColor: '#F59E0B' }]}
+                                    accessibilityRole="tab"
+                                    accessibilityState={{ selected }}
+                                    onPress={() => handleSelectTab(tab)}
+                                >
+                                    <Ionicons name={icon} size={15} color={selected ? '#F59E0B' : 'rgba(255, 255, 255, 0.7)'} />
+                                    <Text style={[styles.tabText, {
+                                        color: selected ? '#FFFFFF' : 'rgba(255, 255, 255, 0.7)',
+                                        fontFamily: selected ? fonts.bold : fonts.medium,
+                                    }, isUrdu && { fontSize: 13.5 }]}>
+                                        {label}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
+                    </View>
+                )}
             </SafeAreaView>
 
             {/* Search Input Bar */}
@@ -593,103 +648,6 @@ export default function QuranScreen() {
                     )}
                 </View>
             </View>
-
-            {/* Segmented Tabs: [ Surah ] and [ Juz ] (collapsed while searching or focused) */}
-            {!isSearchFocused && searchQuery.trim().length === 0 && (
-            <View ref={tabsTargetRef} collapsable={false} style={styles.tabContainer}>
-                <View
-                    style={[
-                        styles.tabBar,
-                        {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.border,
-                        },
-                    ]}
-                >
-                    <Pressable
-                        style={[
-                            styles.tabItem,
-                            activeTab === 'surah' && {
-                                backgroundColor: colors.primaryLight,
-                            },
-                        ]}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: activeTab === 'surah' }}
-                        onPress={() => handleSelectTab('surah')}
-                    >
-                        <Text
-                            style={[
-                                styles.tabText,
-                                {
-                                    color: activeTab === 'surah' ? colors.primary : colors.secondaryText,
-                                    fontFamily: activeTab === 'surah' ? fonts.bold : fonts.semiBold,
-                                },
-                            ]}
-                        >
-                            {isUrdu ? 'سورتیں' : 'Surah'}
-                        </Text>
-                        <View
-                            style={[
-                                styles.tabBadge,
-                                {
-                                    backgroundColor: activeTab === 'surah' ? colors.surface : colors.background,
-                                },
-                            ]}
-                        >
-                            <Text
-                                style={[
-                                    styles.tabBadgeText,
-                                    { color: activeTab === 'surah' ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold },
-                                ]}
-                            >
-                                114
-                            </Text>
-                        </View>
-                    </Pressable>
-
-                    <Pressable
-                        style={[
-                            styles.tabItem,
-                            activeTab === 'juz' && {
-                                backgroundColor: colors.primaryLight,
-                            },
-                        ]}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: activeTab === 'juz' }}
-                        onPress={() => handleSelectTab('juz')}
-                    >
-                        <Text
-                            style={[
-                                styles.tabText,
-                                {
-                                    color: activeTab === 'juz' ? colors.primary : colors.secondaryText,
-                                    fontFamily: activeTab === 'juz' ? fonts.bold : fonts.semiBold,
-                                },
-                            ]}
-                        >
-                            {isUrdu ? 'پارے' : 'Juz'}
-                        </Text>
-                        <View
-                            style={[
-                                styles.tabBadge,
-                                {
-                                    backgroundColor: activeTab === 'juz' ? colors.surface : colors.background,
-                                },
-                            ]}
-                        >
-                            <Text
-                                style={[
-                                    styles.tabBadgeText,
-                                    { color: activeTab === 'juz' ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold },
-                                ]}
-                            >
-                                30
-                            </Text>
-                        </View>
-                    </Pressable>
-                </View>
-            </View>
-            )}
 
             {/* Horizontal Swipeable Container between [ Surah ] and [ Juz / Parah ] */}
             <ScrollView
@@ -912,6 +870,64 @@ export default function QuranScreen() {
                 </SafeAreaView>
             </Modal>
 
+            <Modal
+                visible={favoritesVisible}
+                animationType="slide"
+                presentationStyle="pageSheet"
+                onRequestClose={() => setFavoritesVisible(false)}
+            >
+                <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+                    <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                        <View style={styles.modalTitleRow}>
+                            <Ionicons name="heart" size={18} color={colors.primary} style={{ marginRight: 8 }} />
+                            <Text style={[styles.modalTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                {isUrdu ? 'پسندیدہ سورتیں' : 'Favorite Surahs'}
+                            </Text>
+                        </View>
+                        <TouchableOpacity
+                            style={[styles.modalCloseBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                            onPress={() => setFavoritesVisible(false)}
+                            accessibilityRole="button"
+                            accessibilityLabel={isUrdu ? 'بند کریں' : 'Close'}
+                        >
+                            <Ionicons name="close" size={18} color={colors.text} />
+                        </TouchableOpacity>
+                    </View>
+
+                    <FlatList
+                        data={favoriteSurahs}
+                        keyExtractor={item => String(item.id)}
+                        contentContainerStyle={styles.listContent}
+                        renderItem={({ item }) => (
+                            <TouchableOpacity
+                                accessibilityRole="button"
+                                style={[styles.card, styles.favoriteRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                                onPress={() => {
+                                    setFavoritesVisible(false);
+                                    handleOpenSurah(item.id);
+                                }}
+                            >
+                                <Text numberOfLines={1} style={[styles.favoriteName, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                    {item.name}
+                                </Text>
+                                <Text style={{ color: colors.primary, fontFamily: arabicFont }}>{item.arabic}</Text>
+                            </TouchableOpacity>
+                        )}
+                        ListEmptyComponent={
+                            <View style={styles.emptyContainer}>
+                                <Ionicons name="heart-outline" size={42} color={colors.secondaryText} />
+                                <Text style={[styles.emptyTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                    {isUrdu ? 'کوئی پسندیدہ سورت نہیں' : 'No favorite surahs yet'}
+                                </Text>
+                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                    {isUrdu ? 'تلاوت کے دوران دل کے نشان پر دبائیں۔' : 'Tap the heart while reading to save a surah here.'}
+                                </Text>
+                            </View>
+                        }
+                    />
+                </SafeAreaView>
+            </Modal>
+
             {/* Quran Screen Spotlight Walkthrough */}
             <WalkthroughModal
                 visible={spotlightVisible}
@@ -938,6 +954,8 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 16,
     },
+    headerSide: { width: 72, flexDirection: 'row', alignItems: 'center' },
+    headerActions: { justifyContent: 'flex-end' },
     headerIconButton: {
         width: 36,
         height: 36,
@@ -1120,35 +1138,32 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         borderWidth: StyleSheet.hairlineWidth,
     },
-    tabContainer: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-    },
     tabBar: {
         flexDirection: 'row',
-        borderRadius: 12,
-        padding: 4,
-        borderWidth: 1,
+        paddingHorizontal: 12,
+        paddingBottom: 2,
     },
     tabItem: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 8,
-        borderRadius: 8,
-        gap: 6,
+        paddingVertical: 10,
+        borderBottomWidth: 3,
+        borderBottomColor: 'transparent',
+        gap: 5,
     },
     tabText: {
-        fontSize: 14,
+        fontSize: 13,
+        includeFontPadding: false,
     },
-    tabBadge: {
-        paddingHorizontal: 6,
-        paddingVertical: 1,
-        borderRadius: 10,
+    favoriteRow: {
+        marginTop: 8,
+        gap: 12,
     },
-    tabBadgeText: {
-        fontSize: 11,
+    favoriteName: {
+        flex: 1,
+        fontSize: 16,
     },
     listContent: {
         paddingHorizontal: 16,

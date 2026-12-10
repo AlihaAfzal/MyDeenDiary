@@ -150,7 +150,7 @@ export async function clearDeletedAccountData(email: string): Promise<void> {
         'userCreatedAt', 'signupName', 'userNotifications', 'userCustomHabits', 'userCustomDuas', 'prayerAlertModes',
         'userQazaCounts', 'userQazaHistory', 'userQazaResolvedDates', 'userHistoricalQaza',
         'userAppMissedQazaDates', 'userCoveredQaza', 'userExemptDates', 'enableExemptDays',
-        'userAutoWitrMissed', 'userReflections', 'pendingReflectionDeletes',
+        'userAutoWitrMissed', 'userReflections', 'pendingReflectionDeletes', 'quranFavoriteSurahs',
         'userTasbeehHistory', 'userTasbeehRecentZikr', 'userTasbeehState',
         'userMonthlyMatrix', 'lastReviewedUnmarkedDate',
         'hasCompletedOnboarding', 'hasSeenAppWalkthrough',
