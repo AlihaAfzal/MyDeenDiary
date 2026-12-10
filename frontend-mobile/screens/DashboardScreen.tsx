@@ -344,18 +344,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                 }
             }
 
-            // A new account is eligible only when yesterday is already a tracked day.
-            // Returning users therefore still get the prompt on the next calendar day,
-            // even if the stored creation date falls on today's date.
-            if (isNewAccountBoundary) {
-                const yesterdayDay = yesterday.getDate();
-                const hasTrackedYesterday = ALL_FARZ_PRAYERS.some((p) =>
-                    Object.prototype.hasOwnProperty.call(savedMatrix, `${p.key}_${yesterdayDay}`) ||
-                    Object.prototype.hasOwnProperty.call(savedMatrix, `${p.key}_review_missed_${yesterdayDay}`) ||
-                    Object.prototype.hasOwnProperty.call(savedMatrix, `${p.key}_exempt_${yesterdayDay}`)
-                );
-                if (!hasTrackedYesterday) return;
-            }
+            // Only skip days strictly before the account existed; Day 1 itself is always eligible on Day 2.
 
             const yesterdayPrayers = await loadTodayPrayers(email, yesterdayStr);
             const { appMissedDates, exemptDates } = await loadRawQazaRecords(email);
@@ -634,6 +623,10 @@ export default function DashboardScreen({ navigation, route }: any) {
                         const revertedStreak = Math.max(0, streak - 1);
                         setStreak(revertedStreak);
                         await AsyncStorage.setItem(`userStreak_${email}`, revertedStreak.toString());
+                        if (bestStreak === streak) {
+                            setBestStreak(revertedStreak);
+                            await AsyncStorage.setItem(`userBestStreak_${email}`, revertedStreak.toString());
+                        }
                         if (revertedStreak > 0) {
                             const yesterday = new Date();
                             yesterday.setDate(yesterday.getDate() - 1);

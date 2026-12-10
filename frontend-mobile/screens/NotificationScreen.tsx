@@ -419,15 +419,23 @@ export default function NotificationScreen({ navigation }: any) {
 
                                     <View style={{ flex: 1 }}>
                                         <View style={styles.notifCardHeader}>
-                                            <Text style={[styles.notifTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-                                                {item.title}
+                                            <Text style={[styles.notifTitle, { color: colors.text, fontFamily: fonts.bold }, isUrdu && { textAlign: 'right' }]}>
+                                                {isUrdu && item.prayerKey
+                                                    ? `کیا آپ نے ${item.prayerKey === 'fajr' ? 'فجر' : item.prayerKey === 'dhuhr' ? 'ظہر' : item.prayerKey === 'asr' ? 'عصر' : item.prayerKey === 'maghrib' ? 'مغرب' : item.prayerKey === 'isha' ? 'عشاء' : 'وتر'} کی نماز ادا کی؟`
+                                                    : item.title}
                                             </Text>
                                             <TouchableOpacity onPress={() => handleDeleteNotification(item.id)} style={{ padding: 4 }}>
                                                 <Ionicons name="close" size={16} color={colors.textPlaceholder} />
                                             </TouchableOpacity>
                                         </View>
-                                        <Text style={[styles.notifMessage, { color: colors.text, fontFamily: fonts.regular }]}>
-                                            {item.message}
+                                        <Text style={[styles.notifMessage, { color: colors.text, fontFamily: fonts.regular }, isUrdu && { textAlign: 'right' }]}>
+                                            {isUrdu && item.prayerKey && item.dateStr
+                                                ? (() => {
+                                                    const [y, m, d] = item.dateStr.split('-');
+                                                    const sd = d && m && y ? `${d}/${m}/${y.slice(-2)}` : item.dateStr;
+                                                    return `${sd} کی غیر نشان زدہ نماز۔ اپنا ریکارڈ درست رکھنے کے لیے ادا یا قضا منتخب کریں۔`;
+                                                })()
+                                                : item.message}
                                         </Text>
                                         <Text style={[styles.notifTimestamp, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                             {item.timestamp}
@@ -507,7 +515,13 @@ export default function NotificationScreen({ navigation }: any) {
                                     </View>
                                     <View style={{ flex: 1 }}>
                                         <Text style={[styles.reminderTitle, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 17, lineHeight: 24 }]}>
-                                            {r.title}
+                                            {isUrdu
+                                                ? (r.id === 'morning_azkar' ? 'صبح کے اذکار'
+                                                    : r.id === 'evening_azkar' ? 'شام کے اذکار'
+                                                    : r.id === 'friday_kahf' ? 'سورۃ الکہف کی یاد دہانی'
+                                                    : r.id === 'daily_check_in' ? 'روزانہ رپورٹ چیک اِن'
+                                                    : r.title)
+                                                : r.title}
                                         </Text>
                                         <Text style={[styles.reminderSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
                                             {r.timeMode === 'fajr_offset' || r.timeMode === 'asr_offset'

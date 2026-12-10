@@ -907,7 +907,6 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                         style={[
                                             styles.ayahTranslation,
                                             { color: colors.text, fontFamily: fonts.regular, includeFontPadding: false },
-                                            isUrdu && getUrduStyle({ isMultiLine: true, tightPadding: true }),
                                         ]}
                                     >
                                         {isUrdu
@@ -1598,21 +1597,21 @@ const styles = StyleSheet.create({
         paddingBottom: 16,
     },
     ayahBanner: {
-        paddingVertical: 11,
-        paddingHorizontal: 13,
+        paddingVertical: 7,
+        paddingHorizontal: 12,
         borderRadius: 12,
-        marginBottom: 12,
+        marginBottom: 10,
         borderWidth: 1,
     },
     ayahArabic: {
-        fontSize: 16,
-        marginBottom: 3,
+        fontSize: 15,
+        marginBottom: 1,
     },
     ayahTranslation: {
         fontSize: 11.5,
         textAlign: 'center',
-        lineHeight: 16,
-        marginBottom: 3,
+        lineHeight: 15,
+        marginBottom: 1,
     },
     ayahReference: {
         fontSize: 11,
