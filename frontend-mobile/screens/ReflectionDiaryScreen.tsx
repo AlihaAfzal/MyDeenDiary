@@ -1669,7 +1669,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 </View>
                             </>}
                         </ScrollView>
-                        {!readingEntry && !keyboardVisible && <View style={styles.letterActionBarFixed}>
+                        {!readingEntry && <View style={styles.letterActionBarFixed}>
                             {inlineBarPanel && (
                                 <View style={[styles.stickerPicker, { backgroundColor: journal.paper, borderColor: journal.line }]}>
                                     <View style={styles.preferenceTitleRow}>

@@ -181,14 +181,19 @@ export async function logPendingPrayerPrompts(
         const existing = await loadNotifications(email);
         const existingIds = new Set(existing.map((n) => n.id));
         const newItems: NotificationItem[] = [];
+        const isUrdu = await isUrduAppLanguage();
+        const [yyyy, mm, dd] = dateStr.split('-');
+        const shortDate = dd && mm && yyyy ? `${dd}/${mm}/${yyyy.slice(-2)}` : dateStr;
 
         prayers.forEach((p) => {
             const id = `checkin_${dateStr}_${p.key}`;
             if (!existingIds.has(id)) {
                 newItems.push({
                     id,
-                    title: `Did you pray ${p.nameEn}?`,
-                    message: `Unmarked prayer from ${dateStr}. Tap Prayed or Missed to keep your record accurate.`,
+                    title: isUrdu ? `کیا آپ نے ${p.nameUr} کی نماز ادا کی؟` : `Did you pray ${p.nameEn}?`,
+                    message: isUrdu
+                        ? `${shortDate} کی غیر نشان زدہ نماز۔ اپنا ریکارڈ درست رکھنے کے لیے ادا یا قضا منتخب کریں۔`
+                        : `Unmarked prayer from ${shortDate}. Tap Prayed or Missed to keep your record accurate.`,
                     timestamp: new Date().toISOString(),
                     type: 'prayer',
                     read: false,
@@ -266,6 +271,11 @@ export async function markPendingPrayerPromptsResolvedForDate(
 export async function getUserScopedKey(baseKey: string): Promise<string> {
     const email = (await AsyncStorage.getItem('userEmail'))?.trim().toLowerCase();
     return email ? `${baseKey}_${email}` : `${baseKey}_guest`;
+}
+
+async function isUrduAppLanguage(): Promise<boolean> {
+    const lang = await AsyncStorage.getItem(await getUserScopedKey('userPref_lang'));
+    return lang === 'ur';
 }
 
 export async function loadReminderSettings(): Promise<ReminderSetting[]> {
@@ -527,11 +537,14 @@ async function syncScheduledNotificationsOnce(
         const kahfHour = Number.isFinite(savedKahfHour) && savedKahfHour >= 0 && savedKahfHour <= 23 ? savedKahfHour : 8;
         const kahfMinute = Number.isFinite(savedKahfMinute) && savedKahfMinute >= 0 && savedKahfMinute <= 59 ? savedKahfMinute : 30;
 
+        const isUrdu = await isUrduAppLanguage();
         // Scheduled Recurring Friday reminder for Surah Al-Kahf (Every Friday at user's chosen time)
         await Notifications.scheduleNotificationAsync({
             content: {
-                title: 'Surah Al-Kahf Reminder • جمعۃ المبارک',
-                body: 'Blessed Friday! Take a moment to recite Surah Al-Kahf for light between the two Fridays.',
+                title: isUrdu ? 'سورۃ الکہف کی یاد دہانی • جمعۃ المبارک' : 'Surah Al-Kahf Reminder • جمعۃ المبارک',
+                body: isUrdu
+                    ? 'جمعۃ المبارک! دونوں جمعوں کے درمیان نور کے لیے سورۃ الکہف کی تلاوت فرمائیں۔'
+                    : 'Blessed Friday! Take a moment to recite Surah Al-Kahf for light between the two Fridays.',
                 sound: reminderSoundEnabled ? true : false,
                 priority: Notifications.AndroidNotificationPriority.MAX,
                 data: {

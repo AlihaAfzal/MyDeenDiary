@@ -206,7 +206,7 @@ export default function ProfileScreen({ navigation }: any) {
             if (savedCreatedAt) {
                 try {
                     const d = new Date(savedCreatedAt);
-                    const str = d.toLocaleDateString(isUrdu ? 'ur-PK' : 'en-US', { month: 'short', year: 'numeric' });
+                    const str = d.toLocaleDateString(isUrdu ? 'ur-PK' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
                     setMemberSince(str);
                 } catch {
                     setMemberSince(savedCreatedAt);
@@ -940,7 +940,10 @@ export default function ProfileScreen({ navigation }: any) {
                                     {name || (isUrdu ? 'محترم صارف' : 'Profile User')}
                                 </Text>
                                 <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]} numberOfLines={1}>
-                                    {email || (isUrdu ? 'ای میل درج نہیں' : 'No email set')} • {isUrdu ? `رکنیت: ${memberSince || 'نومبر ۲۰۲۶'}` : `Member since: ${memberSince || 'Nov 2026'}`}
+                                    {email || (isUrdu ? 'ای میل درج نہیں' : 'No email set')}
+                                </Text>
+                                <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular, fontSize: 12, marginTop: 2 }, isUrdu && { fontSize: 12 }]} numberOfLines={1}>
+                                    {isUrdu ? `رکنیت: ${memberSince || 'نومبر ۲۰۲۶'}` : `Member since: ${memberSince || 'Nov 2026'}`}
                                 </Text>
                             </View>
                             <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
@@ -2443,7 +2446,7 @@ export default function ProfileScreen({ navigation }: any) {
                 </Modal>
 
                 <Modal visible={deletionVisible} animationType="slide" transparent onRequestClose={closeDeletion}>
-                    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.actionSheetOverlay}>
+                    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.actionSheetOverlay}>
                         <View style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                             <View style={styles.sheetHeaderRow}>
                                 <Text style={[styles.actionSheetTitle, { color: colors.text, fontFamily: fonts.bold }]}>
