@@ -53,6 +53,7 @@ import {
     QuranTextStyle,
     DEFAULT_QURAN_SETTINGS,
     QuranBookmarkItem,
+    QuranReadingOrigin,
     QURAN_BISMILLAH,
 } from '../services/quranDataService';
 import AyahMarker from '../components/AyahMarker';
@@ -204,6 +205,7 @@ export default function SurahReaderScreen() {
     const currentSurahNumber: number = route.params?.surahNumber || 1;
     const initialVerse: number | undefined = route.params?.initialVerse;
     const readSource: 'surah' | 'juz' = route.params?.source || 'surah';
+    const readingOrigin: QuranReadingOrigin = route.params?.readingOrigin === 'quran' ? 'quran' : 'daily';
 
     const [surah, setSurah] = useState<SurahDetail | null>(() => getSurahDetail(currentSurahNumber));
     const [settings, setSettings] = useState<QuranReaderSettings>(DEFAULT_QURAN_SETTINGS);
@@ -219,6 +221,8 @@ export default function SurahReaderScreen() {
     const currentReadingVerseRef = useRef<number>(initialVerse || 1);
     const surahRef = useRef(surah);
     surahRef.current = surah;
+    const readingContextRef = useRef({ readSource, readingOrigin });
+    readingContextRef.current = { readSource, readingOrigin };
     const saveLastReadTimerRef = useRef<any>(null);
     const readerSettingsRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const readerBookmarkRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
@@ -275,28 +279,28 @@ export default function SurahReaderScreen() {
         const loadAllData = async () => {
             try {
                 const [lastReadPos, bookmarksData] = await Promise.all([
-                    getLastReadPosition(),
+                    getLastReadPosition(readingOrigin, readSource),
                     getAllBookmarks(),
                 ]);
 
                 if (!isMounted) return;
 
-                if (lastReadPos && lastReadPos.surahNumber === currentSurahNumber) {
-                    setBookmarkedVerse(lastReadPos.verseNumber);
-                    currentReadingVerseRef.current = lastReadPos.verseNumber;
-                } else if (initialVerse) {
+                if (initialVerse) {
                     setBookmarkedVerse(initialVerse);
                     currentReadingVerseRef.current = initialVerse;
+                } else if (lastReadPos && lastReadPos.surahNumber === currentSurahNumber) {
+                    setBookmarkedVerse(lastReadPos.verseNumber);
+                    currentReadingVerseRef.current = lastReadPos.verseNumber;
                 }
 
                 if (bookmarksData) {
                     setSavedBookmarks(bookmarksData);
                 }
 
-                const targetSurah = surahRef.current || getSurahDetail(currentSurahNumber);
+                const targetSurah = getSurahDetail(currentSurahNumber);
                 if (targetSurah) {
                     const trackingVerse = initialVerse || (lastReadPos && lastReadPos.surahNumber === currentSurahNumber ? lastReadPos.verseNumber : 1);
-                    saveLastReadPosition(targetSurah.id, trackingVerse, targetSurah.name, readSource);
+                    saveLastReadPosition(targetSurah.id, trackingVerse, targetSurah.name, readSource, readingOrigin);
                 }
             } catch {
                 // Ignore storage read error
@@ -308,7 +312,7 @@ export default function SurahReaderScreen() {
         return () => {
             isMounted = false;
         };
-    }, [currentSurahNumber, initialVerse, readSource]);
+    }, [currentSurahNumber, initialVerse, readSource, readingOrigin]);
 
     // Save position on back/unmount as safety net
     useEffect(() => {
@@ -317,10 +321,11 @@ export default function SurahReaderScreen() {
                 clearTimeout(saveLastReadTimerRef.current);
             }
             if (surahRef.current && currentReadingVerseRef.current) {
-                saveLastReadPosition(surahRef.current.id, currentReadingVerseRef.current, surahRef.current.name, readSource);
+                const context = readingContextRef.current;
+                saveLastReadPosition(surahRef.current.id, currentReadingVerseRef.current, surahRef.current.name, context.readSource, context.readingOrigin);
             }
         };
-    }, [readSource]);
+    }, []);
 
     // Scroll to initial verse if requested (instant, non-animated jump)
     useEffect(() => {
@@ -340,15 +345,15 @@ export default function SurahReaderScreen() {
     const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
         if (viewableItems && viewableItems.length > 0 && surahRef.current) {
             const firstItem = viewableItems[0].item as AyahItem;
-            if (firstItem) {
+            const visibleSurah = surahRef.current;
+            if (firstItem && visibleSurah) {
                 currentReadingVerseRef.current = firstItem.n;
                 if (saveLastReadTimerRef.current) {
                     clearTimeout(saveLastReadTimerRef.current);
                 }
+                const context = readingContextRef.current;
                 saveLastReadTimerRef.current = setTimeout(() => {
-                    if (surahRef.current) {
-                        saveLastReadPosition(surahRef.current.id, firstItem.n, surahRef.current.name, readSource);
-                    }
+                    saveLastReadPosition(visibleSurah.id, firstItem.n, visibleSurah.name, context.readSource, context.readingOrigin);
                 }, 400);
             }
         }
@@ -387,7 +392,7 @@ export default function SurahReaderScreen() {
         setSavedBookmarks(bookmarks);
         currentReadingVerseRef.current = item.n;
         setBookmarkedVerse(item.n);
-        saveLastReadPosition(surah.id, item.n, surah.name, readSource);
+        saveLastReadPosition(surah.id, item.n, surah.name, readSource, readingOrigin);
 
         if (isBookmarked) {
             setBookmarkToast(`Bookmarked Verse ${item.n}`);
@@ -407,7 +412,7 @@ export default function SurahReaderScreen() {
 
     const navigateToSurah = (newSurahNum: number) => {
         if (newSurahNum >= 1 && newSurahNum <= 114) {
-            navigation.replace('SurahReader', { surahNumber: newSurahNum });
+            navigation.replace('SurahReader', { surahNumber: newSurahNum, readingOrigin });
         }
     };
 
@@ -803,6 +808,7 @@ export default function SurahReaderScreen() {
                                         surahNumber: prevJuz.startSurah,
                                         initialVerse: prevJuz.startAyah,
                                         source: 'juz',
+                                        readingOrigin,
                                         juzNumber: prevJuz.n,
                                     })
                                 }
@@ -825,6 +831,7 @@ export default function SurahReaderScreen() {
                                         surahNumber: nextJuz.startSurah,
                                         initialVerse: nextJuz.startAyah,
                                         source: 'juz',
+                                        readingOrigin,
                                         juzNumber: nextJuz.n,
                                     })
                                 }
@@ -1032,7 +1039,7 @@ export default function SurahReaderScreen() {
                                 ? (isUrdu ? 'پسندیدہ سورت سے ہٹائیں' : 'Remove surah from favorites')
                                 : (isUrdu ? 'پسندیدہ سورت میں شامل کریں' : 'Add surah to favorites')}
                         >
-                            <Ionicons name={isFavoriteSurah ? 'heart' : 'heart-outline'} size={21} color={isFavoriteSurah ? '#F59E0B' : '#FFFFFF'} />
+                            <Ionicons name={isFavoriteSurah ? 'heart' : 'heart-outline'} size={22} color={isFavoriteSurah ? '#F59E0B' : '#FFFFFF'} />
                         </TouchableOpacity>
                         <TouchableOpacity
                             ref={readerBookmarkRef}

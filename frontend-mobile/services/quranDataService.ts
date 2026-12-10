@@ -119,6 +119,10 @@ let readingModeWrite = Promise.resolve();
 const STORAGE_KEY_LAST_READ = '@quran_last_read';
 const STORAGE_KEY_LAST_SURAH = '@quran_last_read_surah';
 const STORAGE_KEY_LAST_JUZ = '@quran_last_read_juz';
+const QURAN_SCREEN_LAST_READ = '@quran_screen_last_read';
+const QURAN_SCREEN_LAST_SURAH = '@quran_screen_last_surah';
+const QURAN_SCREEN_LAST_JUZ = '@quran_screen_last_juz';
+export type QuranReadingOrigin = 'quran' | 'daily';
 const STORAGE_KEY_BOOKMARKS = '@quran_user_bookmarks';
 
 export const DEFAULT_QURAN_SETTINGS: QuranReaderSettings = {
@@ -220,9 +224,15 @@ export function getJuzForAyah(surahNumber: number, ayahNumber: number): JuzItem 
 /**
  * Load the last read position from AsyncStorage.
  */
-export async function getLastReadPosition(): Promise<QuranLastRead | null> {
+export async function getLastReadPosition(
+    origin: QuranReadingOrigin = 'daily',
+    readSource: 'surah' | 'juz' = 'surah'
+): Promise<QuranLastRead | null> {
     try {
-        const stored = await AsyncStorage.getItem(STORAGE_KEY_LAST_READ);
+        const key = origin === 'quran'
+            ? (readSource === 'juz' ? QURAN_SCREEN_LAST_JUZ : QURAN_SCREEN_LAST_SURAH)
+            : STORAGE_KEY_LAST_READ;
+        const stored = await AsyncStorage.getItem(key);
         if (stored) {
             const parsed = JSON.parse(stored);
             if (!parsed.juzNumber) {
@@ -249,9 +259,9 @@ export async function getQuranResumeOverview(): Promise<QuranResumeOverview> {
 
     try {
         const [overallRaw, surahRaw, juzRaw] = await Promise.all([
-            AsyncStorage.getItem(STORAGE_KEY_LAST_READ),
-            AsyncStorage.getItem(STORAGE_KEY_LAST_SURAH),
-            AsyncStorage.getItem(STORAGE_KEY_LAST_JUZ),
+            AsyncStorage.getItem(QURAN_SCREEN_LAST_READ),
+            AsyncStorage.getItem(QURAN_SCREEN_LAST_SURAH),
+            AsyncStorage.getItem(QURAN_SCREEN_LAST_JUZ),
         ]);
 
         if (overallRaw) {
@@ -284,17 +294,6 @@ export async function getQuranResumeOverview(): Promise<QuranResumeOverview> {
             }
         }
 
-        // Graceful fallbacks so user always has both options available
-        if (overall) {
-            if (!surah) surah = overall;
-            if (!juz) juz = overall;
-        } else if (surah) {
-            overall = surah;
-            if (!juz) juz = surah;
-        } else if (juz) {
-            overall = juz;
-            if (!surah) surah = juz;
-        }
     } catch {
         // Ignore read error
     }
@@ -309,7 +308,8 @@ export async function saveLastReadPosition(
     surahNumber: number,
     verseNumber: number,
     surahName: string,
-    readSource: 'surah' | 'juz' = 'surah'
+    readSource: 'surah' | 'juz' = 'surah',
+    origin: QuranReadingOrigin = 'daily'
 ): Promise<void> {
     try {
         const juz = getJuzForAyah(surahNumber, verseNumber);
@@ -325,17 +325,10 @@ export async function saveLastReadPosition(
         };
 
         const json = JSON.stringify(payload);
-        const writes: Promise<void>[] = [
-            AsyncStorage.setItem(STORAGE_KEY_LAST_READ, json),
-        ];
-
-        if (readSource === 'juz') {
-            writes.push(AsyncStorage.setItem(STORAGE_KEY_LAST_JUZ, json));
-        } else {
-            writes.push(AsyncStorage.setItem(STORAGE_KEY_LAST_SURAH, json));
-        }
-
-        await Promise.all(writes);
+        const keys = origin === 'quran'
+            ? [QURAN_SCREEN_LAST_READ, readSource === 'juz' ? QURAN_SCREEN_LAST_JUZ : QURAN_SCREEN_LAST_SURAH]
+            : [STORAGE_KEY_LAST_READ, readSource === 'juz' ? STORAGE_KEY_LAST_JUZ : STORAGE_KEY_LAST_SURAH];
+        await AsyncStorage.multiSet(keys.map(key => [key, json]));
     } catch {
         // Ignore storage write error
     }

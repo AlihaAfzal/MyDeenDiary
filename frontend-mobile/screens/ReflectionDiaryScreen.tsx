@@ -37,6 +37,55 @@ export type LetterMood = 'Peaceful' | 'Anxious' | 'Grateful' | 'Repentant' | 'Ho
 const MOOD_EMOJI: Record<LetterMood, string> = {
     Peaceful: '😌', Anxious: '😟', Grateful: '🥰', Repentant: '😔', Hopeful: '🙂',
 };
+const LETTER_MONTH_NAMES = [
+    ['january', 'jan', 'جنوری'], ['february', 'feb', 'فروری'], ['march', 'mar', 'مارچ'],
+    ['april', 'apr', 'اپریل'], ['may', 'مئی'], ['june', 'jun', 'جون'],
+    ['july', 'jul', 'جولائی'], ['august', 'aug', 'اگست'], ['september', 'sep', 'sept', 'ستمبر'],
+    ['october', 'oct', 'اکتوبر'], ['november', 'nov', 'نومبر'], ['december', 'dec', 'دسمبر'],
+];
+
+function getLetterDateFilter(query: string): ((date: string) => boolean) | undefined {
+    const dateQuery = query.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, digit =>
+        String(digit.charCodeAt(0) & 0xf)
+    );
+    const dateParts = (date: string) => date.split('-').map(Number);
+
+    if (/^\d{1,2}$/.test(dateQuery)) {
+        const number = Number(dateQuery);
+        return date => {
+            const [, month, day] = dateParts(date);
+            return month === number || day === number;
+        };
+    }
+
+    const dayMonth = /^(\d{1,2})(?:\s+|[/-])(\d{1,2})$/.exec(dateQuery);
+    if (dayMonth) {
+        return date => {
+            const [, month, day] = dateParts(date);
+            return day === Number(dayMonth[1]) && month === Number(dayMonth[2]);
+        };
+    }
+
+    const isoDate = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$/.exec(dateQuery);
+    if (isoDate) {
+        return date => {
+            const [year, month, day] = dateParts(date);
+            return year === Number(isoDate[1])
+                && (!isoDate[2] || month === Number(isoDate[2]))
+                && (!isoDate[3] || day === Number(isoDate[3]));
+        };
+    }
+
+    const [monthName, yearText, extra] = dateQuery.split(/\s+/);
+    const monthIndex = LETTER_MONTH_NAMES.findIndex(names => names.includes(monthName.replace(/\.$/, '')));
+    if (monthIndex >= 0 && !extra && (!yearText || /^\d{4}$/.test(yearText))) {
+        return date => {
+            const [year, month] = dateParts(date);
+            return month === monthIndex + 1 && (!yearText || year === Number(yearText));
+        };
+    }
+}
+
 const GRID_SPACING = 16;
 const LETTERS_HEADING_SIZE = 18;
 const LETTER_STICKERS = [
@@ -797,7 +846,9 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
     const filteredEntries = useMemo(() => {
         if (!searchQuery.trim()) return entries;
-        const q = searchQuery.toLowerCase();
+        const q = searchQuery.trim().toLowerCase();
+        const dateFilter = getLetterDateFilter(q);
+        if (dateFilter) return entries.filter(entry => dateFilter(entry.date));
         return entries.filter(
             (e) =>
                 e.heading?.toLowerCase().includes(q) ||

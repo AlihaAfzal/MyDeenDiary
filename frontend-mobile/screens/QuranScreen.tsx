@@ -27,7 +27,6 @@ import {
     getSurahList,
     getSurahDetail,
     getJuzList,
-    getLastReadPosition,
     getQuranResumeOverview,
     saveLastReadPosition,
     getAllBookmarks,
@@ -35,10 +34,12 @@ import {
     removeBookmark,
     SurahSummary,
     JuzItem,
-    QuranLastRead,
     QuranResumeOverview,
     QuranBookmarkItem,
 } from '../services/quranDataService';
+
+const QURAN_TABS = ['surah', 'juz', 'favorites'] as const;
+type QuranTab = typeof QURAN_TABS[number];
 
 export default function QuranScreen() {
     const navigation = useNavigation<any>();
@@ -50,7 +51,7 @@ export default function QuranScreen() {
     // Default Dubai modern font for Arabic/Urdu Quran typography
     const quranDubaiFont = 'Dubai-W23';
 
-    const [activeTab, setActiveTab] = useState<'surah' | 'juz'>('surah');
+    const [activeTab, setActiveTab] = useState<QuranTab>('surah');
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearchFocused, setIsSearchFocused] = useState(false);
 
@@ -70,7 +71,6 @@ export default function QuranScreen() {
             navigation.setOptions({ tabBarStyle });
         };
     }, [isSearchFocused, navigation, colors.surface, colors.border, insets.bottom]);
-    const [lastRead, setLastRead] = useState<QuranLastRead | null>(null);
     const [spotlightVisible, setSpotlightVisible] = useState(false);
     const [resumeOverview, setResumeOverview] = useState<QuranResumeOverview>({
         overall: null,
@@ -80,37 +80,37 @@ export default function QuranScreen() {
     const [bookmarks, setBookmarks] = useState<QuranBookmarkItem[]>([]);
     const [bookmarksModalVisible, setBookmarksModalVisible] = useState(false);
     const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
-    const [favoritesVisible, setFavoritesVisible] = useState(false);
 
     const searchTargetRef = useRef<any>(null);
     const tabsTargetRef = useRef<any>(null);
     const firstSurahRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const firstJuzRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
+    const firstFavoriteRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
     const [bookmarkSearch, setBookmarkSearch] = useState('');
 
     const { width: screenWidth } = useWindowDimensions();
     const pagerScrollRef = useRef<any>(null);
 
-    const handleSelectTab = (tab: 'surah' | 'juz') => {
+    const handleSelectTab = (tab: QuranTab) => {
         if (tab === activeTab) return;
         soundHapticService.triggerFeedback();
         setActiveTab(tab);
-        const idx = tab === 'surah' ? 0 : 1;
+        const idx = QURAN_TABS.indexOf(tab);
         pagerScrollRef.current?.scrollTo({ x: idx * screenWidth, animated: true });
     };
 
     const handleHorizontalScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const offsetX = event.nativeEvent.contentOffset.x;
         const pageIndex = Math.round(offsetX / screenWidth);
-        const nextTab: 'surah' | 'juz' = pageIndex === 1 ? 'juz' : 'surah';
-        if (nextTab !== activeTab) {
+        const nextTab = QURAN_TABS[pageIndex];
+        if (nextTab && nextTab !== activeTab) {
             soundHapticService.triggerFeedback();
             setActiveTab(nextTab);
         }
     };
 
     useEffect(() => {
-        const idx = activeTab === 'surah' ? 0 : 1;
+        const idx = QURAN_TABS.indexOf(activeTab);
         pagerScrollRef.current?.scrollTo({ x: idx * screenWidth, animated: false });
     }, [screenWidth]);
 
@@ -121,15 +121,14 @@ export default function QuranScreen() {
         const surah = surahs.find(item => item.id === id);
         return surah ? [surah] : [];
     }), [favoriteIds, surahs]);
-    const hasSurahResume = !searchQuery && Boolean(resumeOverview.surah || resumeOverview.overall);
-    const hasJuzResume = !searchQuery && Boolean(resumeOverview.juz || resumeOverview.overall);
+    const hasSurahResume = !searchQuery && Boolean(resumeOverview.surah);
+    const hasJuzResume = !searchQuery && Boolean(resumeOverview.juz);
 
     // Refresh last read, resume reading overview, and saved bookmarks on screen focus
     useFocusEffect(
         useCallback(() => {
             getQuranResumeOverview().then((overview) => {
                 setResumeOverview(overview);
-                setLastRead(overview.overall);
             });
             getAllBookmarks().then((items) => {
                 setBookmarks(items);
@@ -172,6 +171,11 @@ export default function QuranScreen() {
         });
     }, [surahs, searchQuery]);
 
+    const filteredFavorites = useMemo(() => {
+        const matches = new Set(filteredSurahs.map(item => item.id));
+        return favoriteSurahs.filter(item => matches.has(item.id));
+    }, [favoriteSurahs, filteredSurahs]);
+
     // Filter juz with smart Para / Juz prefix detection
     const filteredJuz = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
@@ -207,30 +211,33 @@ export default function QuranScreen() {
     const handleOpenSurah = (surahNumber: number, initialVerse?: number) => {
         const target = surahs.find((s) => s.id === surahNumber);
         if (target) {
-            saveLastReadPosition(surahNumber, initialVerse || 1, target.name, 'surah');
+            saveLastReadPosition(surahNumber, initialVerse || 1, target.name, 'surah', 'quran');
         }
-        navigation.navigate('SurahReader', { surahNumber, initialVerse, source: 'surah' });
+        navigation.navigate('SurahReader', { surahNumber, initialVerse, source: 'surah', readingOrigin: 'quran' });
     };
 
     const handleOpenJuz = (item: JuzItem) => {
         const target = surahs.find((s) => s.id === item.startSurah);
         if (target) {
-            saveLastReadPosition(item.startSurah, item.startAyah, target.name || `Surah ${item.startSurah}`, 'juz');
+            saveLastReadPosition(item.startSurah, item.startAyah, target.name || `Surah ${item.startSurah}`, 'juz', 'quran');
         }
         navigation.navigate('SurahReader', {
             surahNumber: item.startSurah,
             initialVerse: item.startAyah,
+            juzNumber: item.n,
             source: 'juz',
+            readingOrigin: 'quran',
         });
     };
 
     const handleOpenBookmark = (item: QuranBookmarkItem) => {
         setBookmarksModalVisible(false);
-        saveLastReadPosition(item.surahNumber, item.verseNumber, item.surahName, 'surah');
+        saveLastReadPosition(item.surahNumber, item.verseNumber, item.surahName, 'surah', 'quran');
         navigation.navigate('SurahReader', {
             surahNumber: item.surahNumber,
             initialVerse: item.verseNumber,
             source: 'surah',
+            readingOrigin: 'quran',
         });
     };
 
@@ -240,32 +247,27 @@ export default function QuranScreen() {
     };
 
     const handleResumeSurah = () => {
-        const target = resumeOverview.surah || resumeOverview.overall || lastRead;
+        const target = resumeOverview.surah;
         if (target) {
             navigation.navigate('SurahReader', {
                 surahNumber: target.surahNumber,
                 initialVerse: target.verseNumber,
                 source: 'surah',
+                readingOrigin: 'quran',
             });
         }
     };
 
     const handleResumeJuz = () => {
-        const target = resumeOverview.juz || resumeOverview.overall || lastRead;
+        const target = resumeOverview.juz;
         if (target) {
             navigation.navigate('SurahReader', {
                 surahNumber: target.surahNumber,
                 initialVerse: target.verseNumber,
                 source: 'juz',
+                juzNumber: target.juzNumber,
+                readingOrigin: 'quran',
             });
-        }
-    };
-
-    const handleResumeReading = () => {
-        if (activeTab === 'juz') {
-            handleResumeJuz();
-        } else {
-            handleResumeSurah();
         }
     };
 
@@ -561,16 +563,6 @@ export default function QuranScreen() {
                     <View style={[styles.headerSide, styles.headerActions]}>
                         <TouchableOpacity
                             style={styles.headerIconButton}
-                            onPress={() => setFavoritesVisible(true)}
-                            accessibilityRole="button"
-                            accessibilityLabel={isUrdu ? 'پسندیدہ سورتیں' : 'Favorite surahs'}
-                            activeOpacity={0.7}
-                            hitSlop={{ top: 6, bottom: 6 }}
-                        >
-                            <Ionicons name={favoriteIds.length ? 'heart' : 'heart-outline'} size={22} color={favoriteIds.length ? '#F59E0B' : '#FFFFFF'} />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={styles.headerIconButton}
                             onPress={() => setBookmarksModalVisible(true)}
                             accessibilityLabel={isUrdu ? 'محفوظ نشانیاں' : 'Saved bookmarks'}
                             activeOpacity={0.7}
@@ -587,9 +579,10 @@ export default function QuranScreen() {
                 {!isSearchFocused && searchQuery.trim().length === 0 && (
                     <View ref={tabsTargetRef} collapsable={false} style={styles.tabBar}>
                         {([
-                            ['surah', isUrdu ? 'سورتیں' : 'Surah', 'book-outline'],
-                            ['juz', isUrdu ? 'پارے' : 'Juz', 'layers-outline'],
-                        ] as const).map(([tab, label, icon]) => {
+                            ['surah', isUrdu ? 'سورتیں' : 'Surahs', 'book-outline', surahs.length],
+                            ['juz', isUrdu ? 'پارے' : 'Juz', 'layers-outline', juzList.length],
+                            ['favorites', isUrdu ? 'پسندیدہ' : 'Favorites', 'heart-outline', null],
+                        ] as const).map(([tab, label, icon, count]) => {
                             const selected = activeTab === tab;
                             return (
                                 <Pressable
@@ -604,7 +597,7 @@ export default function QuranScreen() {
                                         color: selected ? '#FFFFFF' : 'rgba(255, 255, 255, 0.7)',
                                         fontFamily: selected ? fonts.bold : fonts.medium,
                                     }, isUrdu && { fontSize: 13.5 }]}>
-                                        {label}
+                                        {label}{count !== null ? (isUrdu ? " " + count.toLocaleString("ur-PK") : " " + count) : null}
                                     </Text>
                                 </Pressable>
                             );
@@ -630,7 +623,9 @@ export default function QuranScreen() {
                         placeholder={
                             activeTab === 'surah'
                                 ? (isUrdu ? 'سورۃ کا نام یا نمبر تلاش کریں' : 'Search surahs')
-                                : (isUrdu ? 'پارہ کا نام یا نمبر تلاش کریں' : 'Search juz')
+                                : activeTab === 'juz'
+                                    ? (isUrdu ? 'پارہ کا نام یا نمبر تلاش کریں' : 'Search juz')
+                                    : (isUrdu ? 'پسندیدہ سورتیں تلاش کریں' : 'Search favorites')
                         }
                         placeholderTextColor={colors.secondaryText}
                         value={searchQuery}
@@ -660,7 +655,7 @@ export default function QuranScreen() {
                 directionalLockEnabled={true}
                 nestedScrollEnabled={true}
                 style={{ flex: 1 }}
-                contentContainerStyle={{ width: screenWidth * 2 }}
+                contentContainerStyle={{ width: screenWidth * QURAN_TABS.length }}
             >
                 {/* PAGE 1: SURAH LIST */}
                 <View style={{ width: screenWidth, flex: 1 }}>
@@ -715,6 +710,43 @@ export default function QuranScreen() {
                         }
                     />
                 </View>
+                <View style={{ width: screenWidth, flex: 1 }}>
+                    <FlatList
+                        data={filteredFavorites}
+                        keyExtractor={item => String(item.id)}
+                        contentContainerStyle={styles.listContent}
+                        showsVerticalScrollIndicator={false}
+                        nestedScrollEnabled={true}
+                        renderItem={({ item, index }) => (
+                            <TouchableOpacity
+                                ref={index === 0 ? firstFavoriteRef : undefined}
+                                accessibilityRole="button"
+                                style={[styles.card, styles.favoriteRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                                onPress={() => handleOpenSurah(item.id)}
+                            >
+                                <Text numberOfLines={1} style={[styles.favoriteName, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                    {item.name}
+                                </Text>
+                                <Text style={{ color: colors.primary, fontFamily: arabicFont }}>{item.arabic}</Text>
+                            </TouchableOpacity>
+                        )}
+                        ListEmptyComponent={
+                            <View style={styles.emptyContainer}>
+                                <Ionicons name="heart-outline" size={42} color={colors.secondaryText} />
+                                <Text style={[styles.emptyTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                    {searchQuery.trim()
+                                        ? (isUrdu ? 'کوئی سورت نہیں ملی' : 'No matching favorites')
+                                        : (isUrdu ? 'کوئی پسندیدہ سورت نہیں' : 'No favorite surahs yet')}
+                                </Text>
+                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
+                                    {searchQuery.trim()
+                                        ? (isUrdu ? 'کوئی اور لفظ تلاش کریں۔' : 'Try another search.')
+                                        : (isUrdu ? 'تلاوت کے دوران دل کے نشان پر دبائیں۔' : 'Tap the heart while reading to save a surah here.')}
+                                </Text>
+                            </View>
+                        }
+                    />
+                </View>
             </ScrollView>
 
             {/* Sleek Non-Box Horizontal Bottom Resume Bar (Surah on Surah tab, Juz on Juz tab) */}
@@ -744,7 +776,7 @@ export default function QuranScreen() {
                                 {isUrdu ? 'تلاوت جاری رکھیں' : 'Resume surah'}
                             </Text>
                             <Text style={[styles.bottomResumeTitle, { color: colors.text, fontFamily: fonts.semiBold }]} numberOfLines={1}>
-                                {(resumeOverview.surah || resumeOverview.overall)?.surahName}, Verse {(resumeOverview.surah || resumeOverview.overall)?.verseNumber}
+                                {resumeOverview.surah?.surahName}, Verse {resumeOverview.surah?.verseNumber}
                             </Text>
                         </View>
                     </View>
@@ -784,7 +816,7 @@ export default function QuranScreen() {
                                 {isUrdu ? 'پارہ جاری رکھیں' : 'Resume juz'}
                             </Text>
                             <Text style={[styles.bottomResumeTitle, { color: colors.text, fontFamily: fonts.semiBold }]} numberOfLines={1}>
-                                Para {(resumeOverview.juz || resumeOverview.overall)?.juzNumber}: {(resumeOverview.juz || resumeOverview.overall)?.juzName} (Verse {(resumeOverview.juz || resumeOverview.overall)?.verseNumber})
+                                Para {resumeOverview.juz?.juzNumber}: {resumeOverview.juz?.juzName} (Verse {resumeOverview.juz?.verseNumber})
                             </Text>
                         </View>
                     </View>
@@ -870,64 +902,6 @@ export default function QuranScreen() {
                 </SafeAreaView>
             </Modal>
 
-            <Modal
-                visible={favoritesVisible}
-                animationType="slide"
-                presentationStyle="pageSheet"
-                onRequestClose={() => setFavoritesVisible(false)}
-            >
-                <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
-                    <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-                        <View style={styles.modalTitleRow}>
-                            <Ionicons name="heart" size={18} color={colors.primary} style={{ marginRight: 8 }} />
-                            <Text style={[styles.modalTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                {isUrdu ? 'پسندیدہ سورتیں' : 'Favorite Surahs'}
-                            </Text>
-                        </View>
-                        <TouchableOpacity
-                            style={[styles.modalCloseBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                            onPress={() => setFavoritesVisible(false)}
-                            accessibilityRole="button"
-                            accessibilityLabel={isUrdu ? 'بند کریں' : 'Close'}
-                        >
-                            <Ionicons name="close" size={18} color={colors.text} />
-                        </TouchableOpacity>
-                    </View>
-
-                    <FlatList
-                        data={favoriteSurahs}
-                        keyExtractor={item => String(item.id)}
-                        contentContainerStyle={styles.listContent}
-                        renderItem={({ item }) => (
-                            <TouchableOpacity
-                                accessibilityRole="button"
-                                style={[styles.card, styles.favoriteRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                                onPress={() => {
-                                    setFavoritesVisible(false);
-                                    handleOpenSurah(item.id);
-                                }}
-                            >
-                                <Text numberOfLines={1} style={[styles.favoriteName, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                    {item.name}
-                                </Text>
-                                <Text style={{ color: colors.primary, fontFamily: arabicFont }}>{item.arabic}</Text>
-                            </TouchableOpacity>
-                        )}
-                        ListEmptyComponent={
-                            <View style={styles.emptyContainer}>
-                                <Ionicons name="heart-outline" size={42} color={colors.secondaryText} />
-                                <Text style={[styles.emptyTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                                    {isUrdu ? 'کوئی پسندیدہ سورت نہیں' : 'No favorite surahs yet'}
-                                </Text>
-                                <Text style={[styles.emptySubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                    {isUrdu ? 'تلاوت کے دوران دل کے نشان پر دبائیں۔' : 'Tap the heart while reading to save a surah here.'}
-                                </Text>
-                            </View>
-                        }
-                    />
-                </SafeAreaView>
-            </Modal>
-
             {/* Quran Screen Spotlight Walkthrough */}
             <WalkthroughModal
                 visible={spotlightVisible}
@@ -936,7 +910,7 @@ export default function QuranScreen() {
                 targetRefs={{
                     search: searchTargetRef,
                     resume: tabsTargetRef,
-                    reader: activeTab === 'surah' ? firstSurahRef : firstJuzRef,
+                    reader: activeTab === 'surah' ? firstSurahRef : activeTab === 'juz' ? firstJuzRef : firstFavoriteRef,
                 }}
             />
         </View>
@@ -954,7 +928,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 16,
     },
-    headerSide: { width: 72, flexDirection: 'row', alignItems: 'center' },
+    headerSide: { width: 36, flexDirection: 'row', alignItems: 'center' },
     headerActions: { justifyContent: 'flex-end' },
     headerIconButton: {
         width: 36,
