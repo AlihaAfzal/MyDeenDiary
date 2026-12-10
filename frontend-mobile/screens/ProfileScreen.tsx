@@ -57,8 +57,8 @@ const REMINDER_OPTIONS = [
 ] as const;
 
 export default function ProfileScreen({ navigation }: any) {
-    const { theme, setTheme, colors, isDark } = useTheme();
-    const { language, setLanguage, t, isUrdu, fonts } = useLanguage();
+    const { theme, setTheme, colors, isDark, reloadThemeForUser } = useTheme();
+    const { language, setLanguage, t, isUrdu, fonts, reloadLanguageForUser } = useLanguage();
     const { arabicScript, setArabicScript, arabicSize, setArabicSize, urduSize, setUrduSize, getArabicStyle, urduFontSize, getUrduStyle } = useArabic();
 
     // Account & User Identity States
@@ -760,6 +760,10 @@ export default function ProfileScreen({ navigation }: any) {
                     onPress: async () => {
                         await clearSessionOnSignOut();
                         await clearGuestQazaData();
+                        await Promise.all([
+                            reloadThemeForUser(null),
+                            reloadLanguageForUser(null),
+                        ]);
                         setEmail('');
                         setName('');
                         setProfileImage(null);

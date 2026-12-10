@@ -17,6 +17,7 @@ export interface LanguageContextValue {
     urduFontSize: number;
     getUrduStyle: (options?: { isMultiLine?: boolean; fontSize?: number; tightPadding?: boolean }) => TextStyle;
     getUrduLineHeight: (fontSize: number, isMultiLine?: boolean) => number | undefined;
+    reloadLanguageForUser: (email?: string | null) => Promise<void>;
 }
 
 export const URDU_SIZE_METRICS: Record<UrduSize, { fontSize: number; singleLineHeight: number; multiLineHeight: number }> = {
@@ -42,45 +43,58 @@ const LanguageContext = createContext<LanguageContextValue>({
     urduFontSize: 18,
     getUrduStyle: () => ({}),
     getUrduLineHeight: () => undefined,
+    reloadLanguageForUser: async () => {},
 });
 
 export const LANGUAGE_STORAGE_KEY = 'userPref_lang';
 export const URDU_SIZE_STORAGE_KEY = 'userPref_urduSize';
 
+export const getLanguageStorageKey = (email?: string | null): string => {
+    const clean = email?.trim().toLowerCase();
+    return clean ? `${LANGUAGE_STORAGE_KEY}_${clean}` : `${LANGUAGE_STORAGE_KEY}_guest`;
+};
+
+export const getUrduSizeStorageKey = (email?: string | null): string => {
+    const clean = email?.trim().toLowerCase();
+    return clean ? `${URDU_SIZE_STORAGE_KEY}_${clean}` : `${URDU_SIZE_STORAGE_KEY}_guest`;
+};
+
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     const [language, setLanguageState] = useState<SupportedLanguage>('en');
     const [urduSize, setUrduSizeState] = useState<UrduSize>('medium');
 
-    useEffect(() => {
-        const loadPreferences = async () => {
-            try {
-                const saved = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
-                const legacy = await AsyncStorage.getItem('pref_language');
-                const lang = (saved || legacy) as SupportedLanguage;
-                if (lang === 'en' || lang === 'ur') {
-                    setLanguageState(lang);
-                }
-                const savedUrduSize = await AsyncStorage.getItem(URDU_SIZE_STORAGE_KEY);
-                if (savedUrduSize === 'small' || savedUrduSize === 'medium' || savedUrduSize === 'large') {
-                    setUrduSizeState(savedUrduSize);
-                } else {
-                    const fallbackSize = await AsyncStorage.getItem('userPref_arabicSize');
-                    if (fallbackSize === 'small' || fallbackSize === 'medium' || fallbackSize === 'large') {
-                        setUrduSizeState(fallbackSize);
-                    }
-                }
-            } catch {
-                // Fallback to defaults
+    const reloadLanguageForUser = async (emailOverride?: string | null) => {
+        try {
+            const email = emailOverride !== undefined
+                ? emailOverride
+                : await AsyncStorage.getItem('userEmail');
+            const saved = await AsyncStorage.getItem(getLanguageStorageKey(email));
+            if (saved === 'en' || saved === 'ur') {
+                setLanguageState(saved);
+            } else {
+                setLanguageState('en');
             }
-        };
-        loadPreferences();
+            const savedUrduSize = await AsyncStorage.getItem(getUrduSizeStorageKey(email));
+            if (savedUrduSize === 'small' || savedUrduSize === 'medium' || savedUrduSize === 'large') {
+                setUrduSizeState(savedUrduSize);
+            } else {
+                setUrduSizeState('medium');
+            }
+        } catch {
+            setLanguageState('en');
+            setUrduSizeState('medium');
+        }
+    };
+
+    useEffect(() => {
+        reloadLanguageForUser();
     }, []);
 
     const setLanguage = async (lang: SupportedLanguage) => {
         setLanguageState(lang);
         try {
-            await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
-            await AsyncStorage.setItem('pref_language', lang);
+            const email = await AsyncStorage.getItem('userEmail');
+            await AsyncStorage.setItem(getLanguageStorageKey(email), lang);
         } catch {
             // Non-blocking
         }
@@ -89,7 +103,8 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     const setUrduSize = async (size: UrduSize) => {
         setUrduSizeState(size);
         try {
-            await AsyncStorage.setItem(URDU_SIZE_STORAGE_KEY, size);
+            const email = await AsyncStorage.getItem('userEmail');
+            await AsyncStorage.setItem(getUrduSizeStorageKey(email), size);
         } catch {
             // Non-blocking
         }
@@ -147,6 +162,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
                 urduFontSize,
                 getUrduStyle,
                 getUrduLineHeight,
+                reloadLanguageForUser,
             }}
         >
             {children}

@@ -18,8 +18,12 @@ import { API_BASE_URL, fetchAccount, fetchWithTimeout, IncompleteAccountSessionE
 import { FONTS, COLORS } from '../constants/theme';
 import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { clearSessionOnSignOut } from '../services/trackingService';
+import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function LoginScreen({ navigation }: any) {
+    const { reloadThemeForUser } = useTheme();
+    const { reloadLanguageForUser } = useLanguage();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -95,6 +99,10 @@ export default function LoginScreen({ navigation }: any) {
 
                 await storeAccountSession(cleanEmail, data);
                 await AsyncStorage.setItem('userEmail', cleanEmail);
+                await Promise.all([
+                    reloadThemeForUser(cleanEmail),
+                    reloadLanguageForUser(cleanEmail),
+                ]);
 
                 await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
                 await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'true');

@@ -18,8 +18,12 @@ import { API_BASE_URL, fetchWithTimeout, NETWORK_ERROR_MESSAGE, storeAccountSess
 import { FONTS, COLORS } from '../constants/theme';
 import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { clearSessionOnSignOut } from '../services/trackingService';
+import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function SignUpScreen({ navigation }: any) {
+    const { reloadThemeForUser } = useTheme();
+    const { reloadLanguageForUser } = useLanguage();
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -104,6 +108,10 @@ export default function SignUpScreen({ navigation }: any) {
                 }
 
                 await AsyncStorage.setItem('userEmail', cleanEmail);
+                await Promise.all([
+                    reloadThemeForUser(cleanEmail),
+                    reloadLanguageForUser(cleanEmail),
+                ]);
                 await AsyncStorage.setItem('userName', cleanName);
                 await AsyncStorage.setItem(`signupName_${cleanEmail.toLowerCase()}`, cleanName);
                 const signupDateStr = new Date().toISOString().split('T')[0];
