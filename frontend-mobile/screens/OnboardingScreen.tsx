@@ -325,7 +325,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
     const [selectedScript, setSelectedScript] = useState<ScriptPresetId>('indopak');
 
     // Slide 5: Spiritual Focus (multi-select)
-    const [selectedFocuses, setSelectedFocuses] = useState<string[]>(['prayers']);
+    const [selectedFocuses, setSelectedFocuses] = useState<string[]>([]);
 
     // Slide 6: Prayer Alerts
     const [selectedAlertMode, setSelectedAlertMode] = useState<PrayerNotificationAlertMode>('adhan');
@@ -1179,11 +1179,15 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     </View>
 
                     {/* Single Rounded Forest-Green Primary CTA Button */}
-                    <TouchableOpacity
-                        style={[styles.primaryButton, { backgroundColor: '#0D5C3A' }]}
-                        onPress={handleNext}
-                        activeOpacity={0.88}
-                    >
+                    {(() => {
+                        const isFocusSlideDisabled = currentIndex === 3 && selectedFocuses.length === 0;
+                        return (
+                            <TouchableOpacity
+                                style={[styles.primaryButton, { backgroundColor: '#0D5C3A', opacity: isFocusSlideDisabled ? 0.45 : 1 }]}
+                                onPress={handleNext}
+                                disabled={isFocusSlideDisabled}
+                                activeOpacity={0.88}
+                            >
                         <Text style={[styles.primaryButtonText, { fontFamily: fonts.bold }, urduTextAdjust]}>
                             {currentIndex === TOTAL_SLIDES - 1
                                 ? isUrdu
@@ -1194,6 +1198,8 @@ export default function OnboardingScreen({ navigation, route }: any) {
                                 : 'Next'}
                         </Text>
                     </TouchableOpacity>
+                        );
+                    })()}
                 </View>
             </SafeAreaView>
         </View>

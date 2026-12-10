@@ -627,6 +627,22 @@ export default function DashboardScreen({ navigation, route }: any) {
                             ]).start(() => setPrayerCelebrationVisible(false));
                         }
                     }
+                } else if (!allPrayersDone && email) {
+                    const todayStr = getLocalDateStr();
+                    const lastStreakDate = await AsyncStorage.getItem(`lastStreakDate_${email}`);
+                    if (lastStreakDate === todayStr) {
+                        const revertedStreak = Math.max(0, streak - 1);
+                        setStreak(revertedStreak);
+                        await AsyncStorage.setItem(`userStreak_${email}`, revertedStreak.toString());
+                        if (revertedStreak > 0) {
+                            const yesterday = new Date();
+                            yesterday.setDate(yesterday.getDate() - 1);
+                            const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+                            await AsyncStorage.setItem(`lastStreakDate_${email}`, yStr);
+                        } else {
+                            await AsyncStorage.removeItem(`lastStreakDate_${email}`);
+                        }
+                    }
                 }
             } catch {
                 // Non-blocking fallback

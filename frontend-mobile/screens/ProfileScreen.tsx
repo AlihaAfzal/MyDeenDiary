@@ -39,6 +39,7 @@ import {
     syncScheduledNotifications,
     scheduleDailyCheckInReminder,
     refreshDefaultPrayerBasedAzkarReminders,
+    getUserScopedKey,
 } from '../services/notificationService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
 import { clearDeletedAccountData, clearSessionOnSignOut, getCustomHabitsStorageKey } from '../services/trackingService';
@@ -86,6 +87,7 @@ export default function ProfileScreen({ navigation }: any) {
     const [fridayReminder, setFridayReminder] = useState<boolean>(true);
     const [fridayKahfHour, setFridayKahfHour] = useState<number>(8);
     const [fridayKahfMinute, setFridayKahfMinute] = useState<number>(30);
+    const [presetTapped, setPresetTapped] = useState<boolean>(false);
 
     // Quran & Content Settings
     const [urduEdition, setUrduEdition] = useState<'jalandhari' | 'kanzuliman'>('jalandhari');
@@ -221,12 +223,12 @@ export default function ProfileScreen({ navigation }: any) {
             try {
                 setAzkarReminders(await loadReminderSettings());
 
-                const fri = await AsyncStorage.getItem('fridayKahfReminderEnabled');
+                const fri = await AsyncStorage.getItem(await getUserScopedKey('fridayKahfReminderEnabled'));
                 if (fri !== null) {
                     setFridayReminder(fri === 'true');
                 }
-                const friH = Number(await AsyncStorage.getItem('fridayKahfHour'));
-                const friM = Number(await AsyncStorage.getItem('fridayKahfMinute'));
+                const friH = Number(await AsyncStorage.getItem(await getUserScopedKey('fridayKahfHour')));
+                const friM = Number(await AsyncStorage.getItem(await getUserScopedKey('fridayKahfMinute')));
                 if (Number.isFinite(friH) && friH >= 0 && friH <= 23) setFridayKahfHour(friH);
                 if (Number.isFinite(friM) && friM >= 0 && friM <= 59) setFridayKahfMinute(friM);
             } catch {
@@ -365,24 +367,24 @@ export default function ProfileScreen({ navigation }: any) {
         try {
             if (id === 'daily_check_in') {
                 if ('enabled' in change) {
-                    await AsyncStorage.setItem('dailyCheckInEnabled', String(change.enabled));
+                    await AsyncStorage.setItem(await getUserScopedKey('dailyCheckInEnabled'), String(change.enabled));
                     setDailyCheckInEnabled(change.enabled);
                 } else if ('hour' in change) {
                     const time = formatClockTime(change.hour, change.minute);
-                    await AsyncStorage.setItem('dailyCheckInTime', time);
+                    await AsyncStorage.setItem(await getUserScopedKey('dailyCheckInTime'), time);
                     setDailyCheckInTime(time);
                 }
             } else if (id === 'friday_kahf') {
                 if ('enabled' in change) {
-                    await AsyncStorage.setItem('fridayKahfReminderEnabled', String(change.enabled));
+                    await AsyncStorage.setItem(await getUserScopedKey('fridayKahfReminderEnabled'), String(change.enabled));
                     setFridayReminder(change.enabled);
                     const currentRems = await loadReminderSettings();
                     await syncScheduledNotifications(currentRems);
                 } else if ('hour' in change) {
                     setFridayKahfHour(change.hour);
                     setFridayKahfMinute(change.minute);
-                    await AsyncStorage.setItem('fridayKahfHour', String(change.hour));
-                    await AsyncStorage.setItem('fridayKahfMinute', String(change.minute));
+                    await AsyncStorage.setItem(await getUserScopedKey('fridayKahfHour'), String(change.hour));
+                    await AsyncStorage.setItem(await getUserScopedKey('fridayKahfMinute'), String(change.minute));
                     if (fridayReminder) {
                         const currentRems = await loadReminderSettings();
                         await syncScheduledNotifications(currentRems);
@@ -2093,7 +2095,21 @@ export default function ProfileScreen({ navigation }: any) {
                     visible={reminderOption !== undefined}
                     animationType="slide"
                     transparent
-                    onRequestClose={() => setReminderEditor(null)}
+                    onRequestClose={() => {
+                        if (presetTapped && reminderEditor && selectedReminderTime) {
+                            Alert.alert(
+                                isUrdu ? 'وقت کی تبدیلی محفوظ کریں؟' : 'Save time change?',
+                                isUrdu ? 'کیا آپ نیا وقت محفوظ کرنا چاہتے ہیں؟' : 'Do you want to save the new reminder time?',
+                                [
+                                    { text: isUrdu ? 'نہیں' : 'No', style: 'cancel', onPress: () => { setPresetTapped(false); setReminderEditor(null); } },
+                                    { text: isUrdu ? 'ہاں' : 'Yes', onPress: () => { setPresetTapped(false); void updateReminder(reminderEditor, { hour: selectedReminderTime.hour, minute: selectedReminderTime.minute }); } },
+                                ]
+                            );
+                        } else {
+                            setPresetTapped(false);
+                            setReminderEditor(null);
+                        }
+                    }}
                 >
                     <KeyboardAvoidingView behavior="padding" style={styles.actionSheetOverlay}>
                         <SafeAreaView
@@ -2107,7 +2123,21 @@ export default function ProfileScreen({ navigation }: any) {
                                 </Text>
                                 <TouchableOpacity
                                     style={styles.sheetCloseBtn}
-                                    onPress={() => setReminderEditor(null)}
+                                    onPress={() => {
+                                        if (presetTapped && reminderEditor && selectedReminderTime) {
+                                            Alert.alert(
+                                                isUrdu ? 'وقت کی تبدیلی محفوظ کریں؟' : 'Save time change?',
+                                                isUrdu ? 'کیا آپ نیا وقت محفوظ کرنا چاہتے ہیں؟' : 'Do you want to save the new reminder time?',
+                                                [
+                                                    { text: isUrdu ? 'نہیں' : 'No', style: 'cancel', onPress: () => { setPresetTapped(false); setReminderEditor(null); } },
+                                                    { text: isUrdu ? 'ہاں' : 'Yes', onPress: () => { setPresetTapped(false); void updateReminder(reminderEditor, { hour: selectedReminderTime.hour, minute: selectedReminderTime.minute }); } },
+                                                ]
+                                            );
+                                        } else {
+                                            setPresetTapped(false);
+                                            setReminderEditor(null);
+                                        }
+                                    }}
                                     accessibilityLabel={isUrdu ? 'بند کریں' : 'Close'}
                                 >
                                     <Ionicons name="close" size={22} color={colors.secondaryText} />
@@ -2146,39 +2176,38 @@ export default function ProfileScreen({ navigation }: any) {
                                         <TouchableOpacity
                                             accessibilityRole="button"
                                             style={[styles.optionPill, {
-                                                borderColor: morningUsesFajr ? colors.primary : colors.border,
-                                                backgroundColor: morningUsesFajr ? colors.primaryLight : colors.background,
+                                                borderColor: (morningUsesFajr && !presetTapped) ? colors.primary : colors.border,
+                                                backgroundColor: (morningUsesFajr && !presetTapped) ? colors.primaryLight : colors.background,
                                             }]}
-                                            onPress={() => void updateReminder('morning_azkar', { timeMode: 'fajr_offset' })}
+                                            onPress={() => { setPresetTapped(false); void updateReminder('morning_azkar', { timeMode: 'fajr_offset' }); }}
                                         >
-                                            <Text style={[styles.optionPillText, { color: morningUsesFajr ? colors.primary : colors.text, fontFamily: fonts.semiBold }]}>{isUrdu ? 'فجر کے ۳۰ منٹ بعد' : '30 min after Fajr'}</Text>
+                                            <Text style={[styles.optionPillText, { color: (morningUsesFajr && !presetTapped) ? colors.primary : colors.text, fontFamily: fonts.semiBold }]}>{isUrdu ? 'فجر کے ۳۰ منٹ بعد' : '30 min after Fajr'}</Text>
                                         </TouchableOpacity>
                                     )}
                                     {reminderEditor === 'evening_azkar' && (
                                         <TouchableOpacity
                                             accessibilityRole="button"
                                             style={[styles.optionPill, {
-                                                borderColor: eveningUsesAsr ? colors.primary : colors.border,
-                                                backgroundColor: eveningUsesAsr ? colors.primaryLight : colors.background,
+                                                borderColor: (eveningUsesAsr && !presetTapped) ? colors.primary : colors.border,
+                                                backgroundColor: (eveningUsesAsr && !presetTapped) ? colors.primaryLight : colors.background,
                                             }]}
-                                            onPress={() => void updateReminder('evening_azkar', { timeMode: 'asr_offset' })}
+                                            onPress={() => { setPresetTapped(false); void updateReminder('evening_azkar', { timeMode: 'asr_offset' }); }}
                                         >
-                                            <Text style={[styles.optionPillText, { color: eveningUsesAsr ? colors.primary : colors.text, fontFamily: fonts.semiBold }]}>15 min after Asr</Text>
+                                            <Text style={[styles.optionPillText, { color: (eveningUsesAsr && !presetTapped) ? colors.primary : colors.text, fontFamily: fonts.semiBold }]}>15 min after Asr</Text>
                                         </TouchableOpacity>
                                     )}
                                     {reminderOption?.presetHours.map((value) => {
                                         const hour = Math.floor(value);
                                         const minute = value % 1 ? 30 : 0;
-                                        const selected = !(reminderEditor === 'morning_azkar' && morningUsesFajr) &&
-                                            !(reminderEditor === 'evening_azkar' && eveningUsesAsr) &&
-                                            selectedReminderTime?.hour === hour && selectedReminderTime.minute === minute;
+                                        const offsetActive = !presetTapped && ((reminderEditor === 'morning_azkar' && morningUsesFajr) || (reminderEditor === 'evening_azkar' && eveningUsesAsr));
+                                        const selected = !offsetActive && selectedReminderTime?.hour === hour && selectedReminderTime.minute === minute;
                                         return (
                                             <TouchableOpacity
                                                 key={value}
                                                 accessibilityRole="radio"
                                                 accessibilityState={{ selected }}
                                                 style={[styles.optionPill, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primaryLight : colors.background }]}
-                                                onPress={() => setReminderDraft(createClockTime(hour, minute))}
+                                                onPress={() => { setPresetTapped(true); setReminderDraft(createClockTime(hour, minute)); }}
                                             >
                                                 <Text style={[styles.optionPillText, { color: selected ? colors.primary : colors.text, fontFamily: fonts.semiBold }]}>
                                                     {formatClockTime(hour, minute)}
@@ -2699,9 +2728,11 @@ export default function ProfileScreen({ navigation }: any) {
                                         ? 'مائی دین ڈائری امت مسلمہ کے لیے صدقہ جاریہ کے جذبے سے تیار کی گئی ہے۔ کسی بھی تجویز یا رہنمائی کے لیے ہم سے رابطہ فرمائیں۔'
                                         : 'My Deen Diary is built with dedication to serve the Ummah with modern, private, and distraction-free Islamic tools.'}
                                 </Text>
-                                <Text style={[styles.aboutDialogBody, { color: colors.primary, fontFamily: fonts.semiBold, marginTop: 6 }]}>
-                                    mydeendiary.app@gmail.com
-                                </Text>
+                                <TouchableOpacity onPress={() => Linking.openURL('mailto:mydeendiary.app@gmail.com')} activeOpacity={0.7}>
+                                    <Text style={[styles.aboutDialogBody, { color: colors.primary, fontFamily: fonts.semiBold, marginTop: 6, textDecorationLine: 'underline' }]}>
+                                        mydeendiary.app@gmail.com
+                                    </Text>
+                                </TouchableOpacity>
                             </ScrollView>
 
                             <TouchableOpacity

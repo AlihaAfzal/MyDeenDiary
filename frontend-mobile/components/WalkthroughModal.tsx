@@ -89,7 +89,7 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
     quran: [
         {
             id: 'quran_search',
-            stepNumber: '1/3',
+            stepNumber: '1/2',
             titleEn: 'Search Any Surah or Juz',
             titleUr: 'سورۃ یا پارہ تلاش کریں',
             descEn: 'Quickly find any Surah by name or number, or switch tabs to read section by section.',
@@ -98,21 +98,12 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
         },
         {
             id: 'quran_resume',
-            stepNumber: '2/3',
+            stepNumber: '2/2',
             titleEn: 'Surah & Juz Reading Flow',
             titleUr: 'سورتوں اور پاروں کی ترتیب',
             descEn: 'Use these tabs to browse all 114 surahs or all 30 juz.',
             descUr: 'ان ٹیبز سے ۱۱۴ سورتیں یا ۳۰ پارے دیکھیں۔',
             targetKey: 'resume',
-        },
-        {
-            id: 'quran_reader',
-            stepNumber: '3/3',
-            titleEn: 'Clean Surah Reader',
-            titleUr: 'آسان اور پرسکون مطالعہ',
-            descEn: 'Open a surah or juz to read in Arabic and switch between Card and Mushaf views.',
-            descUr: 'عربی متن پڑھنے اور کارڈ یا مصحف انداز منتخب کرنے کے لیے سورت یا پارہ کھولیں۔',
-            targetKey: 'reader',
         },
     ],
     qaza: [
@@ -294,7 +285,7 @@ export function useFirstWalkthrough(visitKey: string | null, legacyVisitKeys?: s
                 }
             }
             if (active && !seen) {
-                timer = setTimeout(() => setVisibleKey(visitKey), 50);
+                timer = setTimeout(() => setVisibleKey(visitKey), 2000);
             }
         };
         void checkSeen().catch(() => {});

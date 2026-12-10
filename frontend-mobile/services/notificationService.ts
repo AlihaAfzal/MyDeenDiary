@@ -263,9 +263,15 @@ export async function markPendingPrayerPromptsResolvedForDate(
     }
 }
 
+export async function getUserScopedKey(baseKey: string): Promise<string> {
+    const email = (await AsyncStorage.getItem('userEmail'))?.trim().toLowerCase();
+    return email ? `${baseKey}_${email}` : `${baseKey}_guest`;
+}
+
 export async function loadReminderSettings(): Promise<ReminderSetting[]> {
     try {
-        const raw = await AsyncStorage.getItem('user_reminder_settings');
+        const storageKey = await getUserScopedKey('user_reminder_settings');
+        const raw = await AsyncStorage.getItem(storageKey);
         if (raw) {
             const parsed: ReminderSetting[] = JSON.parse(raw);
             // Strictly purge deprecated Fajr and Maghrib reminders if present from legacy caches
@@ -291,11 +297,11 @@ export async function loadReminderSettings(): Promise<ReminderSetting[]> {
                 all.findIndex(item => item.id === reminder.id) === index
             );
             if (JSON.stringify(filtered) !== JSON.stringify(parsed)) {
-                await AsyncStorage.setItem('user_reminder_settings', JSON.stringify(filtered)).catch(() => {});
+                await AsyncStorage.setItem(storageKey, JSON.stringify(filtered)).catch(() => {});
             }
             return filtered;
         }
-        await AsyncStorage.setItem('user_reminder_settings', JSON.stringify(DEFAULT_REMINDERS));
+        await AsyncStorage.setItem(storageKey, JSON.stringify(DEFAULT_REMINDERS));
         return DEFAULT_REMINDERS;
     } catch {
         return DEFAULT_REMINDERS;
@@ -303,7 +309,8 @@ export async function loadReminderSettings(): Promise<ReminderSetting[]> {
 }
 
 export async function saveReminderSettings(settings: ReminderSetting[]): Promise<void> {
-    await AsyncStorage.setItem('user_reminder_settings', JSON.stringify(settings)).catch(() => {});
+    const storageKey = await getUserScopedKey('user_reminder_settings');
+    await AsyncStorage.setItem(storageKey, JSON.stringify(settings)).catch(() => {});
 }
 
 export async function cancelReminderNotification(notificationId?: string): Promise<void> {
@@ -515,8 +522,8 @@ async function syncScheduledNotificationsOnce(
             return updatedSettings;
         }
 
-        const savedKahfHour = Number(await AsyncStorage.getItem('fridayKahfHour'));
-        const savedKahfMinute = Number(await AsyncStorage.getItem('fridayKahfMinute'));
+        const savedKahfHour = Number(await AsyncStorage.getItem(await getUserScopedKey('fridayKahfHour')));
+        const savedKahfMinute = Number(await AsyncStorage.getItem(await getUserScopedKey('fridayKahfMinute')));
         const kahfHour = Number.isFinite(savedKahfHour) && savedKahfHour >= 0 && savedKahfHour <= 23 ? savedKahfHour : 8;
         const kahfMinute = Number.isFinite(savedKahfMinute) && savedKahfMinute >= 0 && savedKahfMinute <= 59 ? savedKahfMinute : 30;
 
@@ -661,7 +668,7 @@ async function scheduleDailyCheckInReminderOnce(): Promise<string | undefined> {
         const hasPermission = await requestNotificationPermissions();
         if (!hasPermission) return undefined;
 
-        const enabledVal = await AsyncStorage.getItem('dailyCheckInEnabled');
+        const enabledVal = await AsyncStorage.getItem(await getUserScopedKey('dailyCheckInEnabled'));
         const isEnabled = enabledVal === null || enabledVal === 'true';
 
         const previousId = await AsyncStorage.getItem('dailyCheckInNotificationId');
