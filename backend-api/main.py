@@ -2,7 +2,7 @@ import os
 import json
 import requests
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import firebase_admin
 from firebase_admin import credentials, auth, firestore
@@ -189,8 +189,10 @@ def signup_user(user_data: UserRegisterSchema):
             email=clean_email,
             password=user_data.password
         )
+        signup_name = (user_data.name or "").strip() or "Servant of Allah"
         db.collection("users").document(clean_email).set({
-            "name": user_data.name.strip() if user_data.name and user_data.name.strip() else "Servant of Allah",
+            "name": signup_name,
+            "signup_name": signup_name,
             "email": clean_email,
             "created_at": datetime.now(timezone.utc).isoformat()
         })
@@ -238,6 +240,8 @@ def login_user(user_data: UserRegisterSchema):
             "message": "Login verified successfully!",
             "email": res_data.get("email"),
             "idToken": res_data.get("idToken"),
+            "refreshToken": res_data.get("refreshToken"),
+            "expiresIn": res_data.get("expiresIn"),
             "uid": res_data.get("localId")
         }
     else:
@@ -248,6 +252,56 @@ def login_user(user_data: UserRegisterSchema):
             raise HTTPException(status_code=404, detail="No account registered under this email address.")
         else:
             raise HTTPException(status_code=400, detail="Authentication failed. Please verify your credentials.")
+
+class SessionRefreshSchema(BaseModel):
+    refreshToken: str = Field(min_length=1)
+
+
+@app.post("/auth/refresh-session")
+def refresh_session(session: SessionRefreshSchema):
+    try:
+        response = requests.post(
+            "https://securetoken.googleapis.com/v1/token",
+            params={"key": FIREBASE_WEB_API_KEY},
+            data={"grant_type": "refresh_token", "refresh_token": session.refreshToken},
+            timeout=10,
+        )
+    except requests.RequestException as error:
+        raise HTTPException(status_code=503, detail="Could not refresh your session.") from error
+    if response.status_code in (400, 401, 403):
+        raise HTTPException(status_code=401, detail="Please sign in again.")
+    if not response.ok:
+        raise HTTPException(status_code=503, detail="Could not refresh your session.")
+    data = response.json()
+    return {
+        "idToken": data["id_token"],
+        "refreshToken": data["refresh_token"],
+        "expiresIn": data["expires_in"],
+    }
+
+
+def get_authenticated_email(authorization: Optional[str] = Header(default=None)) -> str:
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise HTTPException(status_code=401, detail="Sign in to continue.")
+    try:
+        claims = auth.verify_id_token(token.strip(), check_revoked=True)
+    except (ValueError, auth.InvalidIdTokenError, auth.ExpiredIdTokenError,
+            auth.RevokedIdTokenError, auth.UserDisabledError, auth.UserNotFoundError) as error:
+        raise HTTPException(status_code=401, detail="Please sign in again.") from error
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="Could not verify your session.") from error
+    email = (claims.get("email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=401, detail="Please sign in again.")
+    return email
+
+
+def require_owner(requested_email: str, authenticated_email: str) -> str:
+    if requested_email.strip().lower() != authenticated_email:
+        raise HTTPException(status_code=403, detail="You can only access your own account.")
+    return authenticated_email
+
 
 # ----------------------------------------------------
 # 4. PASSWORD RECOVERY AND CHANGE ENDPOINTS
@@ -301,9 +355,9 @@ def change_password(request_data: ChangePasswordRequest):
 # 5. DAILY TRACKER SAVE PROGRESS ENDPOINT
 # ----------------------------------------------------
 @app.post("/save-progress")
-def save_daily_progress(progress_data: ProgressTrackerSchema):
+def save_daily_progress(progress_data: ProgressTrackerSchema, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(progress_data.email, authenticated_email)
     try:
-        clean_email = progress_data.email.strip().lower()
         unique_doc_id = f"{clean_email}_{progress_data.date_str}"
         save_payload = {
             "email": clean_email,
@@ -329,9 +383,9 @@ def save_daily_progress(progress_data: ProgressTrackerSchema):
 # 6. MONTHLY MATRIX FETCH ENDPOINT
 # ----------------------------------------------------
 @app.get("/monthly-matrix/{email}")
-def get_monthly_matrix(email: str, month_str: Optional[str] = None):
+def get_monthly_matrix(email: str, month_str: Optional[str] = None, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(email, authenticated_email)
     try:
-        clean_email = email.strip().lower()
         docs = db.collection("user_tracking").where("email", "==", clean_email).stream()
         matrix_data = {}
         for doc in docs:
@@ -354,9 +408,9 @@ def get_monthly_matrix(email: str, month_str: Optional[str] = None):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/today-progress/{email}/{date_str}")
-def get_daily_progress(email: str, date_str: str):
+def get_daily_progress(email: str, date_str: str, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(email, authenticated_email)
     try:
-        clean_email = email.strip().lower()
         unique_doc_id = f"{clean_email}_{date_str}"
         doc = db.collection("user_tracking").document(unique_doc_id).get()
         if doc.exists:
@@ -368,22 +422,67 @@ def get_daily_progress(email: str, date_str: str):
 # ----------------------------------------------------
 # 6.1 REFLECTIONS CHRONOLOGICAL GET ENDPOINT
 # ----------------------------------------------------
+class StickerPlacementSchema(BaseModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0)
+    size: float = Field(ge=24, le=160)
+
+
+class ReflectionSchema(BaseModel):
+    date: str
+    text: str
+    heading: Optional[str] = None
+    fontStyle: Optional[str] = None
+    fontSize: Optional[int] = None
+    fontFamily: Optional[str] = None
+    mood: Optional[str] = None
+    stickers: Optional[list[str]] = None
+    stickerLayout: Optional[list[Optional[StickerPlacementSchema]]] = None
+    hijriDate: Optional[str] = None
+    updatedAt: str
+
+
+@app.put("/reflections/{email}/{reflection_id}")
+def save_user_reflection(email: str, reflection_id: str, reflection: ReflectionSchema, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(email, authenticated_email)
+    payload = reflection.dict()
+    payload["updated_at"] = payload.pop("updatedAt")
+    if reflection_id.startswith("reflection_"):
+        db.collection("user_reflections").document(f"{clean_email}_{reflection_id}").set({
+            **payload, "id": reflection_id, "email": clean_email
+        })
+    elif reflection_id == reflection.date:
+        db.collection("user_tracking").document(f"{clean_email}_{reflection_id}").set({
+            "email": clean_email,
+            "date": reflection.date,
+            "reflection_text": reflection.text,
+            "reflection_details": payload,
+        }, merge=True)
+    else:
+        raise HTTPException(status_code=400, detail="Invalid reflection ID")
+    return {"status": "success"}
+
+
 @app.get("/reflections/{email}")
-def get_user_reflections(email: str):
-    clean_email = email.strip().lower()
+def get_user_reflections(email: str, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(email, authenticated_email)
     try:
         docs = db.collection("user_tracking").where("email", "==", clean_email).stream()
-        reflections = []
+        reflections = [
+            {key: value for key, value in (doc.to_dict() or {}).items() if key != "email"}
+            for doc in db.collection("user_reflections").where("email", "==", clean_email).stream()
+        ]
         for doc in docs:
             data = doc.to_dict()
             text = (data.get("reflection_text") or "").strip()
             date_str = data.get("date") or data.get("date_str") or ""
             if text:
                 reflections.append({
+                    **(data.get("reflection_details") or {}),
                     "id": doc.id,
                     "date": date_str,
                     "text": text,
-                    "updated_at": data.get("updated_at") or date_str
+                    "updated_at": (data.get("reflection_details") or {}).get("updated_at") or data.get("updated_at") or date_str
                 })
         reflections.sort(key=lambda r: r["date"], reverse=True)
         return {"status": "success", "reflections": reflections}
@@ -391,13 +490,19 @@ def get_user_reflections(email: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.delete("/reflections/{email}/{date_str}")
-def delete_user_reflection(email: str, date_str: str):
+def delete_user_reflection(email: str, date_str: str, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(email, authenticated_email)
     try:
-        clean_email = email.strip().lower()
+        if date_str.startswith("reflection_"):
+            db.collection("user_reflections").document(f"{clean_email}_{date_str}").delete()
+            return {"status": "success"}
         document = db.collection("user_tracking").document(f"{clean_email}_{date_str}")
         snapshot = document.get()
         if snapshot.exists and "reflection_text" in (snapshot.to_dict() or {}):
-            document.update({"reflection_text": firestore.DELETE_FIELD})
+            document.update({
+                "reflection_text": firestore.DELETE_FIELD,
+                "reflection_details": firestore.DELETE_FIELD,
+            })
         return {"status": "success"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -406,23 +511,30 @@ def delete_user_reflection(email: str, date_str: str):
 # 7. PROFILE GET & UPDATE ENDPOINTS
 # ----------------------------------------------------
 @app.get("/profile/{email}")
-def get_user_profile(email: str):
+def get_user_profile(email: str, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(email, authenticated_email)
     try:
-        doc = db.collection("users").document(email).get()
+        doc = db.collection("users").document(clean_email).get()
         if doc.exists:
             return {"status": "success", "data": doc.to_dict()}
-        return {"status": "success", "data": {"name": "Servant of Allah", "email": email}}
+        return {"status": "success", "data": {"name": "Servant of Allah", "email": clean_email}}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/profile/update")
-def update_user_profile(profile_data: ProfileUpdateRequest):
+def update_user_profile(profile_data: ProfileUpdateRequest, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(profile_data.email, authenticated_email)
     try:
-        db.collection("users").document(profile_data.email).set({
+        profile = db.collection("users").document(clean_email)
+        saved = profile.get().to_dict() or {}
+        changes = {
             "name": profile_data.name,
-            "email": profile_data.email,
+            "email": clean_email,
             "updated_at": datetime.now(timezone.utc).isoformat()
-        }, merge=True)
+        }
+        if not saved.get("signup_name"):
+            changes["signup_name"] = saved.get("name") or profile_data.name
+        profile.set(changes, merge=True)
         return {"status": "success", "message": "Profile updated in cloud successfully!"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -431,9 +543,9 @@ def update_user_profile(profile_data: ProfileUpdateRequest):
 # 8. QAZA NAMAZ TRACKER ENDPOINTS
 # ----------------------------------------------------
 @app.post("/qaza/save")
-def save_qaza_counts(qaza_data: QazaSaveSchema):
+def save_qaza_counts(qaza_data: QazaSaveSchema, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(qaza_data.email, authenticated_email)
     try:
-        clean_email = qaza_data.email.strip().lower()
         payload = {
             "email": clean_email,
             "fajr": max(0, qaza_data.fajr),
@@ -460,9 +572,9 @@ def save_qaza_counts(qaza_data: QazaSaveSchema):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/qaza/{email}")
-def get_qaza_counts(email: str):
+def get_qaza_counts(email: str, authenticated_email: str = Depends(get_authenticated_email)):
+    clean_email = require_owner(email, authenticated_email)
     try:
-        clean_email = email.strip().lower()
         qaza_doc = db.collection("user_qaza").document(clean_email)
         doc = qaza_doc.get()
         data = doc.to_dict() if doc.exists else {
@@ -494,36 +606,31 @@ def get_qaza_counts(email: str):
 # ----------------------------------------------------
 @app.delete("/auth/delete-account/{email}")
 @app.delete("/delete-account/{email}")
-def delete_user_account(email: str):
+@app.delete("/auth/confirm-account-deletion/{email}")
+def delete_user_account(email: str, credentials: UserRegisterSchema):
+    clean_email = email.strip().lower()
+    if credentials.email.strip().lower() != clean_email:
+        raise HTTPException(status_code=403, detail="Account mismatch.")
+    verified = login_user(credentials)
+    uid = verified.get("uid")
+    if not uid or (verified.get("email") or "").strip().lower() != clean_email:
+        raise HTTPException(status_code=403, detail="Could not verify account ownership.")
+
     try:
-        # 1. Delete from Firebase Auth if user exists
-        try:
-            fb_user = auth.get_user_by_email(email)
-            if fb_user and fb_user.uid:
-                auth.delete_user(fb_user.uid)
-        except Exception:
-            pass  # Non-blocking if auth user not found
-
-        # 2. Delete from 'users' collection
-        db.collection("users").document(email).delete()
-
-        # 3. Delete from 'user_qaza' collection
-        db.collection("user_qaza").document(email).delete()
-
-        # 4. Delete from 'otps' collection
-        db.collection("otps").document(email).delete()
-
-        # 5. Delete all user_tracking documents
-        tracking_docs = db.collection("user_tracking").where("email", "==", email).stream()
-        for doc in tracking_docs:
-            doc.reference.delete()
+        # Keep sign-in available to retry if any Firestore deletion fails.
+        for collection in ("user_tracking", "user_reflections"):
+            for doc in db.collection(collection).where("email", "==", clean_email).stream():
+                doc.reference.delete()
+        for collection in ("user_qaza", "otps", "users"):
+            db.collection(collection).document(clean_email).delete()
+        auth.delete_user(uid)
 
         return {
             "status": "success",
             "message": "User account and all related data wiped permanently."
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Account deletion could not be confirmed. Please try again.") from e
 
 if __name__ == "__main__":
     import uvicorn

@@ -14,6 +14,7 @@ import {
     Switch,
     KeyboardAvoidingView,
     Platform,
+    Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -23,7 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
-import { API_BASE_URL, fetchWithTimeout } from './config';
+import { API_BASE_URL, fetchAccount, fetchWithTimeout } from './config';
 import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -40,7 +41,7 @@ import {
     refreshDefaultPrayerBasedAzkarReminders,
 } from '../services/notificationService';
 import { scheduleDailyPrayerAlerts } from '../services/prayerTimeService';
-import { clearSessionOnSignOut, getCustomHabitsStorageKey } from '../services/trackingService';
+import { clearDeletedAccountData, clearSessionOnSignOut, getCustomHabitsStorageKey } from '../services/trackingService';
 import { getExemptDaysEnabled, setExemptDaysEnabled } from '../services/qazaService';
 import ClockTimePicker, { createClockTime, formatClockTime, parseClockTime } from '../components/ClockTimePicker';
 import WalkthroughModal from '../components/WalkthroughModal';
@@ -133,6 +134,10 @@ export default function ProfileScreen({ navigation }: any) {
     const [audioVolume, setAudioVolume] = useState<number>(80);
 
     // Modals & Inputs
+    const [deletionVisible, setDeletionVisible] = useState(false);
+    const [deletionPassword, setDeletionPassword] = useState('');
+    const [deletingAccount, setDeletingAccount] = useState(false);
+    const [serverDeletionConfirmed, setServerDeletionConfirmed] = useState(false);
     const [securityModalVisible, setSecurityModalVisible] = useState<boolean>(false);
     const [contributorModalVisible, setContributorModalVisible] = useState<boolean>(false);
     const [cityModalVisible, setCityModalVisible] = useState<boolean>(false);
@@ -229,7 +234,7 @@ export default function ProfileScreen({ navigation }: any) {
                 setProfileImage(userSpecificPic || null);
 
                 try {
-                    const res = await fetch(`${API_BASE_URL}/profile/${savedEmail}`);
+                    const res = await fetchAccount(`${API_BASE_URL}/profile/${encodeURIComponent(savedEmail)}`);
                     const data = await res.json();
                     if (res.ok && data.data?.name) {
                         setName(data.data.name);
@@ -539,7 +544,7 @@ export default function ProfileScreen({ navigation }: any) {
         setProfileMessage('');
 
         try {
-            const response = await fetch(`${API_BASE_URL}/profile/update`, {
+            const response = await fetchAccount(`${API_BASE_URL}/profile/update`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name: name.trim(), email: email.trim() }),
@@ -646,7 +651,7 @@ export default function ProfileScreen({ navigation }: any) {
         setHistoryHabits(combinedHabits);
 
         try {
-            const res = await fetch(`${API_BASE_URL}/monthly-matrix/${email}`);
+            const res = await fetchAccount(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}`);
             const data = await res.json();
             if (res.ok && data.matrix) {
                 setHistoryMatrix(data.matrix);
@@ -758,7 +763,7 @@ export default function ProfileScreen({ navigation }: any) {
                         setEmail('');
                         setName('');
                         setProfileImage(null);
-                        navigation.replace('Login');
+                        (navigation.getParent('RootStack') ?? navigation).reset({ index: 0, routes: [{ name: 'Login' }] });
                     },
                 },
             ]
@@ -770,67 +775,54 @@ export default function ProfileScreen({ navigation }: any) {
         navigation.navigate('Onboarding', { fromSettings: true });
     };
 
-    const handleDeleteAccount = () => {
-        soundHapticService.triggerFeedback();
-        Alert.alert(
-            isUrdu ? 'اکاؤنٹ مستقل طور پر حذف کریں' : 'Delete Account Permanently',
-            isUrdu
-                ? 'کیا آپ واقعی اپنا اکاؤنٹ حذف کرنا چاہتے ہیں؟ آپ کی تمام نمازیں، معمولات اور ہسٹری مکمل ختم ہو جائیں گی۔'
-                : 'Are you sure you want to permanently delete your account? All your prayers, habits, and history will be wiped.',
-            [
-                { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
-                {
-                    text: isUrdu ? 'مستقل حذف کریں' : 'Delete Permanently',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            soundHapticService.triggerFeedback();
-                            if (email) {
-                                try {
-                                    await fetch(`${API_BASE_URL}/auth/delete-account/${email}`, {
-                                        method: 'DELETE',
-                                    });
-                                } catch {
-                                    try {
-                                        await fetch(`${API_BASE_URL}/delete-account/${email}`, {
-                                            method: 'DELETE',
-                                        });
-                                    } catch {
-                                        // Non-blocking
-                                    }
-                                }
+    const handleDeleteAccount = async () => {
+        if (!email || deletingAccount || (!serverDeletionConfirmed && !deletionPassword)) return;
+        setDeletingAccount(true);
+        try {
+            if (!serverDeletionConfirmed) {
+                const response = await fetchWithTimeout(
+                    `${API_BASE_URL}/auth/confirm-account-deletion/${encodeURIComponent(email)}`,
+                    {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email, password: deletionPassword }),
+                    }
+                );
+                const result = await response.json();
+                if (!response.ok || result.status !== 'success') {
+                    Alert.alert(
+                        isUrdu ? 'اکاؤنٹ حذف نہیں ہوا' : 'Account deletion failed',
+                        response.status === 401
+                            ? (isUrdu ? 'موجودہ پاس ورڈ درست نہیں ہے۔' : 'Your current password is incorrect.')
+                            : (isUrdu ? 'براہ کرم دوبارہ کوشش کریں۔' : 'Deletion could not be confirmed. Please try again.')
+                    );
+                    return;
+                }
+                setServerDeletionConfirmed(true);
+                setDeletionPassword('');
+            }
 
-                                await AsyncStorage.removeItem(`userAuthToken_${email}`);
-                                await AsyncStorage.removeItem(`userProfilePic_${email}`);
-                                await AsyncStorage.removeItem(`userStreak_${email}`);
-                                await AsyncStorage.removeItem(`userBestStreak_${email}`);
-                                await AsyncStorage.removeItem(`userQazaCounts_${email}`);
-                                await AsyncStorage.removeItem(`userQazaHistory_${email}`);
-                                await AsyncStorage.removeItem(`userQazaResolvedDates_${email}`);
-                                await AsyncStorage.removeItem(`userNotifications_${email}`);
-                                await AsyncStorage.removeItem(`userCustomHabits_${email}`);
-                                await AsyncStorage.removeItem(`hasCompletedOnboarding_${email}`);
-                                await AsyncStorage.removeItem(`hasSeenAppWalkthrough_${email}`);
-                            }
+            await clearDeletedAccountData(email);
+            setDeletionVisible(false);
+            setEmail('');
+            setName('');
+            setProfileImage(null);
+            (navigation.getParent('RootStack') ?? navigation).reset({ index: 0, routes: [{ name: 'Login' }] });
+            Alert.alert(isUrdu ? 'اکاؤنٹ حذف کر دیا گیا' : 'Account Deleted');
+        } catch {
+            Alert.alert(
+                isUrdu ? 'حذف مکمل نہیں ہوا' : 'Deletion could not be completed',
+                isUrdu ? 'براہ کرم دوبارہ کوشش کریں۔' : 'Please try again to finish account deletion.'
+            );
+        } finally {
+            setDeletingAccount(false);
+        }
+    };
 
-                            await clearSessionOnSignOut();
-                            setEmail('');
-                            setName('');
-                            setProfileImage(null);
-
-                            Alert.alert(
-                                isUrdu ? 'اکاؤنٹ حذف کر دیا گیا' : 'Account Deleted',
-                                isUrdu ? 'آپ کا اکاؤنٹ اور تمام متعلقہ ڈیٹا صاف کر دیا گیا ہے۔' : 'Your account and personal data have been completely erased.'
-                            );
-
-                            navigation.replace('Login');
-                        } catch {
-                            navigation.replace('Login');
-                        }
-                    },
-                },
-            ]
-        );
+    const closeDeletion = () => {
+        if (deletingAccount || serverDeletionConfirmed) return;
+        setDeletionPassword('');
+        setDeletionVisible(false);
     };
 
     return (
@@ -1867,12 +1859,8 @@ export default function ProfileScreen({ navigation }: any) {
                             style={styles.settingRow}
                             onPress={() => {
                                 soundHapticService.triggerFeedback();
-                                Alert.alert(
-                                    isUrdu ? 'رازداری اور ڈیٹا کا تحفظ' : 'Privacy & Data Protection',
-                                    isUrdu
-                                        ? 'مائی دین ڈائری آپ کی عبادات، اذکار اور ذاتی ڈائری کو مکمل محفوظ رکھتی ہے۔ ڈیٹا صرف آپ کے آلے اور کلاؤڈ اکاؤنٹ تک محدود رہتا ہے۔'
-                                        : 'My Deen Diary preserves your daily prayers, reflections, and azkar securely. Your information is private and strictly tied to your account.',
-                                    [{ text: isUrdu ? 'سمجھ آ گئی' : 'Understood' }]
+                                void Linking.openURL('https://alihaafzal.github.io/MyDeenDiary/privacy-policy/').catch(() =>
+                                    Alert.alert(isUrdu ? 'رازداری کی پالیسی نہیں کھل سکی' : 'Could not open the privacy policy')
                                 );
                             }}
                             activeOpacity={0.7}
@@ -1882,10 +1870,10 @@ export default function ProfileScreen({ navigation }: any) {
                             </View>
                             <View style={styles.rowContent}>
                                 <Text style={[styles.rowTitle, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
-                                    {isUrdu ? 'رازداری اور ڈیٹا کا تحفظ' : 'Privacy & Local Storage'}
+                                    {isUrdu ? 'رازداری کی پالیسی' : 'Privacy policy'}
                                 </Text>
                                 <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]} numberOfLines={1}>
-                                    {isUrdu ? 'ڈیٹا پالیسی اور نجی معلومات کا تحفظ' : 'Offline storage and safe cloud synchronization'}
+                                    {isUrdu ? 'معلومات اور اکاؤنٹ حذف کرنے کی تفصیل' : 'Data use and account deletion'}
                                 </Text>
                             </View>
                             <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
@@ -1923,7 +1911,7 @@ export default function ProfileScreen({ navigation }: any) {
 
                         <TouchableOpacity
                             style={styles.standaloneButton}
-                            onPress={handleDeleteAccount}
+                            onPress={() => setDeletionVisible(true)}
                             activeOpacity={0.7}
                         >
                             <Text style={[styles.standaloneButtonText, { color: colors.danger, fontFamily: fonts.medium }, isUrdu && { fontSize: 15 }]}>
@@ -2395,6 +2383,50 @@ export default function ProfileScreen({ navigation }: any) {
                             </View>
                         </SafeAreaView>
                     </View>
+                </Modal>
+
+                <Modal visible={deletionVisible} animationType="slide" transparent onRequestClose={closeDeletion}>
+                    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.actionSheetOverlay}>
+                        <View style={[styles.actionSheetContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            <View style={styles.sheetHeaderRow}>
+                                <Text style={[styles.actionSheetTitle, { color: colors.text, fontFamily: fonts.bold }]}>
+                                    {isUrdu ? 'اکاؤنٹ مستقل حذف کریں' : 'Delete Account Permanently'}
+                                </Text>
+                                <TouchableOpacity onPress={closeDeletion} disabled={deletingAccount || serverDeletionConfirmed} style={styles.sheetCloseBtn}>
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
+                            </View>
+                            <Text style={{ color: colors.secondaryText, fontFamily: fonts.regular, marginBottom: 12 }}>
+                                {serverDeletionConfirmed
+                                    ? (isUrdu ? 'اس فون سے باقی ڈیٹا حذف کرنے کے لیے دوبارہ کوشش کریں۔' : 'Retry to finish clearing your data from this phone.')
+                                    : (isUrdu ? 'اکاؤنٹ اور اس کا ڈیٹا مستقل حذف کرنے کے لیے اپنا موجودہ پاس ورڈ درج کریں۔' : 'Enter your current password to permanently delete your account and its data.')}
+                            </Text>
+                            {!serverDeletionConfirmed && (
+                                <TextInput
+                                    style={[styles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text, fontFamily: fonts.medium }]}
+                                    value={deletionPassword}
+                                    onChangeText={setDeletionPassword}
+                                    editable={!deletingAccount}
+                                    secureTextEntry
+                                    autoCapitalize="none"
+                                    placeholder={isUrdu ? 'موجودہ پاس ورڈ' : 'Current password'}
+                                    placeholderTextColor={colors.textPlaceholder}
+                                />
+                            )}
+                            <TouchableOpacity
+                                accessibilityRole="button"
+                                disabled={deletingAccount || (!serverDeletionConfirmed && !deletionPassword)}
+                                onPress={handleDeleteAccount}
+                                style={{ backgroundColor: colors.danger, alignItems: 'center', padding: 14, borderRadius: 10, marginTop: 12, opacity: deletingAccount || (!serverDeletionConfirmed && !deletionPassword) ? 0.55 : 1 }}
+                            >
+                                {deletingAccount ? <ActivityIndicator color="#FFFFFF" /> : (
+                                    <Text style={{ color: '#FFFFFF', fontFamily: fonts.bold }}>
+                                        {serverDeletionConfirmed ? (isUrdu ? 'دوبارہ کوشش کریں' : 'Retry cleanup') : (isUrdu ? 'مستقل حذف کریں' : 'Delete permanently')}
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </KeyboardAvoidingView>
                 </Modal>
 
                 {/* Security & Password Modal */}

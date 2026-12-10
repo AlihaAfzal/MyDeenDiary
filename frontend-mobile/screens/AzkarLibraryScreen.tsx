@@ -523,7 +523,11 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
             <View style={[styles.bodyContainer, { backgroundColor: colors.background }]}>
                 {selectedCategoryKey !== null ? (
                     /* Azkar List Detail View */
-                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                    <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={styles.scrollContent}
+                        stickyHeaderIndices={[1]}
+                    >
                         <View style={styles.categorySubHeader}>
                             <View style={[styles.cardIconCircle, { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
                                 <Ionicons
@@ -550,17 +554,24 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                             const items = azkarCollections[selectedCategoryKey]?.items ?? [];
                             const completed = items.filter(item => (counterState[item.id] || 0) >= item.repeat).length;
                             const progress = items.length ? completed / items.length : 0;
+                            const percentage = Math.round(progress * 100);
                             return (
-                                <View style={styles.recitationProgress}>
+                                <View style={[styles.recitationProgress, { backgroundColor: colors.background }]}>
                                     <View style={styles.recitationProgressHeading}>
                                         <Text style={[styles.recitationProgressText, { color: colors.text, fontFamily: fonts.semiBold }]}>
                                             {isUrdu ? 'مکمل اذکار' : 'Recitation progress'}
                                         </Text>
                                         <Text style={[styles.recitationProgressCount, { color: colors.secondaryText, fontFamily: fonts.medium }]}>
-                                            {completed} / {items.length}
+                                            {completed} / {items.length} · {percentage}%
                                         </Text>
                                     </View>
-                                    <View style={[styles.recitationProgressTrack, { backgroundColor: colors.borderLight }]}>
+                                    <View
+                                        accessible
+                                        accessibilityRole="progressbar"
+                                        accessibilityLabel={isUrdu ? 'مکمل اذکار' : 'Recitation progress'}
+                                        accessibilityValue={{ min: 0, max: 100, now: percentage }}
+                                        style={[styles.recitationProgressTrack, { backgroundColor: colors.borderLight }]}
+                                    >
                                         <View style={[styles.recitationProgressFill, { backgroundColor: colors.primary, width: `${progress * 100}%` }]} />
                                     </View>
                                 </View>
@@ -662,22 +673,23 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                     <TouchableOpacity
                                         style={[
                                             styles.tapCounterBtn,
-                                            { backgroundColor: isDone ? colors.background : colors.primaryLight, borderColor: colors.primary },
+                                            { backgroundColor: colors.background, borderColor: colors.border },
                                         ]}
                                         onPress={() => handleIncrement(item.id, item.repeat)}
                                         accessibilityRole="button"
-                                        accessibilityHint={isDone ? (isUrdu ? 'دوبارہ شروع کریں' : 'Start again') : undefined}
+                                        accessibilityLabel={isDone
+                                            ? (isUrdu ? 'دوبارہ شروع کریں' : 'Start again')
+                                            : (isUrdu ? 'گنتی میں ایک بڑھائیں' : 'Add one recitation')}
+                                        accessibilityValue={{ text: counterProgress }}
                                         activeOpacity={0.75}
                                     >
-                                        <Ionicons
-                                            name={isDone ? 'checkmark-circle-outline' : 'add-circle-outline'}
-                                            size={18}
-                                            color={colors.primary}
-                                        />
-                                        <Text style={[styles.tapCounterText, { color: colors.primary, fontFamily: fonts.semiBold }]}>
-                                            {isDone ? (isUrdu ? 'مکمل' : 'Complete') : (isUrdu ? 'گننے کے لیے دبائیں' : 'Tap to count')} · {counterProgress}
+                                        {isDone && <Ionicons name="checkmark" size={16} color={colors.primary} />}
+                                        <Text style={[styles.tapCounterText, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                            {counterProgress}
                                         </Text>
-                                        {isDone && <Ionicons name="refresh-outline" size={15} color={colors.secondaryText} />}
+                                        <View style={[styles.tapCounterIcon, { backgroundColor: colors.primaryLight }]}>
+                                            <Ionicons name={isDone ? 'refresh-outline' : 'add'} size={18} color={colors.primary} />
+                                        </View>
                                     </TouchableOpacity>
                                 </View>
                             );
@@ -1651,7 +1663,9 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     recitationProgress: {
-        marginBottom: 18,
+        paddingTop: 8,
+        paddingBottom: 12,
+        marginBottom: 6,
         paddingHorizontal: 2,
     },
     recitationProgressHeading: {
@@ -1728,11 +1742,11 @@ const styles = StyleSheet.create({
     },
     recitationMenuLabel: { fontSize: 12.5, flex: 1 },
     tapCounterBtn: {
-        minHeight: 38,
+        minHeight: 44,
         marginTop: 12,
-        paddingVertical: 7,
-        paddingHorizontal: 13,
-        borderRadius: 19,
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+        borderRadius: 10,
         borderWidth: 1,
         flexDirection: 'row',
         alignItems: 'center',
@@ -1740,7 +1754,8 @@ const styles = StyleSheet.create({
         alignSelf: 'flex-end',
         gap: 7,
     },
-    tapCounterText: { fontSize: 13, textAlign: 'center', flexShrink: 1 },
+    tapCounterText: { fontSize: 14, paddingHorizontal: 5, textAlign: 'center', fontVariant: ['tabular-nums'] },
+    tapCounterIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
     // Surah Tab Styles
     translationSwitchCard: {
         padding: 12,

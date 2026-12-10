@@ -50,6 +50,9 @@
 3. **Password Recovery Verification:** The user configured Firebase Authentication with a 12-character maximum password policy. The Firebase reset link flow and 6 to 12 character app rule have been pushed to GitHub. Confirm Render deploys the updated backend, then test reset email delivery, the hosted reset page, reset login, and Settings password change. Existing accounts with passwords longer than 12 characters will need a reset before they can sign in through the app. No Resend key or purchased domain is needed.
 4. **Preview APK Build:** The preview APK from commit `d68c086` finished at https://expo.dev/accounts/alihaafzal/projects/my-deen-diary/builds/018f427a-4196-4a17-8024-42b11b043752, but it predates the Tasbih Urdu text repair. The replacement preview APK from pushed commit `c4dfa13` was submitted at https://expo.dev/accounts/alihaafzal/projects/my-deen-diary/builds/f313710f-c4c1-4c09-9474-dab3c9c29ba4 and was `IN_QUEUE` at the latest check. Use the replacement build after it finishes. The backend latency update is on GitHub for Render deployment.
 
+5. **Account deletion verification:** The app now asks for the current password and waits for the backend to confirm deletion before clearing account-scoped device data, including diary entries and cached prayers. The backend verifies ownership and reports Firebase Authentication deletion failures. Deploy the backend and test successful deletion, wrong password, and request failure with a disposable account on Android.
+6. **Returning-user walkthrough verification:** Verify on Android that a new signup sees the dashboard walkthrough, a returning login skips it, a second signup on the same phone sees its own tour, and manual replay still works.
+
 ## 5. Files & Folders Map (Quick Reference)
 - `frontend-mobile/`: Main Expo mobile app source code
 - `backend-api/`: Backend service hosted on Render

@@ -4,7 +4,7 @@ permalink: /privacy-policy/
 
 # Privacy Policy for My Deen Diary
 
-Last updated: December 6, 2026
+Last updated: December 10, 2026
 
 My Deen Diary is an Islamic companion app for prayer tracking, Quran reading, Azkar, Qaza records, reminders, Qibla direction, and personal reflections. This policy describes the data the current app handles and why.
 
@@ -12,7 +12,7 @@ My Deen Diary is an Islamic companion app for prayer tracking, Quran reading, Az
 
 - **Account and profile:** When you sign up or sign in, the app sends your email address and password to its backend for authentication. The backend uses Firebase Authentication to create and verify accounts. Your name, email address, and account creation date are stored in the backend's Firebase database. The app also keeps your email address and some profile information on your device to maintain your session and show your profile.
 - **Prayer and activity records:** Prayer statuses, daily check-ins, Monthly Log entries, Qaza counts, and some progress or habit information are saved on your device and can be sent to the backend for account syncing. These records are associated with your email address and dates.
-- **Letters to Allah and reflections:** Text you write in Letters to Allah is stored on your device. When you are signed in, the app also sends saved reflection text to the backend, where it is stored with your account and date. A selected mood and other letter details may remain in local storage. Treat these entries as personal data.
+- **Letters to Allah and reflections:** Letters are stored on your device. When you are signed in, the app also syncs saved letter text, titles, selected moods, and sticker layouts with your account. A failed upload remains on your device until it can be retried.
 - **Profile photo:** If you choose a photo, the app asks for access to your device's photo library and stores a reference to the selected image on your device. The current backend does not upload profile photos.
 
 ## Location and device permissions
@@ -31,7 +31,7 @@ The app stores some information locally using device storage. Its backend is hos
 
 ## Retention and deletion
 
-Local information remains on your device until you remove it in the app, clear app data, uninstall the app, or delete your account, depending on the data type. Synced account records remain in the backend until they are deleted through the app's account deletion flow. That flow requests deletion of the Firebase Authentication account and the backend's profile, Qaza, legacy verification code, and daily tracking records. It also clears several account records stored on the device.
+Local information remains on your device until you remove it in the app, clear app data, uninstall the app, or delete your account, depending on the data type. The in-app deletion flow removes the Firebase Authentication account and the backend's profile, Qaza, legacy verification codes, daily tracking records, and synced letters. It also clears account data stored by the app on that device. Copies you exported or shared can be removed separately from those destinations.
 
 Deleting an individual Letter to Allah removes it from the device and requests deletion of its synced reflection text from the backend. If the device is offline or that request fails, the app keeps the deletion pending and retries when you next open Letters to Allah. The current code does not define an automatic retention period for other synced records.
 
@@ -41,4 +41,4 @@ You can choose a manual city instead of using location access, deny or disable n
 
 ## Contact and changes
 
-For privacy questions or help with data deletion, contact mydeendiary.app@gmail.com. We may update this policy if the app's data practices change. The date at the top shows when this draft was last updated.
+For privacy questions, contact mydeendiary.app@gmail.com. You can also [request account deletion outside the app](../delete-account/). We may update this policy if the app's data practices change.

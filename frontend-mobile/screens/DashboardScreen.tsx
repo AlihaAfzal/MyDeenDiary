@@ -19,7 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, fetchAccount } from './config';
 import {
     getLocalDateStr,
     getEmailKey,
@@ -157,23 +157,43 @@ export default function DashboardScreen({ navigation, route }: any) {
     const [walkthroughVisible, setWalkthroughVisible] = useState(false);
     const walkthroughActive = useRef(false);
     const shouldLaunchWalkthrough = route?.params?.startWalkthrough === true;
+    const signupWalkthroughEmail = route?.params?.signupWalkthroughEmail;
 
     useFocusEffect(useCallback(() => {
-        if (!shouldLaunchWalkthrough || walkthroughActive.current) return;
+        if ((!shouldLaunchWalkthrough && !signupWalkthroughEmail) || walkthroughActive.current) return;
 
         walkthroughActive.current = true;
-        let opened = false;
-        const timer = setTimeout(() => {
-            opened = true;
-            setWalkthroughVisible(true);
-            navigation.setParams({ startWalkthrough: undefined });
+        let active = true;
+        const timer = setTimeout(async () => {
+            try {
+                if (signupWalkthroughEmail && !shouldLaunchWalkthrough) {
+                    const email = await AsyncStorage.getItem('userEmail');
+                    const key = `hasSeenAppWalkthrough_${signupWalkthroughEmail}`;
+                    if (!active) return;
+                    if (email !== signupWalkthroughEmail || await AsyncStorage.getItem(key) === 'true') {
+                        if (active) navigation.setParams({ signupWalkthroughEmail: undefined });
+                        return;
+                    }
+                    if (!active) return;
+                    await AsyncStorage.setItem(key, 'true');
+                }
+                if (active) {
+                    setWalkthroughVisible(true);
+                    navigation.setParams({ startWalkthrough: undefined, signupWalkthroughEmail: undefined });
+                }
+            } catch {
+                if (active) navigation.setParams({ signupWalkthroughEmail: undefined });
+            } finally {
+                if (active) walkthroughActive.current = false;
+            }
         }, 150);
 
         return () => {
+            active = false;
             clearTimeout(timer);
-            if (!opened) walkthroughActive.current = false;
+            walkthroughActive.current = false;
         };
-    }, [navigation, shouldLaunchWalkthrough]));
+    }, [navigation, shouldLaunchWalkthrough, signupWalkthroughEmail]));
     const dashboardScrollRef = useRef<any>(null);
     const heroTargetRef = useRef<any>(null);
     const prayersTargetRef = useRef<any>(null);
@@ -312,7 +332,7 @@ export default function DashboardScreen({ navigation, route }: any) {
             }
             if (email) {
                 try {
-                    const response = await fetch(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}?month_str=${monthStr}`);
+                    const response = await fetchAccount(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}?month_str=${monthStr}`);
                     if (response.ok) {
                         savedMatrix = { ...(await response.json()).matrix, ...savedMatrix };
                         await AsyncStorage.setItem(matrixKey, JSON.stringify(savedMatrix));
@@ -380,9 +400,10 @@ export default function DashboardScreen({ navigation, route }: any) {
     const loadUserData = useCallback(async () => {
         const email = await AsyncStorage.getItem('userEmail');
         const emailKey = getEmailKey(email);
-        const todayPrayers = await loadTodayPrayers(email);
+        const [todayPrayers, todayAzkar] = await Promise.all([loadTodayPrayers(email), loadTodayAzkar(email)]);
         latestPrayersRef.current = todayPrayers;
         setPrayers(todayPrayers);
+        setAzkar(todayAzkar);
         setPrayersReady(true);
         const cachedName = await AsyncStorage.getItem('userName');
 
@@ -403,7 +424,7 @@ export default function DashboardScreen({ navigation, route }: any) {
             setBestStreak(savedBest ? parseInt(savedBest, 10) : 0);
 
             try {
-                const res = await fetch(`${API_BASE_URL}/profile/${email}`);
+                const res = await fetchAccount(`${API_BASE_URL}/profile/${encodeURIComponent(email)}`);
                 const data = await res.json();
                 if (res.ok && data.data?.name) {
                     setUserName(data.data.name);
@@ -435,10 +456,6 @@ export default function DashboardScreen({ navigation, route }: any) {
         } else {
             setCustomHabits([]);
         }
-
-        // Load today's azkar from local storage (strictly isolated per account)
-        const todayAzkar = await loadTodayAzkar(email);
-        setAzkar(todayAzkar);
 
         // Dynamically fetch unread notification count
         const unread = await getUnreadNotificationCount(email || undefined);
@@ -475,7 +492,7 @@ export default function DashboardScreen({ navigation, route }: any) {
         if (email) {
             try {
                 const todayStr = getLocalDateStr();
-                const cloudRes = await fetch(`${API_BASE_URL}/today-progress/${email}/${todayStr}`);
+                const cloudRes = await fetchAccount(`${API_BASE_URL}/today-progress/${encodeURIComponent(email)}/${todayStr}`);
                 if (cloudRes.ok) {
                     const cloudData = await cloudRes.json();
                     if (cloudData?.data) {
@@ -713,7 +730,7 @@ export default function DashboardScreen({ navigation, route }: any) {
 
         if (userEmail) {
             try {
-                await fetch(`${API_BASE_URL}/save-progress`, {
+                await fetchAccount(`${API_BASE_URL}/save-progress`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1076,6 +1093,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                                     <TouchableOpacity
                                         style={styles.azkarCheckboxTouch}
                                         onPress={() => toggleAzkar('morning')}
+                                        disabled={!prayersReady}
                                         activeOpacity={0.7}
                                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                     >
@@ -1143,6 +1161,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                                     <TouchableOpacity
                                         style={styles.azkarCheckboxTouch}
                                         onPress={() => toggleAzkar('evening')}
+                                        disabled={!prayersReady}
                                         activeOpacity={0.7}
                                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                     >

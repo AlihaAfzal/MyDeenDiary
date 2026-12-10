@@ -505,7 +505,7 @@ if (!azkarCollections.sleep.items.some((item) => item.id === 'sl_core_sleep_dua'
 
 const morningUpdates: Record<string, Partial<AzkarItem>> = {
     m_kursi: { arabic: "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ. اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ، لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ، لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ، مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ، يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ، وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ، وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ، وَلَا يَئُودُهُ حِفْظُهُمَا، وَهُوَ الْعَلِيُّ الْعَظِيمُ.", repeat: 1, reference: "Surah Al-Baqarah (2:255)" },
-    m_muawwidhat: { arabic: "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ. قُلْ هُوَ اللَّهُ أَحَدٌ، اللَّهُ الصَّمَدُ، لَمْ يَلِدْ وَلَمْ يُولَدْ، وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ.\n\nبِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ. قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، مِنْ شَرِّ مَا خَلَقَ، وَمِنْ شَرِّ غَاسِقٍ إِذَا وَقَبَ، وَمِنْ شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ، وَمِنْ شَرِّ حَاسِدٍ إِذَا حَسَدَ.\n\nبِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ. قُلْ أَعُوذُ بِرَبِّ النَّاسِ، مَلِكِ النَّاسِ، إِلَهِ النَّاسِ، مِنْ شَرِّ الْوَسْوَاسِ الْخَنَّاسِ، الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ، مِنَ الْجِنَّةِ وَالنَّاسِ.", repeat: 3, reference: "Sunan Abi Dawud and Jami` at-Tirmidhi" },
+    m_muawwidhat: { repeat: 3, reference: "Sunan Abi Dawud and Jami` at-Tirmidhi" },
     m_sayyidul_istighfar: { repeat: 1, reference: "Sahih al-Bukhari (6306)" },
     m_ya_hayyu: { arabic: "يَا حَيُّ يَا قَيُّومُ، بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ", repeat: 1, reference: "Sunan an-Nasa'i and Al-Hakim" },
     m_raditu: { repeat: 3, reference: "Sunan Abi Dawud and Jami` at-Tirmidhi" },
@@ -520,7 +520,6 @@ const morningUpdates: Record<string, Partial<AzkarItem>> = {
     m_bika_asbahna: { arabic: "اللَّهُمَّ بِكَ أَصْبَحْنَا وَبِكَ أَمْسَيْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ.", transliteration: "Allahumma bika asbahna wa bika amsayna, wa bika nahya wa bika namut, wa ilaykan-nushur.", english: "O Allah, by You we enter the morning and evening, by You we live and die, and to You is the resurrection.", repeat: 1, reference: "Jami` at-Tirmidhi" },
     m_health: { arabic: "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ.", transliteration: "Allahumma afini fi badani, Allahumma afini fi sam'i, Allahumma afini fi basari, la ilaha illa ant.", english: "O Allah, grant health to my body, hearing, and sight. There is no deity except You.", repeat: 3, reference: "Sunan Abi Dawud" },
     m_hasbi: { arabic: "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ، عَلَيْهِ تَوَكَّلْتُ، وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.", transliteration: "Hasbiyallahu la ilaha illa Huwa, alayhi tawakkaltu, wa Huwa Rabbul-Arshil-Azeem.", english: "Allah is sufficient for me. There is no deity except Him. Upon Him I rely, and He is Lord of the Mighty Throne.", repeat: 7, reference: "Sunan Abi Dawud" },
-    m_subhanallah_100: { arabic: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.", transliteration: "Subhanallahi wa bihamdih.", english: "Glory is to Allah and praise is His.", repeat: 100, reference: "Sahih Muslim" },
     m_lailaha_100: { arabic: "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", transliteration: "La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamd, wa Huwa ala kulli shay'in qadir.", english: "There is no deity except Allah alone, without partner. To Him belongs sovereignty and praise, and He is over all things capable.", repeat: 100, reference: "Sahih al-Bukhari and Sahih Muslim" },
     m_tasbih_100: { arabic: "سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَاللَّهُ أَكْبَرُ.", transliteration: "Subhanallah, walhamdulillah, wallahu akbar.", english: "Glory is to Allah, praise is for Allah, and Allah is the Greatest.", repeat: 100, reference: "Sahih Muslim" },
     m_istighfar_100: { arabic: "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ.", transliteration: "Astaghfirullaha wa atubu ilayh.", english: "I seek Allah's forgiveness and repent to Him.", repeat: 100, reference: "Sahih Muslim" }
@@ -538,7 +537,6 @@ const morningUrdu: Record<string, string> = {
     m_bika_asbahna: "اے اللہ! تیرے ہی ذریعے ہم صبح کرتے ہیں، تیرے ہی ذریعے شام کرتے ہیں، تیرے ہی ذریعے جیتے اور مرتے ہیں، اور تیری طرف اٹھنا ہے۔",
     m_health: "اے اللہ! میرے جسم، سماعت اور بصارت کو عافیت دے، تیرے سوا کوئی معبود نہیں۔",
     m_hasbi: "میرے لیے اللہ کافی ہے، اس کے سوا کوئی معبود نہیں۔ میں اسی پر بھروسہ کرتا ہوں اور وہ عرش عظیم کا رب ہے۔",
-    m_subhanallah_100: "اللہ پاک ہے اور اسی کے لیے حمد ہے۔",
     m_lailaha_100: "اللہ کے سوا کوئی معبود نہیں، وہ اکیلا ہے، اس کا کوئی شریک نہیں، بادشاہی اور حمد اسی کے لیے ہے۔",
     m_tasbih_100: "اللہ پاک ہے، تمام حمد اللہ کے لیے ہے اور اللہ سب سے بڑا ہے۔",
     m_istighfar_100: "میں اللہ سے بخشش مانگتا ہوں اور اسی کی طرف توبہ کرتا ہوں۔"
@@ -554,7 +552,6 @@ const morningAdditions: AzkarItem[] = [
     { id: 'm_bika_asbahna', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
     { id: 'm_health', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
     { id: 'm_hasbi', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
-    { id: 'm_subhanallah_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
     { id: 'm_lailaha_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
     { id: 'm_tasbih_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' },
     { id: 'm_istighfar_100', arabic: '', transliteration: '', english: '', urdu: '', repeat: 1, reference: '' }

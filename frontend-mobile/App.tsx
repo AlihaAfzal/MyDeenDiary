@@ -55,6 +55,8 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ArabicProvider } from './context/ArabicContext';
 import { WalkthroughProvider } from './context/WalkthroughContext';
+import { onAccountSessionExpired } from './services/api';
+import { clearSessionOnSignOut } from './services/trackingService';
 import {
     requestNotificationPermissions,
     registerNotificationReceivedListener,
@@ -245,6 +247,12 @@ function RootNavigator() {
 }
 
 export default function App() {
+    useEffect(() => onAccountSessionExpired(() => {
+        void clearSessionOnSignOut().finally(() => {
+            if (navigationRef.isReady()) navigationRef.resetRoot({ index: 0, routes: [{ name: 'Login' }] });
+        }).catch(() => {});
+    }), []);
+
     const [fontsLoaded] = useFonts({
         PlusJakartaSans_400Regular,
         PlusJakartaSans_500Medium,

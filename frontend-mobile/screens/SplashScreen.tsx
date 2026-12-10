@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Image, TouchableWithoutFeedback } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { hasAccountSession } from '../services/api';
+import { clearSessionOnSignOut } from '../services/trackingService';
 import { FONTS } from '../constants/theme';
 
 export default function SplashScreen({ navigation }: any) {
@@ -11,7 +13,12 @@ export default function SplashScreen({ navigation }: any) {
             const hasCompleted = await AsyncStorage.getItem('hasCompletedOnboarding');
 
             if (savedEmail && savedEmail.trim() !== '') {
-                navigation.replace('MainHub');
+                if (await hasAccountSession(savedEmail)) {
+                    navigation.replace('MainHub');
+                } else {
+                    await clearSessionOnSignOut();
+                    navigation.replace('Login');
+                }
                 return;
             }
 

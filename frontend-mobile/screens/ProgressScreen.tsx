@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle, G } from 'react-native-svg';
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, fetchAccount } from './config';
 import WalkthroughModal from '../components/WalkthroughModal';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -167,7 +167,7 @@ export default function ProgressScreen({ navigation }: any) {
                 }
 
                 try {
-                    const res = await fetch(`${API_BASE_URL}/monthly-matrix/${email}`);
+                    const res = await fetchAccount(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}`);
                     const data = await res.json();
                     if (res.ok && data.matrix) {
                         setMatrixLogs((prev) => ({ ...prev, ...data.matrix }));

@@ -21,8 +21,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as MediaLibrary from 'expo-media-library';
+import { Directory, File, Paths } from 'expo-file-system';
 import { captureRef } from 'react-native-view-shot';
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, fetchAccount } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
@@ -145,7 +146,7 @@ export default function MonthlyScreen({ navigation }: any) {
         setLoading(loadedMatrixKey.current !== specificKey);
 
         const remoteMatrix = email
-            ? fetch(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}?month_str=${selectedMonthStr}`, { signal })
+            ? fetchAccount(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(email)}?month_str=${selectedMonthStr}`, { signal })
                   .then(async response => response.ok ? (await response.json()).matrix : null)
                   .catch(() => null)
             : Promise.resolve(null);
@@ -370,7 +371,7 @@ export default function MonthlyScreen({ navigation }: any) {
         if (!email) return;
 
         try {
-            await fetch(`${API_BASE_URL}/save-progress`, {
+            await fetchAccount(`${API_BASE_URL}/save-progress`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -713,8 +714,16 @@ export default function MonthlyScreen({ navigation }: any) {
             }
 
             if (await Sharing.isAvailableAsync()) {
-                await Sharing.shareAsync(uri, {
-                    UTI: '.pdf',
+                const signupName = await AsyncStorage.getItem(`signupName_${userEmail.trim().toLowerCase()}`);
+                const safeName = Array.from((signupName || userName).replace(/[^\p{L}\p{N}\p{M} ._-]+/gu, ' ').trim())
+                    .slice(0, 60).join('').replace(/[. ]+$/, '') || 'Servant of Allah';
+                const month = new Date(selectedYear, selectedMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                const directory = new Directory(Paths.cache, `monthly-prayer-log-${Date.now()}`);
+                directory.create();
+                const pdf = new File(directory, `Monthly Prayer Log ${month} ${safeName}.pdf`);
+                await new File(uri).move(pdf);
+                await Sharing.shareAsync(pdf.uri, {
+                    UTI: 'com.adobe.pdf',
                     mimeType: 'application/pdf',
                     dialogTitle: `Share or Save Monthly Summary (${months[selectedMonth]} ${selectedYear})`,
                 });
@@ -795,7 +804,7 @@ export default function MonthlyScreen({ navigation }: any) {
             }
 
             if (perm.status === 'granted') {
-                await MediaLibrary.saveToLibraryAsync(imageUri);
+                await MediaLibrary.Asset.create(imageUri);
                 Alert.alert(
                     isUrdu ? 'کامیابی' : 'Saved to Gallery',
                     isUrdu

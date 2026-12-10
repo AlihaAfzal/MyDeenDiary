@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getEmailKey, getLocalDateStr } from './trackingService';
-import { API_BASE_URL } from '../screens/config';
+import { API_BASE_URL, fetchAccount } from '../screens/config';
 
 export type QazaPrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' | 'witr';
 
@@ -86,7 +86,7 @@ export async function getAccountCreationDate(email?: string | null): Promise<str
 
         if (emailKey !== 'guest') {
             try {
-                const response = await fetch(`${API_BASE_URL}/profile/${encodeURIComponent(emailKey)}`);
+                const response = await fetchAccount(`${API_BASE_URL}/profile/${encodeURIComponent(emailKey)}`);
                 if (response.ok) {
                     const created = (await response.json()).data?.created_at;
                     if (typeof created === 'string' && /^\d{4}-\d{2}-\d{2}/.test(created)) {
@@ -196,7 +196,7 @@ export async function loadRawQazaRecords(email?: string | null): Promise<{
         } else if (emailKey !== 'guest') {
             // Restore date and prayer identities before calculating totals after reinstall.
             try {
-                const response = await fetch(`${API_BASE_URL}/qaza/${encodeURIComponent(emailKey)}`);
+                const response = await fetchAccount(`${API_BASE_URL}/qaza/${encodeURIComponent(emailKey)}`);
                 if (response.ok) {
                     const remote = (await response.json()).data?.app_missed_dates;
                     if (remote && typeof remote === 'object' && !Array.isArray(remote)) {
@@ -735,7 +735,7 @@ async function syncLegacyQazaCounts(stats: QazaCalculationsResult, emailKey: str
                 ...(savedDates ? { app_missed_dates: JSON.parse(savedDates) } : {}),
             };
             qazaCloudSaveQueue = qazaCloudSaveQueue.then(async () => {
-                await fetch(`${API_BASE_URL}/qaza/save`, {
+                await fetchAccount(`${API_BASE_URL}/qaza/save`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload),

@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL, fetchWithTimeout, NETWORK_ERROR_MESSAGE } from './config';
+import { API_BASE_URL, fetchAccount, fetchWithTimeout, IncompleteAccountSessionError, storeAccountSession } from './config';
 import { FONTS, COLORS } from '../constants/theme';
 import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { clearSessionOnSignOut } from '../services/trackingService';
@@ -28,10 +28,14 @@ export default function LoginScreen({ navigation }: any) {
 
     const cacheProfile = async (cleanEmail: string) => {
         try {
-            const profRes = await fetchWithTimeout(`${API_BASE_URL}/profile/${cleanEmail}`, {}, 4000);
+            const profRes = await fetchAccount(`${API_BASE_URL}/profile/${encodeURIComponent(cleanEmail)}`, {}, 4000);
             const profData = await profRes.json();
             if (profRes.ok && profData.data?.name) {
-                await AsyncStorage.setItem('userName', profData.data.name);
+                if (await AsyncStorage.getItem('userEmail') !== cleanEmail) return;
+                await AsyncStorage.multiSet([
+                    ['userName', profData.data.name],
+                    [`signupName_${cleanEmail.toLowerCase()}`, profData.data.signup_name || profData.data.name],
+                ]);
             }
             const existingSignup = await AsyncStorage.getItem(`userCreatedAt_${cleanEmail}`);
             if (!existingSignup) {
@@ -72,33 +76,41 @@ export default function LoginScreen({ navigation }: any) {
         setLoading(true);
         setErrorMessage('');
 
+        let reachedServer = false;
         try {
             const response = await fetchWithTimeout(`${API_BASE_URL}/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
             });
+            reachedServer = true;
 
-            const data = await response.json();
+            const data = await response.json().catch(() => null);
 
             if (response.ok) {
                 const previousEmail = await AsyncStorage.getItem('userEmail');
-                if (previousEmail && previousEmail.trim().toLowerCase() !== cleanEmail) {
+                if (previousEmail && previousEmail.trim().toLowerCase() !== cleanEmail.toLowerCase()) {
                     await clearSessionOnSignOut();
                 }
 
+                await storeAccountSession(cleanEmail, data);
                 await AsyncStorage.setItem('userEmail', cleanEmail);
 
                 await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
                 await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'true');
-                navigation.replace('MainHub');
+                navigation.reset({ index: 0, routes: [{ name: 'MainHub' }] });
                 void cacheProfile(cleanEmail);
             } else {
-                setErrorMessage(data.detail || 'Login failed. Please verify credentials.');
+                setErrorMessage(typeof data?.detail === 'string' ? data.detail : 'The sign-in server is unavailable. Please try again.');
             }
         } catch (error) {
-            setErrorMessage(NETWORK_ERROR_MESSAGE);
-            Alert.alert('Connection Error', NETWORK_ERROR_MESSAGE);
+            const message = error instanceof IncompleteAccountSessionError
+                ? error.message
+                : reachedServer
+                    ? 'Could not save your sign-in session on this phone. Please try again.'
+                    : 'Could not reach the sign-in server. Please try again.';
+            setErrorMessage(message);
+            Alert.alert('Sign-in error', message);
         } finally {
             setLoading(false);
         }

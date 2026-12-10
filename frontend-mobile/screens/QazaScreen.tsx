@@ -20,7 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle, G } from 'react-native-svg';
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, fetchAccount } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
@@ -234,7 +234,7 @@ export default function QazaScreen({ navigation }: any) {
 
             if (savedEmail) {
                 try {
-                    const mRes = await fetch(`${API_BASE_URL}/monthly-matrix/${savedEmail}`);
+                    const mRes = await fetchAccount(`${API_BASE_URL}/monthly-matrix/${encodeURIComponent(savedEmail)}`);
                     const mData = await mRes.json();
                     if (mRes.ok && mData.matrix) {
                         setMatrixLogs((prev) => ({ ...prev, ...mData.matrix }));
@@ -285,7 +285,7 @@ export default function QazaScreen({ navigation }: any) {
                 isha: stateToSync.isha.remaining,
                 witr: stateToSync.witr.remaining,
             };
-            await fetch(`${API_BASE_URL}/qaza/save`, {
+            await fetchAccount(`${API_BASE_URL}/qaza/save`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
@@ -762,7 +762,7 @@ export default function QazaScreen({ navigation }: any) {
 
         // Optional non-blocking cloud update for monthly progress
         if (userEmail) {
-            fetch(`${API_BASE_URL}/save-progress`, {
+            fetchAccount(`${API_BASE_URL}/save-progress`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -801,7 +801,7 @@ export default function QazaScreen({ navigation }: any) {
                 witr: counts.witr.remaining,
             };
 
-            const response = await fetch(`${API_BASE_URL}/qaza/save`, {
+            const response = await fetchAccount(`${API_BASE_URL}/qaza/save`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),

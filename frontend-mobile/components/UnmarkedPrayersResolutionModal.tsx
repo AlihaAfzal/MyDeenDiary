@@ -25,7 +25,7 @@ import {
     getExemptDaysEnabled,
     QazaPrayerKey,
 } from '../services/qazaService';
-import { API_BASE_URL } from '../screens/config';
+import { API_BASE_URL, fetchAccount } from '../screens/config';
 
 export interface UnmarkedPrayerItem {
     key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
@@ -237,7 +237,7 @@ export default function UnmarkedPrayersResolutionModal({
             try {
                 const token = await AsyncStorage.getItem('userToken');
                 if (getEmailKey(userEmail) !== 'guest' && Object.keys(apiUpdates).length > 0) {
-                    fetch(`${API_BASE_URL}/save-progress`, {
+                    fetchAccount(`${API_BASE_URL}/save-progress`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',

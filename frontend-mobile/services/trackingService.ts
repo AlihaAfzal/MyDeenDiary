@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL } from './api';
+import { API_BASE_URL, clearAccountSession, fetchAccount } from './api';
 
 export interface DailyPrayers {
     [key: string]: boolean;
@@ -94,7 +94,7 @@ export async function savePrayerPromptProgress(
     await saveDatedPrayerProgress(dateStr, { [prayerKey]: isPrayed }, email);
 
     if (email) {
-        void fetch(`${API_BASE_URL}/save-progress`, {
+        void fetchAccount(`${API_BASE_URL}/save-progress`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -115,9 +115,9 @@ export const getCustomHabitsStorageKey = (email?: string | null): string => {
  * Clean up volatile session state and generic device caches when a user signs out
  * or when preparing for a brand new user session.
  */
-export async function clearSessionOnSignOut(): Promise<void> {
+function sessionStorageKeys(): string[] {
     const todayStr = getLocalDateStr();
-    const keysToRemove = [
+    return [
         'userEmail',
         'userName',
         'userToken',
@@ -136,7 +136,45 @@ export async function clearSessionOnSignOut(): Promise<void> {
         'shouldShowWalkthrough',
         'hasCompletedOnboarding',
     ];
-    await AsyncStorage.multiRemove(keysToRemove).catch(() => {});
+}
+
+export async function clearSessionOnSignOut(): Promise<void> {
+    await clearAccountSession();
+    await AsyncStorage.multiRemove(sessionStorageKeys()).catch(() => {});
+}
+
+export async function clearDeletedAccountData(email: string): Promise<void> {
+    const accounts = [...new Set([email.trim(), getEmailKey(email)])];
+    const scopedPrefixes = [
+        'userAuthToken', 'userProfilePic', 'userStreak', 'userBestStreak', 'lastStreakDate',
+        'userCreatedAt', 'signupName', 'userNotifications', 'userCustomHabits', 'userCustomDuas', 'prayerAlertModes',
+        'userQazaCounts', 'userQazaHistory', 'userQazaResolvedDates', 'userHistoricalQaza',
+        'userAppMissedQazaDates', 'userCoveredQaza', 'userExemptDates', 'enableExemptDays',
+        'userAutoWitrMissed', 'userReflections', 'pendingReflectionDeletes',
+        'userTasbeehHistory', 'userTasbeehRecentZikr', 'userTasbeehState',
+        'userMonthlyMatrix', 'lastReviewedUnmarkedDate',
+        'hasCompletedOnboarding', 'hasSeenAppWalkthrough',
+        ...[
+            'home', 'quran', 'qaza', 'monthly', 'surah_reader', 'progress', 'azkar',
+            'azkar_category', 'letters', 'qibla', 'tasbeeh',
+            'azkar_category_morning', 'azkar_category_evening', 'azkar_category_after_salah',
+            'azkar_category_sleep', 'azkar_category_everyday_duas', 'azkar_category_hardship_anxiety',
+        ].map(visit => `hasSeenSpotlight_${visit}`),
+    ];
+    const keys = await AsyncStorage.getAllKeys();
+    const accountKeys = keys.filter(key => accounts.some(account => {
+        if (scopedPrefixes.some(prefix => key === `${prefix}_${account}`)) return true;
+        const monthPrefix = `userMonthlyMatrix_${account}_`;
+        if (key.startsWith(monthPrefix) && /^\d{4}_\d{2}$/.test(key.slice(monthPrefix.length))) return true;
+        return ['todayPrayers', 'todayAzkar'].some(prefix => {
+            const datedPrefix = `${prefix}_${account}_`;
+            return key.startsWith(datedPrefix) && /^\d{4}-\d{2}-\d{2}$/.test(key.slice(datedPrefix.length));
+        });
+    }));
+    await clearAccountSession();
+    await AsyncStorage.multiRemove([...new Set([
+        ...sessionStorageKeys(), ...accountKeys, 'userCreatedAt', 'userProfilePic', 'user_notifications_list',
+    ])]);
 }
 
 /**
@@ -347,7 +385,7 @@ export async function savePrayerCheck(
                 customPayload[h.id] = h.checked;
             });
 
-            fetch(`${API_BASE_URL}/save-progress`, {
+            fetchAccount(`${API_BASE_URL}/save-progress`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -418,7 +456,7 @@ export async function saveAzkarCheck(
     // 4. Cloud background sync
     if (email) {
         try {
-            fetch(`${API_BASE_URL}/save-progress`, {
+            fetchAccount(`${API_BASE_URL}/save-progress`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -459,7 +497,7 @@ export async function saveCustomHabitCheck(
     // Cloud sync
     if (email) {
         try {
-            fetch(`${API_BASE_URL}/save-progress`, {
+            fetchAccount(`${API_BASE_URL}/save-progress`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

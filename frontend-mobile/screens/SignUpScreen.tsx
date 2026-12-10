@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL, fetchWithTimeout, NETWORK_ERROR_MESSAGE } from './config';
+import { API_BASE_URL, fetchWithTimeout, NETWORK_ERROR_MESSAGE, storeAccountSession } from './config';
 import { FONTS, COLORS } from '../constants/theme';
 import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { clearSessionOnSignOut } from '../services/trackingService';
@@ -87,24 +87,25 @@ export default function SignUpScreen({ navigation }: any) {
             }
 
             if (response.ok) {
-                // Older backend deployments still need a separate profile update.
-                if (!data.nameSaved) {
-                    try {
-                        await fetchWithTimeout(`${API_BASE_URL}/profile/update`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ name: cleanName, email: cleanEmail }),
-                        }, 4000);
-                    } catch {
-                        // Local name remains available when the profile service is slow.
-                    }
+                // Sign in to obtain Firebase credentials before requesting private account data.
+                try {
+                    const signIn = await fetchWithTimeout(API_BASE_URL + '/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
+                    });
+                    if (!signIn.ok) throw new Error('Sign-in failed');
+                    await clearSessionOnSignOut();
+                    await storeAccountSession(cleanEmail, await signIn.json());
+                } catch {
+                    Alert.alert('Account created', 'Please sign in to continue.');
+                    navigation.replace('Login');
+                    return;
                 }
-
-                // Clean out any stale generic device data before initializing fresh account state
-                await clearSessionOnSignOut();
 
                 await AsyncStorage.setItem('userEmail', cleanEmail);
                 await AsyncStorage.setItem('userName', cleanName);
+                await AsyncStorage.setItem(`signupName_${cleanEmail.toLowerCase()}`, cleanName);
                 const signupDateStr = new Date().toISOString().split('T')[0];
                 await AsyncStorage.setItem('userCreatedAt', signupDateStr);
                 await AsyncStorage.setItem(`userCreatedAt_${cleanEmail}`, signupDateStr);
@@ -123,7 +124,10 @@ export default function SignUpScreen({ navigation }: any) {
                 await AsyncStorage.setItem('hasCompletedOnboarding', 'true');
                 await AsyncStorage.setItem(`hasCompletedOnboarding_${cleanEmail}`, 'true');
 
-                navigation.replace('MainHub', { screen: 'Tracker', params: { startWalkthrough: true } });
+                navigation.reset({ index: 0, routes: [{
+                    name: 'MainHub',
+                    params: { screen: 'Tracker', params: { signupWalkthroughEmail: cleanEmail } },
+                }] });
             } else {
                 const errorMsg = data.detail || 'This email is not authorized or already exists. Please verify your email or sign in directly.';
                 setErrorMessage(errorMsg);
