@@ -382,7 +382,7 @@ export default function TasbeehScreen({ navigation }: any) {
                 } catch {}
             }
             persistTasbeehState(next, target, currentZikr, completedRounds + 1);
-            setCelebrationVisible(true);
+            setTimeout(() => setCelebrationVisible(true), 2200);
             return;
         }
 
@@ -636,11 +636,11 @@ export default function TasbeehScreen({ navigation }: any) {
                                 width: DIAL_SIZE,
                                 height: DIAL_SIZE,
                                 borderRadius: DIAL_SIZE / 2,
-                                shadowColor: colors.primary,
+                                shadowColor: isTargetReached ? '#DFB15B' : colors.primary,
                                 shadowOffset: { width: 0, height: 6 },
-                                shadowOpacity: isDark ? 0.18 : 0.08,
-                                shadowRadius: 12,
-                                elevation: 3,
+                                shadowOpacity: isTargetReached ? 0.28 : isDark ? 0.2 : 0.12,
+                                shadowRadius: isTargetReached ? 16 : 12,
+                                elevation: isTargetReached ? 6 : 4,
                             },
                         ]}
                         ref={counterTargetRef}
@@ -656,24 +656,42 @@ export default function TasbeehScreen({ navigation }: any) {
                                 r={RADIUS}
                                 stroke={colors.borderLight}
                                 strokeWidth={STROKE_WIDTH}
-                                fill={colors.surface}
+                                fill={isTargetReached ? (isDark ? '#2A2416' : '#FFFDF5') : (isDark ? colors.surface : '#F9FCF9')}
                             />
 
                             {/* Dynamic Animated Progress Stroke */}
                             {target !== null && (
-                                <Circle
-                                    cx={DIAL_SIZE / 2}
-                                    cy={DIAL_SIZE / 2}
-                                    r={RADIUS}
-                                    stroke={isTargetReached ? '#DFB15B' : colors.primary}
-                                    strokeWidth={STROKE_WIDTH}
-                                    strokeDasharray={`${CIRCUMFERENCE}`}
-                                    strokeDashoffset={`${strokeDashoffset}`}
-                                    strokeLinecap="round"
-                                    fill="none"
-                                    rotation="-90"
-                                    origin={`${DIAL_SIZE / 2}, ${DIAL_SIZE / 2}`}
-                                />
+                                <>
+                                    <Circle
+                                        cx={DIAL_SIZE / 2}
+                                        cy={DIAL_SIZE / 2}
+                                        r={RADIUS}
+                                        stroke={isTargetReached ? '#DFB15B' : colors.primary}
+                                        strokeWidth={STROKE_WIDTH}
+                                        strokeDasharray={`${CIRCUMFERENCE}`}
+                                        strokeDashoffset={`${strokeDashoffset}`}
+                                        strokeLinecap="round"
+                                        fill="none"
+                                        rotation="-90"
+                                        origin={`${DIAL_SIZE / 2}, ${DIAL_SIZE / 2}`}
+                                    />
+                                    {(() => {
+                                        const progressRatio = target > 0 ? Math.min(1, count / target) : 0;
+                                        const angle = -Math.PI / 2 + progressRatio * 2 * Math.PI;
+                                        const beadX = DIAL_SIZE / 2 + RADIUS * Math.cos(angle);
+                                        const beadY = DIAL_SIZE / 2 + RADIUS * Math.sin(angle);
+                                        return (
+                                            <Circle
+                                                cx={beadX}
+                                                cy={beadY}
+                                                r={7}
+                                                fill="#DFB15B"
+                                                stroke="#FFFFFF"
+                                                strokeWidth={2}
+                                            />
+                                        );
+                                    })()}
+                                </>
                             )}
                         </Svg>
 
@@ -1150,10 +1168,6 @@ export default function TasbeehScreen({ navigation }: any) {
             <Modal visible={celebrationVisible} transparent={true} animationType="fade" onRequestClose={() => setCelebrationVisible(false)}>
                 <View style={styles.modalBackdrop}>
                     <View style={[styles.celebrationCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
-                        <View style={[styles.celebrationIconWrap, { backgroundColor: colors.primaryLight }]}>
-                            <Ionicons name="checkmark-done" size={44} color={colors.primary} />
-                        </View>
-
                         <Text style={[styles.celebrationMainTitle, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 22, lineHeight: 30 }]}>
                             {t('completedCelebration')}
                         </Text>
