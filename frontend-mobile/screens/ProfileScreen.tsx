@@ -1375,7 +1375,6 @@ export default function ProfileScreen({ navigation }: any) {
                                                             : (isUrdu ? `بند (${time})` : `Off (${time})`)}
                                                 </Text>
                                             </View>
-                                            <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
                                         </TouchableOpacity>
                                         <Switch
                                             value={enabled}
@@ -1385,6 +1384,7 @@ export default function ProfileScreen({ navigation }: any) {
                                             trackColor={{ false: colors.border, true: colors.primaryLight }}
                                             thumbColor={enabled ? colors.primary : '#FFFFFF'}
                                         />
+                                        <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} style={{ marginLeft: 8 }} />
                                     </View>
                                     <View style={[styles.hairlineDivider, { backgroundColor: colors.borderLight }]} />
                                 </React.Fragment>
