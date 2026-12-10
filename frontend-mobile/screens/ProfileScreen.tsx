@@ -48,12 +48,13 @@ import WalkthroughModal from '../components/WalkthroughModal';
 import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
 import TasbeehIcon from '../components/TasbeehIcon';
 
-type ReminderEditorId = 'daily_check_in' | 'morning_azkar' | 'evening_azkar';
+type ReminderEditorId = 'daily_check_in' | 'morning_azkar' | 'evening_azkar' | 'friday_kahf';
 
 const REMINDER_OPTIONS = [
     { id: 'daily_check_in', icon: 'newspaper-outline', title: 'Daily Report Check-in', titleUr: 'روزانہ رپورٹ چیک اِن', presetHours: [21, 21.5, 22] },
     { id: 'morning_azkar', icon: 'sunny-outline', title: 'Morning Azkar Reminder', titleUr: 'صبح کے اذکار کی یاد دہانی', presetHours: [5.5, 6, 7] },
     { id: 'evening_azkar', icon: 'moon-outline', title: 'Evening Azkar Reminder', titleUr: 'شام کے اذکار کی یاد دہانی', presetHours: [17.5, 18, 19] },
+    { id: 'friday_kahf', icon: 'book-outline', title: 'Friday Surah Al-Kahf Alert', titleUr: 'جمعہ: سورۃ الکہف کی یاد دہانی', presetHours: [8.5, 10, 12] },
 ] as const;
 
 export default function ProfileScreen({ navigation }: any) {
@@ -83,6 +84,8 @@ export default function ProfileScreen({ navigation }: any) {
     // Reminders & Notification States
     const [azkarReminders, setAzkarReminders] = useState(DEFAULT_REMINDERS);
     const [fridayReminder, setFridayReminder] = useState<boolean>(true);
+    const [fridayKahfHour, setFridayKahfHour] = useState<number>(8);
+    const [fridayKahfMinute, setFridayKahfMinute] = useState<number>(30);
 
     // Quran & Content Settings
     const [urduEdition, setUrduEdition] = useState<'jalandhari' | 'kanzuliman'>('jalandhari');
@@ -222,6 +225,10 @@ export default function ProfileScreen({ navigation }: any) {
                 if (fri !== null) {
                     setFridayReminder(fri === 'true');
                 }
+                const friH = Number(await AsyncStorage.getItem('fridayKahfHour'));
+                const friM = Number(await AsyncStorage.getItem('fridayKahfMinute'));
+                if (Number.isFinite(friH) && friH >= 0 && friH <= 23) setFridayKahfHour(friH);
+                if (Number.isFinite(friM) && friM >= 0 && friM <= 59) setFridayKahfMinute(friM);
             } catch {
                 // Non-blocking
             }
@@ -364,6 +371,22 @@ export default function ProfileScreen({ navigation }: any) {
                     const time = formatClockTime(change.hour, change.minute);
                     await AsyncStorage.setItem('dailyCheckInTime', time);
                     setDailyCheckInTime(time);
+                }
+            } else if (id === 'friday_kahf') {
+                if ('enabled' in change) {
+                    await AsyncStorage.setItem('fridayKahfReminderEnabled', String(change.enabled));
+                    setFridayReminder(change.enabled);
+                    const currentRems = await loadReminderSettings();
+                    await syncScheduledNotifications(currentRems);
+                } else if ('hour' in change) {
+                    setFridayKahfHour(change.hour);
+                    setFridayKahfMinute(change.minute);
+                    await AsyncStorage.setItem('fridayKahfHour', String(change.hour));
+                    await AsyncStorage.setItem('fridayKahfMinute', String(change.minute));
+                    if (fridayReminder) {
+                        const currentRems = await loadReminderSettings();
+                        await syncScheduledNotifications(currentRems);
+                    }
                 }
             } else {
                 const currentReminders = await loadReminderSettings();
@@ -1342,8 +1365,14 @@ export default function ProfileScreen({ navigation }: any) {
                                 ?? DEFAULT_REMINDERS.find(item => item.id === option.id);
                             const { hour, minute } = option.id === 'daily_check_in'
                                 ? parseTimeStringToHourMinute(dailyCheckInTime)
-                                : { hour: reminder?.hour ?? 0, minute: reminder?.minute ?? 0 };
-                            const enabled = option.id === 'daily_check_in' ? dailyCheckInEnabled : reminder?.enabled ?? false;
+                                : option.id === 'friday_kahf'
+                                    ? { hour: fridayKahfHour, minute: fridayKahfMinute }
+                                    : { hour: reminder?.hour ?? 0, minute: reminder?.minute ?? 0 };
+                            const enabled = option.id === 'daily_check_in'
+                                ? dailyCheckInEnabled
+                                : option.id === 'friday_kahf'
+                                    ? fridayReminder
+                                    : reminder?.enabled ?? false;
                             const title = isUrdu ? option.titleUr : option.title;
                             const time = formatClockTime(hour, minute);
 
@@ -1370,49 +1399,20 @@ export default function ProfileScreen({ navigation }: any) {
                                                         ? (enabled ? (isUrdu ? 'فجر کے ۳۰ منٹ بعد' : '30 min after Fajr') : (isUrdu ? 'بند (فجر کے ۳۰ منٹ بعد)' : 'Off (30 min after Fajr)'))
                                                         : option.id === 'evening_azkar' && reminder?.timeMode === 'asr_offset'
                                                         ? (enabled ? (isUrdu ? 'عصر کے ۱۵ منٹ بعد' : '15 min after Asr') : (isUrdu ? 'بند (عصر کے ۱۵ منٹ بعد)' : 'Off (15 min after Asr)'))
+                                                        : option.id === 'friday_kahf'
+                                                        ? (enabled ? (isUrdu ? `ہر جمعہ ${time}` : `Every Friday at ${time}`) : (isUrdu ? `بند (${time})` : `Off (${time})`))
                                                         : enabled
                                                             ? (isUrdu ? `روزانہ ${time}` : `Daily at ${time}`)
                                                             : (isUrdu ? `بند (${time})` : `Off (${time})`)}
                                                 </Text>
                                             </View>
+                                            <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} />
                                         </TouchableOpacity>
-                                        <Switch
-                                            value={enabled}
-                                            disabled={savingReminder}
-                                            onValueChange={value => updateReminder(option.id, { enabled: value })}
-                                            accessibilityLabel={title}
-                                            trackColor={{ false: colors.border, true: colors.primaryLight }}
-                                            thumbColor={enabled ? colors.primary : '#FFFFFF'}
-                                        />
-                                        <Ionicons name="chevron-forward" size={17} color={colors.textPlaceholder} style={{ marginLeft: 8 }} />
                                     </View>
                                     <View style={[styles.hairlineDivider, { backgroundColor: colors.borderLight }]} />
                                 </React.Fragment>
                             );
                         })}
-
-                        {/* Friday Kahf Reminder */}
-                        <View style={styles.settingRow}>
-                            <View style={[styles.iconContainer, { backgroundColor: isDark ? '#143323' : '#E8F5E9' }]}>
-                                <Ionicons name="book-outline" size={19} color={colors.primary} />
-                            </View>
-                            <View style={styles.rowContent}>
-                                <Text style={[styles.rowTitle, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { fontSize: 15 }]}>
-                                    {isUrdu ? 'جمعہ: سورۃ الکہف کی یاد دہانی' : 'Friday Surah Al-Kahf Alert'}
-                                </Text>
-                                <Text style={[styles.rowSubtitle, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { fontSize: 12.5 }]} numberOfLines={1}>
-                                    {fridayReminder ? (isUrdu ? 'ہر جمعہ صبح 08:30 بجے الارم' : 'Weekly Friday morning alert at 08:30 AM') : (isUrdu ? 'غیر فعال' : 'Disabled')}
-                                </Text>
-                            </View>
-                            <Switch
-                                value={fridayReminder}
-                                onValueChange={handleToggleFridayKahf}
-                                trackColor={{ false: colors.border, true: colors.primaryLight }}
-                                thumbColor={fridayReminder ? colors.primary : '#FFFFFF'}
-                            />
-                        </View>
-
-                        <View style={[styles.hairlineDivider, { backgroundColor: colors.borderLight }]} />
 
                         {/* Full Notification Center Shortcut */}
                         <TouchableOpacity
@@ -2114,6 +2114,30 @@ export default function ProfileScreen({ navigation }: any) {
                                 </TouchableOpacity>
                             </View>
                             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                                {reminderEditor && (() => {
+                                    const editorEnabled = reminderEditor === 'daily_check_in'
+                                        ? dailyCheckInEnabled
+                                        : reminderEditor === 'friday_kahf'
+                                            ? fridayReminder
+                                            : Boolean(azkarReminders.find(item => item.id === reminderEditor)?.enabled);
+                                    return (
+                                        <View style={[styles.settingRow, { paddingHorizontal: 0, paddingTop: 4, paddingBottom: 12, marginBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderLight }]}>
+                                            <View style={styles.rowContent}>
+                                                <Text style={[styles.rowTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
+                                                    {isUrdu ? 'یاد دہانی فعال کریں' : 'Enable reminder'}
+                                                </Text>
+                                            </View>
+                                            <Switch
+                                                value={editorEnabled}
+                                                disabled={savingReminder}
+                                                onValueChange={value => updateReminder(reminderEditor, { enabled: value })}
+                                                accessibilityLabel={isUrdu ? 'یاد دہانی فعال کریں' : 'Enable reminder'}
+                                                trackColor={{ false: colors.border, true: colors.primaryLight }}
+                                                thumbColor={editorEnabled ? colors.primary : '#FFFFFF'}
+                                            />
+                                        </View>
+                                    );
+                                })()}
                                 <Text style={[styles.inputLabel, { color: colors.text, fontFamily: fonts.bold }]}>
                                     {isUrdu ? 'مجوزہ اوقات' : 'Suggested times'}
                                 </Text>

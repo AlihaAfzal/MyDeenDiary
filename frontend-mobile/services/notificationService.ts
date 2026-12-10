@@ -515,7 +515,12 @@ async function syncScheduledNotificationsOnce(
             return updatedSettings;
         }
 
-        // Scheduled Recurring Friday morning reminder for Surah Al-Kahf (Every Friday at 08:30 AM)
+        const savedKahfHour = Number(await AsyncStorage.getItem('fridayKahfHour'));
+        const savedKahfMinute = Number(await AsyncStorage.getItem('fridayKahfMinute'));
+        const kahfHour = Number.isFinite(savedKahfHour) && savedKahfHour >= 0 && savedKahfHour <= 23 ? savedKahfHour : 8;
+        const kahfMinute = Number.isFinite(savedKahfMinute) && savedKahfMinute >= 0 && savedKahfMinute <= 59 ? savedKahfMinute : 30;
+
+        // Scheduled Recurring Friday reminder for Surah Al-Kahf (Every Friday at user's chosen time)
         await Notifications.scheduleNotificationAsync({
             content: {
                 title: 'Surah Al-Kahf Reminder • جمعۃ المبارک',
@@ -532,8 +537,8 @@ async function syncScheduledNotificationsOnce(
             trigger: {
                 type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
                 weekday: 6, // 6 = Friday in expo-notifications
-                hour: 8,
-                minute: 30,
+                hour: kahfHour,
+                minute: kahfMinute,
                 channelId: REMINDER_CHANNEL_ID,
             },
         }).catch(() => {});
