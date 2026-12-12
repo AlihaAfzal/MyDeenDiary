@@ -1166,8 +1166,9 @@ export default function SurahReaderScreen() {
                 animationType="slide"
                 onRequestClose={() => setSettingsVisible(false)}
             >
-                <Pressable style={styles.modalBackdrop} onPress={() => setSettingsVisible(false)}>
-                    <Pressable
+                <View style={styles.modalBackdrop}>
+                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setSettingsVisible(false)} accessible={false} />
+                    <View
                         style={[
                             styles.modalSheet,
                             {
@@ -1175,25 +1176,24 @@ export default function SurahReaderScreen() {
                                 borderColor: colors.border,
                             },
                         ]}
-                        onPress={(e) => e.stopPropagation()}
                     >
-                        {/* Drag Handle */}
-                        <View style={styles.modalHandleWrapper}>
-                            <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
-                        </View>
+                        <ScrollView style={styles.modalScrollViewport} showsVerticalScrollIndicator contentContainerStyle={styles.modalScroll}>
+                            {/* Drag Handle */}
+                            <View style={styles.modalHandleWrapper}>
+                                <View style={[styles.modalHandle, { backgroundColor: colors.border }]} />
+                            </View>
 
-                        {/* Modal Header */}
-                        <View style={styles.modalHeader}>
-                            <Text style={[styles.modalTitle, { color: colors.text }]}>Reading Settings</Text>
-                            <TouchableOpacity
-                                onPress={() => setSettingsVisible(false)}
-                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            >
-                                <Ionicons name="close" size={22} color={colors.secondaryText} />
-                            </TouchableOpacity>
-                        </View>
+                            {/* Modal Header */}
+                            <View style={styles.modalHeader}>
+                                <Text style={[styles.modalTitle, { color: colors.text }]}>Reading Settings</Text>
+                                <TouchableOpacity
+                                    onPress={() => setSettingsVisible(false)}
+                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                >
+                                    <Ionicons name="close" size={22} color={colors.secondaryText} />
+                                </TouchableOpacity>
+                            </View>
 
-                        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
                             {/* View Modes */}
                             <Text style={[styles.sectionLabel, { color: colors.secondaryText }]}>VIEW MODE</Text>
                             <View style={[styles.modeSegmentContainer, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
@@ -1253,12 +1253,7 @@ export default function SurahReaderScreen() {
                             <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
                                 {isUrdu ? 'عربی رسم الخط اور فونٹ' : 'ARABIC SCRIPT & FONT'}
                             </Text>
-                            <ScrollView
-                                horizontal
-                                showsHorizontalScrollIndicator={false}
-                                style={styles.fontPillScroll}
-                                contentContainerStyle={styles.fontPillScrollContent}
-                            >
+                            <View style={styles.fontPillGroup}>
                                 {[
                                     { id: 'PDMS_Saleem_Quran', labelEn: 'Indo-Pak Script', labelUr: 'پاک و ہند رسم الخط', textStyle: 'indopak' as QuranTextStyle },
                                     { id: 'NooreHira', labelEn: 'Madani Uthmani Script', labelUr: 'مدنی عثمانی رسم الخط', textStyle: 'uthmani' as QuranTextStyle },
@@ -1290,18 +1285,13 @@ export default function SurahReaderScreen() {
                                         </TouchableOpacity>
                                     );
                                 })}
-                            </ScrollView>
+                            </View>
 
                             {/* Urdu Translation Font Options */}
                             <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
                                 URDU TRANSLATION FONT
                             </Text>
-                            <ScrollView
-                                horizontal
-                                showsHorizontalScrollIndicator={false}
-                                style={styles.fontPillScroll}
-                                contentContainerStyle={styles.fontPillScrollContent}
-                            >
+                            <View style={styles.fontPillGroup}>
                                 {URDU_CURATED_FONTS.map((f) => {
                                     const active = urduFont === f.id;
                                     return (
@@ -1330,7 +1320,7 @@ export default function SurahReaderScreen() {
                                         </TouchableOpacity>
                                     );
                                 })}
-                            </ScrollView>
+                            </View>
 
                             {/* Text & Theme Color Presets */}
                             <Text style={[styles.sectionLabel, { color: colors.secondaryText, marginTop: 18 }]}>
@@ -1412,38 +1402,28 @@ export default function SurahReaderScreen() {
                                 DISPLAY OPTIONS
                             </Text>
 
-                            {/* Show Arabic Toggle */}
-                            <View style={[styles.toggleRow, { borderBottomColor: colors.border }]}>
-                                <Text style={[styles.toggleLabel, { color: colors.text }]}>Show Arabic</Text>
-                                <Switch
-                                    value={settings.showArabic}
-                                    onValueChange={(val) => handleUpdateSettings({ showArabic: val })}
-                                    trackColor={{ false: colors.border, true: colors.primary }}
-                                />
-                            </View>
-
-                            {/* Show Urdu Translation Toggle */}
-                            <View style={[styles.toggleRow, { borderBottomColor: colors.border }]}>
-                                <Text style={[styles.toggleLabel, { color: colors.text }]}>Urdu Translation (Jalandhari)</Text>
-                                <Switch
-                                    value={settings.showUrdu}
-                                    onValueChange={(val) => handleUpdateSettings({ showUrdu: val })}
-                                    trackColor={{ false: colors.border, true: colors.primary }}
-                                />
-                            </View>
-
-                            {/* Show English Translation Toggle */}
-                            <View style={[styles.toggleRow, { borderBottomColor: colors.border }]}>
-                                <Text style={[styles.toggleLabel, { color: colors.text }]}>English Translation (Sahih)</Text>
-                                <Switch
-                                    value={settings.showEnglish}
-                                    onValueChange={(val) => handleUpdateSettings({ showEnglish: val })}
-                                    trackColor={{ false: colors.border, true: colors.primary }}
-                                />
-                            </View>
+                            {([
+                                ['showArabic', 'Show Arabic'],
+                                ['showUrdu', 'Urdu Translation (Jalandhari)'],
+                                ['showEnglish', 'English Translation (Sahih)'],
+                            ] as const).map(([key, label]) => (
+                                <Pressable
+                                    key={key}
+                                    accessibilityRole="switch"
+                                    accessibilityLabel={label}
+                                    accessibilityState={{ checked: settings[key] }}
+                                    onPress={() => handleUpdateSettings({ [key]: !settings[key] })}
+                                    style={[styles.toggleRow, { borderBottomColor: colors.border }]}
+                                >
+                                    <Text style={[styles.toggleLabel, { color: colors.text }]}>{label}</Text>
+                                    <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                                        <Switch value={settings[key]} trackColor={{ false: colors.border, true: colors.primary }} />
+                                    </View>
+                                </Pressable>
+                            ))}
                         </ScrollView>
-                    </Pressable>
-                </Pressable>
+                    </View>
+                </View>
             </Modal>
 
             <WalkthroughModal
@@ -1503,8 +1483,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
-    centeredReaderTitle: { position: 'absolute', left: 120, right: 120, top: 0, bottom: 0 },
-    readerActionButton: { width: 36 },
+    centeredReaderTitle: { position: 'absolute', left: 108, right: 108, top: 0, bottom: 0 },
+    readerActionButton: { width: 32 },
     toastContainer: {
         position: 'absolute',
         top: 14,
@@ -1709,8 +1689,7 @@ const styles = StyleSheet.create({
         borderTopRightRadius: 20,
         borderWidth: 1,
         borderBottomWidth: 0,
-        maxHeight: '80%',
-        paddingBottom: 30,
+        height: '80%',
     },
     modalHandleWrapper: {
         alignItems: 'center',
@@ -1725,7 +1704,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 20,
         paddingBottom: 14,
     },
     modalTitle: {
@@ -1734,8 +1712,9 @@ const styles = StyleSheet.create({
     },
     modalScroll: {
         paddingHorizontal: 20,
-        paddingBottom: 20,
+        paddingBottom: 32,
     },
+    modalScrollViewport: { flex: 1 },
     sectionLabel: {
         fontSize: 11,
         fontWeight: '700',
@@ -1798,17 +1777,14 @@ const styles = StyleSheet.create({
         fontSize: 12,
         marginTop: 2,
     },
-    fontPillScroll: {
-        marginTop: 4,
-        marginBottom: 4,
-    },
-    fontPillScrollContent: {
+    fontPillGroup: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: 8,
         paddingVertical: 4,
     },
     fontPill: {
-        width: 205,
+        maxWidth: '100%',
         height: 48,
         paddingHorizontal: 14,
         paddingVertical: 9,

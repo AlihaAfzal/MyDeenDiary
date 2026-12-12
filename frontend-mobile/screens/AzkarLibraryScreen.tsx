@@ -1188,11 +1188,13 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                 animationType="fade"
                 onRequestClose={() => setSurahSettingsModalVisible(false)}
             >
-                <TouchableOpacity
-                    style={styles.settingsModalOverlay}
-                    activeOpacity={1}
-                    onPress={() => setSurahSettingsModalVisible(false)}
-                >
+                <View style={styles.settingsModalOverlay}>
+                    <TouchableOpacity
+                        style={StyleSheet.absoluteFill}
+                        accessible={false}
+                        activeOpacity={1}
+                        onPress={() => setSurahSettingsModalVisible(false)}
+                    />
                     <View
                         style={[
                             styles.settingsModalCard,
@@ -1201,7 +1203,6 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                 borderColor: colors.border,
                             },
                         ]}
-                        onStartShouldSetResponder={() => true}
                     >
                         <View style={styles.sheetGrabHandle} />
                         <View style={[styles.settingsModalHeader, { borderBottomColor: colors.borderLight }]}>
@@ -1219,7 +1220,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                             </TouchableOpacity>
                         </View>
 
-                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
+                        <ScrollView nestedScrollEnabled showsVerticalScrollIndicator style={styles.settingsScrollViewport}>
                             {/* Option 1: Reading Mode Toggle */}
                             <Text style={[styles.settingsSectionTitle, { color: colors.secondaryText, fontFamily: fonts.semiBold }]}>
                                 {isUrdu ? 'پڑھنے کا انداز:' : 'Reading Mode:'}
@@ -1393,7 +1394,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                             </TouchableOpacity>
                         </ScrollView>
                     </View>
-                </TouchableOpacity>
+                </View>
             </Modal>
 
             {/* =========================================================================
@@ -1524,11 +1525,11 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                 {isUrdu ? 'عربی تحریر کا سائز' : 'Arabic text size'}
                             </Text>
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <TouchableOpacity style={styles.settingsFontStepBtn} accessibilityLabel={isUrdu ? 'سائز کم کریں' : 'Decrease text size'} disabled={arabicFontSize <= 16} onPress={() => handleAdjustFontSize(-2)}>
+                                <TouchableOpacity style={[styles.settingsFontStepBtn, styles.compactRecitationStepper, { borderColor: colors.border }]} hitSlop={6} accessibilityLabel={isUrdu ? 'سائز کم کریں' : 'Decrease text size'} disabled={arabicFontSize <= 16} onPress={() => handleAdjustFontSize(-2)}>
                                     <Ionicons name="remove" size={18} color={colors.text} />
                                 </TouchableOpacity>
-                                <Text style={{ color: colors.text }}>{arabicFontSize}</Text>
-                                <TouchableOpacity style={styles.settingsFontStepBtn} accessibilityLabel={isUrdu ? 'سائز بڑھائیں' : 'Increase text size'} disabled={arabicFontSize >= 40} onPress={() => handleAdjustFontSize(2)}>
+                                <Text style={[styles.recitationSizeValue, { color: colors.text }]}>{arabicFontSize}</Text>
+                                <TouchableOpacity style={[styles.settingsFontStepBtn, styles.compactRecitationStepper, { borderColor: colors.border }]} hitSlop={6} accessibilityLabel={isUrdu ? 'سائز بڑھائیں' : 'Increase text size'} disabled={arabicFontSize >= 40} onPress={() => handleAdjustFontSize(2)}>
                                     <Ionicons name="add" size={18} color={colors.text} />
                                 </TouchableOpacity>
                             </View>
@@ -2354,6 +2355,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     settingsModalCard: {
+        maxHeight: '85%',
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
         borderTopWidth: 1,
@@ -2361,6 +2363,7 @@ const styles = StyleSheet.create({
         paddingTop: 12,
         paddingBottom: 32,
     },
+    settingsScrollViewport: { flexGrow: 0, flexShrink: 1, maxHeight: 380 },
     settingsModalHeader: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -2417,6 +2420,8 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
+    compactRecitationStepper: { width: 32, height: 28, borderRadius: 6 },
+    recitationSizeValue: { minWidth: 28, textAlign: 'center' },
     settingsFontStepText: {
         fontSize: 16,
     },

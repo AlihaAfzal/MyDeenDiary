@@ -513,8 +513,25 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const composerScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const letterBodyRef = useRef<React.ComponentRef<typeof TextInput>>(null);
     const composerOffset = useRef(0);
+    const caretLine = useRef<{ y: number; height: number } | null>(null);
     const bodySelection = useRef({ start: 0, end: 0 });
     const [caretIndex, setCaretIndex] = useState(0);
+
+    const revealCaret = () => {
+        const line = caretLine.current;
+        const scroller = composerScrollRef.current;
+        const input = letterBodyRef.current;
+        if (!keyboardVisible || !line || !scroller || !input?.isFocused()) return;
+        input.measureInWindow((_x, y) => {
+            scroller.getNativeScrollRef()?.measureInWindow((_sx, sy, _sw, height) => {
+                if (height <= 0) return;
+                const top = y + line.y;
+                const bottom = top + line.height;
+                const move = top < sy + 12 ? top - sy - 12 : Math.max(0, bottom - (sy + height) + 16);
+                if (move) scroller.scrollTo({ y: Math.max(0, composerOffset.current + move), animated: false });
+            });
+        });
+    };
     const [restoredSelection, setRestoredSelection] = useState<{ start: number; end: number }>();
     const restoredOffset = useRef<number | null>(null);
     const restoredDraft = useRef(false);
@@ -1014,17 +1031,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                     pointerEvents="none"
                                     style={[styles.caretMeasure, writingStyle]}
                                     onTextLayout={({ nativeEvent: { lines } }) => {
-                                        const line = lines[lines.length - 1];
-                                        const scroller = composerScrollRef.current;
-                                        if (!line || !scroller || !letterBodyRef.current?.isFocused()) return;
-                                        letterBodyRef.current.measureInWindow((_x, y) => {
-                                            scroller.getNativeScrollRef()?.measureInWindow((_sx, sy, _sw, height) => {
-                                                const top = y + line.y;
-                                                const bottom = top + line.height;
-                                                const move = top < sy + 12 ? top - sy - 12 : Math.max(0, bottom - (sy + height) + 16);
-                                                if (move) scroller.scrollTo({ y: Math.max(0, composerOffset.current + move), animated: false });
-                                            });
-                                        });
+                                        caretLine.current = lines[lines.length - 1] ?? null;
+                                        revealCaret();
                                     }}
                                 >
                                     {entry.text.slice(0, caretIndex) + '\u200B'}
@@ -1578,9 +1586,12 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 visible={modalVisible}
                 animationType="slide"
                 presentationStyle="fullScreen"
+                statusBarTranslucent
+                navigationBarTranslucent
                 onRequestClose={closeComposer}
             >
                 <KeyboardAvoidingView behavior="padding" style={[styles.fullContainer, { backgroundColor: journal.canvas }]}>
+                    <StatusBar style="light" />
                     <SafeAreaView edges={['top']} style={{ backgroundColor: colors.primary }}>
                         <View style={styles.headerBar}>
                             <TouchableOpacity
@@ -1671,6 +1682,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         )}
                         <ScrollView ref={composerScrollRef}
                             keyboardShouldPersistTaps="handled"
+                            onLayout={revealCaret}
                             scrollEventThrottle={16}
                             onScroll={({ nativeEvent }) => { composerOffset.current = nativeEvent.contentOffset.y; }}
                             onContentSizeChange={(_width, height) => {
@@ -1679,10 +1691,10 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 restoredOffset.current = null;
                                 composerScrollRef.current?.scrollTo({ y: offset, animated: false });
                             }}
-                            scrollEnabled={!stickerGestureActive} contentContainerStyle={[
-                            styles.composerContent,
-                            !readingEntry && { paddingBottom: stickerPickerOpen ? 184 : 86 },
-                        ]}>
+                            scrollEnabled={!stickerGestureActive}
+                            style={styles.fullContainer}
+                            contentContainerStyle={styles.composerContent}
+                        >
                             {renderDiaryPage({
                                 date: entryDate,
                                 updatedAt: editingEntry?.updatedAt || new Date().toISOString(),
@@ -2124,7 +2136,7 @@ const styles = StyleSheet.create({
     pageColorSwatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, marginRight: 8 },
     letterActionBar: { minHeight: 62, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 },
     letterActionBarHidden: { display: 'none' },
-    letterActionBarFixed: { position: 'absolute', left: 16, right: 16, bottom: 12, zIndex: 10 },
+    letterActionBarFixed: { marginHorizontal: 16, marginBottom: 12 },
     letterActionItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54 },
     letterActionLabel: { fontSize: 10 },
     entryHeadingText: { fontSize: LETTERS_HEADING_SIZE, marginBottom: 6 },

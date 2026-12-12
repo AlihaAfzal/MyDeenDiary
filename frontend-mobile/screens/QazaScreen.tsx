@@ -114,7 +114,7 @@ export default function QazaScreen({ navigation }: any) {
     const [counts, setCounts] = useState<QazaState>(DEFAULT_STATE);
     const [history, setHistory] = useState<QazaHistoryRecord[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
-    const spotlight = useFirstWalkthrough(loading ? null : 'qaza');
+    const spotlight = useFirstWalkthrough('qaza');
     const [syncing, setSyncing] = useState<boolean>(false);
     const [statusMessage, setStatusMessage] = useState<string>('');
     const [isSuccessMessage, setIsSuccessMessage] = useState<boolean>(true);

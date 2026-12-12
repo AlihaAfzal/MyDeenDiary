@@ -45,7 +45,7 @@ import {
     markPendingPrayerPromptsResolvedForDate,
 } from '../services/notificationService';
 import SideDrawer from '../components/SideDrawer';
-import WalkthroughModal from '../components/WalkthroughModal';
+import WalkthroughModal, { WALKTHROUGH_DELAY_MS } from '../components/WalkthroughModal';
 import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
 import TasbihIcon from '../components/TasbihIcon';
 import QazaIcon from '../components/QazaIcon';
@@ -188,7 +188,7 @@ export default function DashboardScreen({ navigation, route }: any) {
             } finally {
                 if (active) walkthroughActive.current = false;
             }
-        }, 1250);
+        }, WALKTHROUGH_DELAY_MS);
 
         return () => {
             active = false;
@@ -1513,8 +1513,9 @@ export default function DashboardScreen({ navigation, route }: any) {
                 </View>
             </Modal>
 
-            <Modal visible={guideVisible} animationType="slide" onRequestClose={() => setGuideVisible(false)}>
+            <Modal visible={guideVisible} statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setGuideVisible(false)}>
                 <SafeAreaView style={[styles.guideScreen, { backgroundColor: colors.primary }]} edges={['top', 'bottom']}>
+                    <StatusBar style="light" />
                     <View style={[styles.guideHeader, { backgroundColor: colors.primary }]}>
                         <TouchableOpacity onPress={() => setGuideVisible(false)}><Ionicons name="arrow-back" size={23} color="#FFFFFF" /></TouchableOpacity>
                         <Text style={[styles.guideTitle, { color: '#FFFFFF', fontFamily: fonts.bold }]}>{isUrdu ? 'ایپ رہنما' : 'My Deen Diary Guide'}</Text>
@@ -1524,7 +1525,7 @@ export default function DashboardScreen({ navigation, route }: any) {
                         {(isUrdu ? [
                             ['نماز کا ریکارڈ', 'ہر ادا کی گئی فرض نماز درج کریں۔ ایک دن کی پانچوں نمازیں مکمل کرنے سے تسلسل میں ایک دن کا اضافہ ہوتا ہے۔'],
                             ['ماہانہ ریکارڈ', 'تاریخ کے لحاظ سے نماز اور اذکار کا ریکارڈ دیکھیں اور تبدیل کریں۔'],
-                            ['قضا', 'چھوٹی ہوئی نمازیں تاریخ اور نماز کے وقت کے مطابق درج ہوتی ہیں۔'],
+                            ['قضا', 'چھوٹ جانے والی نمازیں تاریخ اور نماز کے وقت کے مطابق درج ہوتی ہیں۔'],
                             ['اذکار', 'صبح، شام، سونے سے پہلے یا نماز کے بعد کے اذکار کھولیں اور گنتی کے لیے دبائیں۔'],
                             ['قرآن', 'کارڈ یا مصحف کا انداز منتخب کریں۔ رسم الخط، تحریر کا سائز، ترجمہ اور رنگ مطالعے کی ترتیبات میں تبدیل کریں۔'],
                             ['یاد دہانیاں', 'ترتیبات میں نماز، اذکار اور روزانہ جائزے کی یاد دہانیاں مقرر کریں۔'],

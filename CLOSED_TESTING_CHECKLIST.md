@@ -23,3 +23,12 @@ Source changes are in place for all 21 items. These boxes track acceptance on an
 - [ ] **19 · Automatic backend sync.** Sync letters and other existing backend-backed data automatically when online and retry pending updates on reconnect. Keep the existing Tap to retry notification text for offline letter saves. Verify local persistence, reconnection, and duplicate-free retries.
 - [ ] **20 · Notifications.** Show Unread Alerts, All / History, and Reminder Schedule. Reading an alert removes it from Unread and keeps it in History. Verify the existing Reminder Schedule flow.
 - [ ] **21 · Qibla consistency.** Compare the calculated Qibla bearing and live compass heading independently on two phones at the same coordinates. Check true-north heading, sensor accuracy, calibration, and device tilt. Give feedback when heading accuracy is low and verify both phones outdoors or away from magnetic interference.
+
+## Expo Go follow-up
+
+- [ ] Compare the Qaza and Home walkthrough delay on first visit. Qaza should show while cloud data is still loading.
+- [ ] Check that the smaller Arabic text-size buttons in Azkar remain easy to tap.
+- [ ] Type a long letter with the keyboard and formatting toolbar visible. The caret should stay above the toolbar, including after reopening a toolbar panel.
+- [ ] Check the status-bar background on New Letter, Tasbeeh Add Recitation, and App Guide. Verify the corrected Urdu Qaza description.
+- [ ] Check that the Quran reader actions are closer together. In a Surah and a Juz, start a vertical swipe on the Reading Settings header, a font option, and a display toggle. Check that each swipe scrolls the sheet and that taps still set the intended option. Verify that Azkar reading settings also scroll to the last option.
+- [ ] Compare Qibla readings on two phones using the Play build. The Expo Go test is pending.

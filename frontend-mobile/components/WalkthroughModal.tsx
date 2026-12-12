@@ -260,6 +260,8 @@ const SCREEN_STEPS: Record<SpotlightScreenKey, SpotlightStep[]> = {
     ],
 };
 
+export const WALKTHROUGH_DELAY_MS = 1250;
+
 function getSpotlightStorageKey(visitKey: string, email: string | null) {
     const emailKey = email?.trim().toLowerCase() || 'guest';
     return `hasSeenSpotlight_${visitKey}_${emailKey}`;
@@ -286,7 +288,7 @@ export function useFirstWalkthrough(visitKey: string | null, legacyVisitKeys?: s
                 }
             }
             if (active && !seen) {
-                timer = setTimeout(() => setVisibleKey(visitKey), 1250);
+                timer = setTimeout(() => setVisibleKey(visitKey), WALKTHROUGH_DELAY_MS);
             }
         };
         void checkSeen().catch(() => {});

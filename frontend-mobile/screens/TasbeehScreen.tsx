@@ -1091,8 +1091,8 @@ export default function TasbeehScreen({ navigation }: any) {
                 </SafeAreaView>
             </Modal>
 
-            <Modal visible={customZikrModalVisible} animationType="slide" onRequestClose={() => setCustomZikrModalVisible(false)}>
-                <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.primary }]} edges={['top']}>
+            <Modal visible={customZikrModalVisible} statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setCustomZikrModalVisible(false)}>
+                <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.primary }]} edges={['top', 'bottom']}>
                     <StatusBar style="light" />
                     <View style={[styles.headerContainer, { backgroundColor: colors.primary }]}>
                         <TouchableOpacity onPress={() => setCustomZikrModalVisible(false)} style={styles.headerIconButton} accessibilityLabel={isUrdu ? 'واپس' : 'Back'}>
