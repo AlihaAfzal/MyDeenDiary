@@ -27,8 +27,6 @@ import { useLanguage } from '../context/LanguageContext';
 import {
     useArabic,
     URDU_CURATED_FONTS,
-    ArabicFontOption,
-    UrduFontOption,
 } from '../context/ArabicContext';
 import { soundHapticService } from '../services/soundHapticsService';
 import {
@@ -190,17 +188,7 @@ export default function SurahReaderScreen() {
     const { colors, isDark } = useTheme();
     const readerPaper = isDark ? DARK_PAPER : PAPER;
     const { isUrdu, fonts } = useLanguage();
-    const {
-        arabicFont,
-        setArabicFont,
-        urduFont,
-        setUrduFont,
-        setArabicFontSize,
-        arabicColor,
-        setArabicColor,
-        urduColor,
-        setUrduColor,
-    } = useArabic();
+    const typography = useArabic();
 
     const currentSurahNumber: number = route.params?.surahNumber || 1;
     const initialVerse: number | undefined = route.params?.initialVerse;
@@ -209,6 +197,10 @@ export default function SurahReaderScreen() {
 
     const [surah, setSurah] = useState<SurahDetail | null>(() => getSurahDetail(currentSurahNumber));
     const [settings, setSettings] = useState<QuranReaderSettings>(DEFAULT_QURAN_SETTINGS);
+    const arabicFont = settings.arabicFont ?? typography.arabicFont;
+    const urduFont = settings.urduFont ?? typography.urduFont;
+    const arabicColor = settings.arabicColor ?? typography.arabicColor;
+    const urduColor = settings.urduColor ?? typography.urduColor;
     const [settingsReady, setSettingsReady] = useState(false);
     const [settingsVisible, setSettingsVisible] = useState(false);
     const [bookmarkedVerse, setBookmarkedVerse] = useState<number>(1);
@@ -1005,7 +997,7 @@ export default function SurahReaderScreen() {
                         <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
                     </TouchableOpacity>
 
-                    <View style={styles.headerTitleContainer}>
+                    <View pointerEvents="none" style={[styles.headerTitleContainer, styles.centeredReaderTitle]}>
                         <Text
                             style={[
                                 styles.headerTitle,
@@ -1281,8 +1273,7 @@ export default function SurahReaderScreen() {
                                                 active && { backgroundColor: isDark ? '#143323' : '#E8F5E9' },
                                             ]}
                                             onPress={() => {
-                                                setArabicFont(f.id as ArabicFontOption);
-                                                handleUpdateSettings({ textStyle: f.textStyle });
+                                                handleUpdateSettings({ textStyle: f.textStyle, arabicFont: f.id });
                                                 soundHapticService.triggerFeedback();
                                             }}
                                             activeOpacity={0.7}
@@ -1322,7 +1313,7 @@ export default function SurahReaderScreen() {
                                                 active && { backgroundColor: isDark ? '#143323' : '#E8F5E9' },
                                             ]}
                                             onPress={() => {
-                                                setUrduFont(f.id as UrduFontOption);
+                                                handleUpdateSettings({ urduFont: f.id });
                                                 soundHapticService.triggerFeedback();
                                             }}
                                             activeOpacity={0.7}
@@ -1357,8 +1348,7 @@ export default function SurahReaderScreen() {
                                                 isActive && styles.colorPresetSwatchActive,
                                             ]}
                                             onPress={() => {
-                                                setArabicColor(preset.value);
-                                                setUrduColor(preset.value);
+                                                handleUpdateSettings({ arabicColor: preset.value, urduColor: preset.value });
                                                 soundHapticService.triggerFeedback();
                                             }}
                                             activeOpacity={0.8}
@@ -1393,7 +1383,6 @@ export default function SurahReaderScreen() {
                                     onPress={() => {
                                         const nextSize = Math.max(18, settings.fontSize - 2);
                                         handleUpdateSettings({ fontSize: nextSize });
-                                        setArabicFontSize(nextSize);
                                     }}
                                     activeOpacity={0.7}
                                 >
@@ -1411,7 +1400,6 @@ export default function SurahReaderScreen() {
                                     onPress={() => {
                                         const nextSize = Math.min(38, settings.fontSize + 2);
                                         handleUpdateSettings({ fontSize: nextSize });
-                                        setArabicFontSize(nextSize);
                                     }}
                                     activeOpacity={0.7}
                                 >
@@ -1515,6 +1503,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
+    centeredReaderTitle: { position: 'absolute', left: 120, right: 120, top: 0, bottom: 0 },
     readerActionButton: { width: 36 },
     toastContainer: {
         position: 'absolute',

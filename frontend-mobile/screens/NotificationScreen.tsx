@@ -41,7 +41,7 @@ export default function NotificationScreen({ navigation }: any) {
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
 
-    const [activeTab, setActiveTab] = useState<'alerts' | 'reminders'>('alerts');
+    const [activeTab, setActiveTab] = useState<'unread' | 'alerts' | 'reminders'>('unread');
     const [userEmail, setUserEmail] = useState<string>('');
     const resolvingPrayerPrompt = useRef(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -91,10 +91,9 @@ export default function NotificationScreen({ navigation }: any) {
     const initData = async () => {
         const email = (await AsyncStorage.getItem('userEmail')) || '';
         setUserEmail(email);
-        // Automatically mark all as read upon opening Notification Center to clear the badge
-        const readNotifs = await markAllNotificationsAsRead(email);
+        const alerts = await loadNotifications(email);
         const rems = await loadReminderSettings();
-        setNotifications(readNotifs);
+        setNotifications(alerts);
         setReminders(rems);
     };
 
@@ -278,6 +277,7 @@ export default function NotificationScreen({ navigation }: any) {
     };
 
     const unreadCount = notifications.filter((n) => !n.read).length;
+    const visibleAlerts = activeTab === 'unread' ? notifications.filter((item) => !item.read) : notifications;
 
     return (
         <View style={[styles.fullBackground, { backgroundColor: colors.background }]}>
@@ -319,53 +319,30 @@ export default function NotificationScreen({ navigation }: any) {
             <View style={[styles.bodyContainer, { backgroundColor: colors.background }]}>
                 {/* Segmented Control */}
                 <View style={[styles.tabSegmentContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <TouchableOpacity
-                        style={[
-                            styles.segmentBtn,
-                            activeTab === 'alerts' && [styles.segmentBtnActive, { backgroundColor: colors.primaryLight }],
-                        ]}
-                        onPress={() => {
-                            soundHapticService.triggerFeedback();
-                            setActiveTab('alerts');
-                        }}
-                        activeOpacity={0.8}
-                    >
-                        <Text
-                            style={[
-                                styles.segmentBtnText,
-                                { color: activeTab === 'alerts' ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false },
-                                isUrdu && { fontSize: 14 },
-                            ]}
+                    {([
+                        ['unread', (isUrdu ? '\u0646\u0626\u06d2 \u0627\u0644\u0631\u0679\u0633' : 'Unread Alerts') + (unreadCount ? ` (${unreadCount})` : '')],
+                        ['alerts', isUrdu ? '\u062a\u0645\u0627\u0645 \u0627\u0644\u0631\u0679\u0633' : 'All / History'],
+                        ['reminders', t('reminderScheduleTab')],
+                    ] as const).map(([tab, label]) => (
+                        <TouchableOpacity
+                            key={tab}
+                            accessibilityRole="tab"
+                            accessibilityState={{ selected: activeTab === tab }}
+                            style={[styles.segmentBtn, activeTab === tab && { backgroundColor: colors.primaryLight }]}
+                            onPress={() => {
+                                soundHapticService.triggerFeedback();
+                                setActiveTab(tab);
+                            }}
                         >
-                            {t('alertsHistoryTab')} {unreadCount > 0 && `(${unreadCount})`}
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[
-                            styles.segmentBtn,
-                            activeTab === 'reminders' && [styles.segmentBtnActive, { backgroundColor: colors.primaryLight }],
-                        ]}
-                        onPress={() => {
-                            soundHapticService.triggerFeedback();
-                            setActiveTab('reminders');
-                        }}
-                        activeOpacity={0.8}
-                    >
-                        <Text
-                            style={[
-                                styles.segmentBtnText,
-                                { color: activeTab === 'reminders' ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold, includeFontPadding: false },
-                                isUrdu && { fontSize: 14 },
-                            ]}
-                        >
-                            {t('reminderScheduleTab')}
-                        </Text>
-                    </TouchableOpacity>
+                            <Text style={[styles.segmentBtnText, { textAlign: 'center', color: activeTab === tab ? colors.primary : colors.secondaryText, fontFamily: fonts.semiBold }]}>
+                                {label}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
                 </View>
 
                 {/* Tab 1: Alerts & History */}
-                {activeTab === 'alerts' ? (
+                {activeTab !== 'reminders' ? (
                     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                         {unreadCount > 0 && (
                             <View style={styles.subActionRow}>
@@ -380,18 +357,18 @@ export default function NotificationScreen({ navigation }: any) {
                             </View>
                         )}
 
-                        {notifications.length === 0 ? (
+                        {visibleAlerts.length === 0 ? (
                             <View style={styles.emptyContainer}>
                                 <Ionicons name="notifications-off-outline" size={48} color={colors.textPlaceholder} />
                                 <Text style={[styles.emptyTitle, { color: colors.text, fontFamily: fonts.bold }]}>
-                                    {t('noAlertsYet')}
+                                    {activeTab === 'unread' ? (isUrdu ? 'کوئی نیا الرٹ نہیں' : 'No unread alerts') : t('noAlertsYet')}
                                 </Text>
                                 <Text style={[styles.emptySub, { color: colors.secondaryText, fontFamily: fonts.regular }]}>
-                                    {isUrdu ? 'آپ کے تمام سابقہ نوٹیفکیشن محفوظ اور صاف ہیں۔' : 'You have cleared all alerts and history.'}
+                                    {activeTab === 'unread' ? (isUrdu ? '\u067e\u0631\u0627\u0646\u06d2 \u0627\u0644\u0631\u0679 \u062a\u0645\u0627\u0645 \u0627\u0644\u0631\u0679\u0633 \u0645\u06cc\u06ba \u062f\u06cc\u06a9\u06be\u06cc\u06ba\u06d4' : 'View previous alerts in All / History.') : null}
                                 </Text>
                             </View>
                         ) : (
-                            notifications.map((item) => (
+                            visibleAlerts.map((item) => (
                                 <TouchableOpacity
                                     key={item.id}
                                     style={[
@@ -401,6 +378,11 @@ export default function NotificationScreen({ navigation }: any) {
                                     ]}
                                     onPress={() => {
                                         soundHapticService.triggerFeedback();
+                                        if (!item.read) {
+                                            const updated = notifications.map(alert => alert.id === item.id ? { ...alert, read: true, isRead: true } : alert);
+                                            setNotifications(updated);
+                                            void saveNotifications(updated, userEmail);
+                                        }
                                         const text = `${item.title} ${item.message}`.toLowerCase();
                                         const isEvening = text.includes('evening') || text.includes('شام');
                                         const isAzkar = item.type === 'azkar' || text.includes('azkar') || text.includes('اذکار');

@@ -357,7 +357,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                 if (savedAsr === 'hanafi' || savedAsr === 'shafii') {
                     setAsrMethod(savedAsr);
                 }
-                if (savedFocus) {
+                if (fromSettings && savedFocus) {
                     try {
                         const parsed = JSON.parse(savedFocus);
                         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -427,12 +427,20 @@ export default function OnboardingScreen({ navigation, route }: any) {
     const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const offsetX = event.nativeEvent.contentOffset.x;
         const index = Math.round(offsetX / SCREEN_WIDTH);
+        if (index > 4 && selectedFocuses.length === 0) {
+            scrollRef.current?.scrollTo({ x: 4 * SCREEN_WIDTH, animated: false });
+            setCurrentIndex(4);
+            return;
+        }
         if (index !== currentIndex && index >= 0 && index < TOTAL_SLIDES) {
             setCurrentIndex(index);
         }
     };
 
+    const needsFocus = currentIndex === 4 && selectedFocuses.length === 0;
+
     const handleNext = () => {
+        if (needsFocus) return;
         soundHapticService.triggerFeedback();
         if (currentIndex < TOTAL_SLIDES - 1) {
             const nextIdx = currentIndex + 1;
@@ -631,9 +639,9 @@ export default function OnboardingScreen({ navigation, route }: any) {
                     ref={scrollRef}
                     horizontal
                     pagingEnabled
+                    disableIntervalMomentum
                     showsHorizontalScrollIndicator={false}
-                    onScroll={handleScroll}
-                    scrollEventThrottle={16}
+                    onMomentumScrollEnd={handleScroll}
                     bounces={false}
                     style={styles.carouselScrollView}
                 >
@@ -1065,7 +1073,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
                                             soundHapticService.triggerFeedback();
                                             setSelectedFocuses((prev) => {
                                                 if (prev.includes(item.id)) {
-                                                    return prev.length > 1 ? prev.filter((f) => f !== item.id) : prev;
+                                                    return prev.filter((f) => f !== item.id);
                                                 }
                                                 return [...prev, item.id];
                                             });
@@ -1180,7 +1188,7 @@ export default function OnboardingScreen({ navigation, route }: any) {
 
                     {/* Single Rounded Forest-Green Primary CTA Button */}
                     {(() => {
-                        const isFocusSlideDisabled = currentIndex === 3 && selectedFocuses.length === 0;
+                        const isFocusSlideDisabled = needsFocus;
                         return (
                             <TouchableOpacity
                                 style={[styles.primaryButton, { backgroundColor: '#0D5C3A', opacity: isFocusSlideDisabled ? 0.45 : 1 }]}

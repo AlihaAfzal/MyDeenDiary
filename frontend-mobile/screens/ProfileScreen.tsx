@@ -24,6 +24,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
+import { File, Paths } from 'expo-file-system';
+import { captureRef } from 'react-native-view-shot';
 import { API_BASE_URL, fetchAccount, fetchWithTimeout } from './config';
 import { isValidPassword, PASSWORD_LENGTH_MESSAGE, PASSWORD_MAX_LENGTH } from '../constants/passwordRules';
 import { useTheme } from '../context/ThemeContext';
@@ -50,6 +52,23 @@ import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
 import TasbeehIcon from '../components/TasbeehIcon';
 
 type ReminderEditorId = 'daily_check_in' | 'morning_azkar' | 'evening_azkar' | 'friday_kahf';
+const PHOTO_PREVIEW_SIZE = 140;
+const CENTERED_PHOTO = { scale: 1, x: 0, y: 0 };
+
+function limitPhotoCrop(scale: number, x: number, y: number) {
+    const limit = PHOTO_PREVIEW_SIZE * (scale - 1) / 2;
+    return { scale, x: Math.max(-limit, Math.min(limit, x)), y: Math.max(-limit, Math.min(limit, y)) };
+}
+
+function removeManagedPhoto(uri: string | null) {
+    if (!uri?.startsWith(Paths.document.uri + 'profile-photo-')) return;
+    try {
+        const file = new File(uri);
+        if (file.exists) file.delete();
+    } catch {
+        // The profile still uses the newly saved photo.
+    }
+}
 
 const REMINDER_OPTIONS = [
     { id: 'daily_check_in', icon: 'newspaper-outline', title: 'Daily Report Check-in', titleUr: 'روزانہ رپورٹ چیک اِن', presetHours: [21, 21.5, 22] },
@@ -71,6 +90,11 @@ export default function ProfileScreen({ navigation }: any) {
     const [tempSelectedImage, setTempSelectedImage] = useState<string | null>(null);
     const [photoActionModalVisible, setPhotoActionModalVisible] = useState(false);
     const [imagePreviewModal, setImagePreviewModal] = useState(false);
+    const [editingPhotoCrop, setEditingPhotoCrop] = useState(false);
+    const [savingPhoto, setSavingPhoto] = useState(false);
+    const [photoCrop, setPhotoCrop] = useState(CENTERED_PHOTO);
+    const photoPreviewRef = useRef<React.ComponentRef<typeof View>>(null);
+    const cropDrag = useRef({ pageX: 0, pageY: 0, x: 0, y: 0 });
     const [editProfileModalVisible, setEditProfileModalVisible] = useState(false);
     const [walkthroughModalVisible, setWalkthroughModalVisible] = useState(false);
     const [profileMessage, setProfileMessage] = useState('');
@@ -507,22 +531,16 @@ export default function ProfileScreen({ navigation }: any) {
 
     const handlePickImage = async () => {
         soundHapticService.triggerFeedback();
-        const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permissionResult.granted) {
-            Alert.alert(
-                isUrdu ? 'اجازت درکار ہے' : 'Permission Denied',
-                isUrdu ? 'پروفائل تصویر منتخب کرنے کے لیے گیلری کی اجازت ضروری ہے۔' : 'Gallery access is required to choose a profile photo.'
-            );
-            return;
-        }
-
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
-            allowsEditing: false,
+            allowsEditing: true,
+            aspect: [1, 1],
             quality: 0.8,
         });
 
         if (!result.canceled && result.assets && result.assets[0].uri) {
+            setPhotoCrop(CENTERED_PHOTO);
+            setEditingPhotoCrop(false);
             setTempSelectedImage(result.assets[0].uri);
             setImagePreviewModal(true);
         }
@@ -538,11 +556,13 @@ export default function ProfileScreen({ navigation }: any) {
 
     const handleRemovePhoto = async () => {
         soundHapticService.triggerFeedback();
+        const previousPhoto = await AsyncStorage.getItem(email ? `userProfilePic_${email}` : 'userProfilePic').catch(() => null);
         setProfileImage(null);
         if (email) {
             await AsyncStorage.removeItem(`userProfilePic_${email}`).catch(() => { });
         }
         await AsyncStorage.removeItem('userProfilePic').catch(() => { });
+        removeManagedPhoto(previousPhoto);
         setPhotoActionModalVisible(false);
         setProfileMessage(isUrdu ? 'پروفائل تصویر ہٹا دی گئی۔' : 'Profile photo removed.');
         setTimeout(() => setProfileMessage(''), 3000);
@@ -550,15 +570,30 @@ export default function ProfileScreen({ navigation }: any) {
 
     const handleApplyPhoto = async () => {
         soundHapticService.triggerFeedback();
-        if (!tempSelectedImage) return;
-        setProfileImage(tempSelectedImage);
-
-        if (email) {
-            await AsyncStorage.setItem(`userProfilePic_${email}`, tempSelectedImage).catch(() => { });
+        if (!tempSelectedImage || savingPhoto) return;
+        setSavingPhoto(true);
+        try {
+            const previousPhoto = await AsyncStorage.getItem(email ? `userProfilePic_${email}` : 'userProfilePic').catch(() => null);
+            const source = photoCrop.scale > 1 && photoPreviewRef.current
+                ? await captureRef(photoPreviewRef.current, { format: 'jpg', quality: 0.9 })
+                : tempSelectedImage;
+            const sourceFile = new File(source);
+            const extension = sourceFile.extension || '.jpg';
+            const photoFile = new File(Paths.document, `profile-photo-${Date.now()}${extension}`);
+            sourceFile.copy(photoFile);
+            const updates: [string, string][] = [['userProfilePic', photoFile.uri]];
+            if (email) updates.push([`userProfilePic_${email}`, photoFile.uri]);
+            await AsyncStorage.multiSet(updates);
+            removeManagedPhoto(previousPhoto);
+            setProfileImage(photoFile.uri);
+            setImagePreviewModal(false);
+            setTempSelectedImage(null);
+        } catch {
+            Alert.alert(isUrdu ? 'تصویر محفوظ نہیں ہو سکی' : 'Could not save profile picture', isUrdu ? 'دوبارہ کوشش کریں۔' : 'Please try again.');
+            return;
+        } finally {
+            setSavingPhoto(false);
         }
-        await AsyncStorage.setItem('userProfilePic', tempSelectedImage).catch(() => { });
-        setImagePreviewModal(false);
-        setTempSelectedImage(null);
         setProfileMessage(isUrdu ? 'پروفائل تصویر کامیابی سے اپ ڈیٹ ہو گئی۔' : 'Profile picture updated successfully.');
         setTimeout(() => setProfileMessage(''), 3000);
     };
@@ -831,7 +866,9 @@ export default function ProfileScreen({ navigation }: any) {
                 setDeletionPassword('');
             }
 
+            const deletedPhoto = await AsyncStorage.getItem(`userProfilePic_${email}`).catch(() => null);
             await clearDeletedAccountData(email);
+            removeManagedPhoto(deletedPhoto);
             setDeletionVisible(false);
             setEmail('');
             setName('');
@@ -2246,6 +2283,7 @@ export default function ProfileScreen({ navigation }: any) {
                     animationType="slide"
                     transparent
                     onRequestClose={() => {
+                        if (savingPhoto) return;
                         setImagePreviewModal(false);
                         setTempSelectedImage(null);
                     }}
@@ -2261,11 +2299,53 @@ export default function ProfileScreen({ navigation }: any) {
                             </Text>
 
                             {tempSelectedImage && (
-                                <Image source={{ uri: tempSelectedImage }} style={[styles.previewImageRound, { borderColor: colors.primary }]} />
+                                <View style={styles.previewImageRound}>
+                                    <View
+                                        ref={photoPreviewRef}
+                                        collapsable={false}
+                                        style={styles.photoCropViewport}
+                                        onStartShouldSetResponder={() => editingPhotoCrop && photoCrop.scale > 1 && !savingPhoto}
+                                        onResponderGrant={({ nativeEvent }) => {
+                                            cropDrag.current = { pageX: nativeEvent.pageX, pageY: nativeEvent.pageY, x: photoCrop.x, y: photoCrop.y };
+                                        }}
+                                        onResponderMove={({ nativeEvent }) => {
+                                            const drag = cropDrag.current;
+                                            setPhotoCrop(limitPhotoCrop(photoCrop.scale, drag.x + nativeEvent.pageX - drag.pageX, drag.y + nativeEvent.pageY - drag.pageY));
+                                        }}
+                                    >
+                                        <Image
+                                            source={{ uri: tempSelectedImage }}
+                                            style={[styles.photoCropViewport, {
+                                                transform: [{ translateX: photoCrop.x }, { translateY: photoCrop.y }, { scale: photoCrop.scale }],
+                                            }]}
+                                        />
+                                    </View>
+                                    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: PHOTO_PREVIEW_SIZE / 2, borderWidth: 3, borderColor: colors.primary }]} />
+                                </View>
+                            )}
+                            <TouchableOpacity disabled={savingPhoto} accessibilityRole="button" accessibilityState={{ expanded: editingPhotoCrop }}
+                                onPress={() => setEditingPhotoCrop(value => !value)}
+                                style={{ alignSelf: 'center', padding: 8 }}>
+                                <Text style={{ color: colors.primary, fontFamily: fonts.semiBold }}>
+                                    {editingPhotoCrop ? (isUrdu ? 'ہو گیا' : 'Done editing') : (isUrdu ? 'تصویر تراشیں' : 'Edit crop')}
+                                </Text>
+                            </TouchableOpacity>
+                            {editingPhotoCrop && (
+                                <View style={styles.photoCropControls}>
+                                    {([-0.25, 0.25] as const).map(delta => (
+                                        <TouchableOpacity key={delta} disabled={savingPhoto} accessibilityRole="button"
+                                            accessibilityLabel={delta < 0 ? (isUrdu ? 'چھوٹا کریں' : 'Zoom out') : (isUrdu ? 'بڑا کریں' : 'Zoom in')}
+                                            style={{ padding: 10 }}
+                                            onPress={() => setPhotoCrop(current => limitPhotoCrop(Math.max(1, Math.min(3, current.scale + delta)), current.x, current.y))}>
+                                            <Ionicons name={delta < 0 ? 'remove' : 'add'} size={22} color={colors.primary} />
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
                             )}
 
                             <View style={styles.photoModalActionRow}>
                                 <TouchableOpacity
+                                    disabled={savingPhoto}
                                     style={[styles.cancelPhotoBtn, { backgroundColor: colors.background }]}
                                     onPress={() => {
                                         setImagePreviewModal(false);
@@ -2277,7 +2357,7 @@ export default function ProfileScreen({ navigation }: any) {
                                     </Text>
                                 </TouchableOpacity>
 
-                                <TouchableOpacity style={[styles.applyPhotoBtn, { backgroundColor: colors.primary }]} onPress={handleApplyPhoto}>
+                                <TouchableOpacity disabled={savingPhoto} style={[styles.applyPhotoBtn, { backgroundColor: colors.primary }]} onPress={handleApplyPhoto}>
                                     <Ionicons
                                         name="checkmark-circle-outline"
                                         size={18}
@@ -3298,13 +3378,14 @@ const styles = StyleSheet.create({
 
     photoModalSub: { fontSize: 12, marginTop: 4, marginBottom: 16 },
     previewImageRound: {
-        width: 140,
-        height: 140,
-        borderRadius: 70,
+        width: PHOTO_PREVIEW_SIZE,
+        height: PHOTO_PREVIEW_SIZE,
+        borderRadius: PHOTO_PREVIEW_SIZE / 2,
         alignSelf: 'center',
-        borderWidth: 3,
-        marginBottom: 20,
+        overflow: 'hidden',
     },
+    photoCropViewport: { width: PHOTO_PREVIEW_SIZE, height: PHOTO_PREVIEW_SIZE, overflow: 'hidden' },
+    photoCropControls: { flexDirection: 'row', justifyContent: 'center', gap: 20, marginBottom: 8 },
     photoModalActionRow: { flexDirection: 'row', gap: 12, width: '100%' },
     cancelPhotoBtn: {
         flex: 1,

@@ -1,3 +1,4 @@
+import { queueProgressSync } from '../services/progressSync';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
     View,
@@ -27,7 +28,7 @@ import { API_BASE_URL, fetchAccount } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
-import WalkthroughModal from '../components/WalkthroughModal';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import {
     getLocalDateStr,
     getEmailKey,
@@ -65,7 +66,7 @@ export default function MonthlyScreen({ navigation }: any) {
 
     const [addHabitModalVisible, setAddHabitModalVisible] = useState(false);
     const [newHabitInput, setNewHabitInput] = useState('');
-    const [spotlightVisible, setSpotlightVisible] = useState(false);
+    const spotlight = useFirstWalkthrough(loading ? null : 'monthly');
 
     const exportCardPreviewRef = useRef<any>(null);
     const monthlyScrollRef = useRef<any>(null);
@@ -252,21 +253,6 @@ export default function MonthlyScreen({ navigation }: any) {
             const controller = new AbortController();
             fetchMatrixAndHabits(controller.signal);
 
-            // Check first-time spotlight for Monthly Log screen scoped per user
-            AsyncStorage.getItem('userEmail').then(async (email) => {
-                try {
-                    const cleanEmail = (email || '').trim().toLowerCase();
-                    const emailKey = cleanEmail || 'guest';
-                    const hasSeen = (await AsyncStorage.getItem(`hasSeenSpotlight_monthly_${emailKey}`)) === 'true';
-                    if (!hasSeen) {
-                        setTimeout(() => {
-                            setSpotlightVisible(true);
-                        }, 600);
-                    }
-                } catch {
-                    // Non-blocking
-                }
-            });
             return () => controller.abort();
         }, [selectedYear, selectedMonth])
     );
@@ -371,17 +357,13 @@ export default function MonthlyScreen({ navigation }: any) {
         if (!email) return;
 
         try {
-            await fetchAccount(`${API_BASE_URL}/save-progress`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email,
-                    date_str: dateStr,
-                    [habitId]: nextVal,
-                    ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(habitId) && dateStr < todayDateStr
-                        ? { [`${habitId}_review_missed`]: !nextVal }
-                        : {}),
-                }),
+            await queueProgressSync({
+                email,
+                date_str: dateStr,
+                [habitId]: nextVal,
+                ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(habitId) && dateStr < todayDateStr
+                    ? { [`${habitId}_review_missed`]: !nextVal }
+                    : {}),
             });
         } catch {
             // Silently ignore
@@ -797,13 +779,12 @@ export default function MonthlyScreen({ navigation }: any) {
                 throw new Error('Image capture failed to produce a valid URI');
             }
 
-            // Check permissions with writeOnly: true for Android 13/14+ compatibility
-            let perm = await MediaLibrary.getPermissionsAsync(true);
-            if (perm.status !== 'granted') {
-                perm = await MediaLibrary.requestPermissionsAsync(true);
-            }
+            const canSaveWithoutPermission = Platform.OS === 'android' && Number(Platform.Version) >= 29;
+            const canSave = canSaveWithoutPermission
+                || (await MediaLibrary.getPermissionsAsync(true)).granted
+                || (await MediaLibrary.requestPermissionsAsync(true)).granted;
 
-            if (perm.status === 'granted') {
+            if (canSave) {
                 await MediaLibrary.Asset.create(imageUri);
                 Alert.alert(
                     isUrdu ? 'کامیابی' : 'Saved to Gallery',
@@ -946,15 +927,41 @@ export default function MonthlyScreen({ navigation }: any) {
                             <ActivityIndicator size="small" color={colors.primary} />
                         </View>
                     ) : (
-                        <View ref={gridTargetRef} style={[styles.spreadsheetContainer, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
-                            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={styles.horizontalScroll}>
-                                <View>
-                                    <View style={[styles.tableHeaderRow, { backgroundColor: colors.primary }]}>
-                                        <View style={styles.habitNameHeaderCell}>
-                                            <Text style={[styles.headerCellText, { fontFamily: fonts.bold }]}>
-                                                {isUrdu ? 'نماز / معمول' : 'HABIT / SALAH'}
+                        <View ref={gridTargetRef} style={[styles.spreadsheetContainer, { flexDirection: 'row', backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(15, 41, 30, 0.05)' }]}>
+                            <View>
+                                <View style={[styles.tableHeaderRow, { backgroundColor: colors.primary }]}>
+                                    <View style={styles.habitNameHeaderCell}>
+                                        <Text style={[styles.headerCellText, { fontFamily: fonts.bold }]}>
+                                            {isUrdu ? 'نماز / معمول' : 'HABIT / SALAH'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                {habits.map(habit => (
+                                    <View key={habit.id} style={[styles.tableBodyRow, { borderBottomColor: colors.border }]}>
+                                        <View style={[styles.habitNameBodyCell, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
+                                            <Text style={[styles.habitLabelText, { color: colors.text, fontFamily: fonts.semiBold }]} numberOfLines={1}>
+                                                {t(habit.key, habit.key)}
                                             </Text>
                                         </View>
+                                    </View>
+                                ))}
+                                <TouchableOpacity style={[styles.tableBodyRow, styles.addHabitTableRow, { borderBottomColor: colors.border, backgroundColor: isDark ? 'rgba(15, 41, 30, 0.25)' : '#F0FDF4' }]}
+                                    onPress={() => {
+                                        soundHapticService.triggerFeedback();
+                                        setAddHabitModalVisible(true);
+                                    }}
+                                >
+                                    <View style={[styles.habitNameBodyCell, styles.addHabitNameCell, { borderRightColor: colors.border, backgroundColor: 'transparent' }]}>
+                                        <Ionicons name="add-circle-outline" size={15} color={colors.primary} style={{ marginRight: 5 }} />
+                                        <Text style={[styles.addHabitRowText, { color: colors.primary, fontFamily: fonts.bold }]} numberOfLines={1}>
+                                            {isUrdu ? '+ نئی عادت شامل کریں' : '+ Add Custom Habit'}
+                                        </Text>
+                                    </View>
+                                </TouchableOpacity>
+                            </View>
+                            <ScrollView style={{ flex: 1 }} horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={styles.horizontalScroll}>
+                                <View>
+                                    <View style={[styles.tableHeaderRow, { backgroundColor: colors.primary }]}>
                                         {daysInMonth.map((day) => (
                                             <View key={day} style={styles.dayHeaderCell}>
                                                 <Text style={[styles.dayCellText, { color: colors.gold, fontFamily: fonts.bold }]}>{day}</Text>
@@ -973,14 +980,8 @@ export default function MonthlyScreen({ navigation }: any) {
 
                                     {habits.map((habit) => {
                                         const stats = getRowStats(habit.id);
-                                        const labelText = t(habit.key, habit.key);
                                         return (
                                             <View key={habit.id} style={[styles.tableBodyRow, { borderBottomColor: colors.border }]}>
-                                                <View style={[styles.habitNameBodyCell, { borderRightColor: colors.border, backgroundColor: colors.surface }]}>
-                                                    <Text style={[styles.habitLabelText, { color: colors.text, fontFamily: fonts.semiBold }]} numberOfLines={1}>
-                                                        {labelText}
-                                                    </Text>
-                                                </View>
                                                 {daysInMonth.map((day) => {
                                                     const key = `${habit.id}_${day}`;
                                                     const isChecked = !!matrixData[key];
@@ -1044,12 +1045,6 @@ export default function MonthlyScreen({ navigation }: any) {
                                         }}
                                         activeOpacity={0.7}
                                     >
-                                        <View style={[styles.habitNameBodyCell, styles.addHabitNameCell, { borderRightColor: colors.border, backgroundColor: 'transparent' }]}>
-                                            <Ionicons name="add-circle-outline" size={15} color={colors.primary} style={{ marginRight: 5 }} />
-                                            <Text style={[styles.addHabitRowText, { color: colors.primary, fontFamily: fonts.bold }]} numberOfLines={1}>
-                                                {isUrdu ? '+ نئی عادت شامل کریں' : '+ Add Custom Habit'}
-                                            </Text>
-                                        </View>
                                         {daysInMonth.map((day) => (
                                             <View
                                                 key={`add-day-${day}`}
@@ -1688,9 +1683,8 @@ export default function MonthlyScreen({ navigation }: any) {
 
             {/* Monthly Log Spotlight Walkthrough */}
             <WalkthroughModal
-                visible={spotlightVisible}
+                {...spotlight}
                 screenKey="monthly"
-                onClose={() => setSpotlightVisible(false)}
                 targetRefs={{
                     grid: gridTargetRef,
                     qazasync: qazaSyncTargetRef,

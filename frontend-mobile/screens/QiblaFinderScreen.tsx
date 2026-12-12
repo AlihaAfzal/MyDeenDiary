@@ -15,7 +15,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { Magnetometer, MagnetometerMeasurement } from 'expo-sensors';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle, Line, Text as SvgText, G, Polygon, Rect, Path } from 'react-native-svg';
 import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
@@ -122,6 +121,7 @@ export default function QiblaFinderScreen({ navigation }: any) {
 
     // Sensor State
     const [heading, setHeading] = useState<number>(0);
+    const [headingReliable, setHeadingReliable] = useState(false);
     const [isSensorAvailable, setIsSensorAvailable] = useState<boolean>(true);
     const [isAligned, setIsAligned] = useState<boolean>(false);
 
@@ -140,12 +140,39 @@ export default function QiblaFinderScreen({ navigation }: any) {
     // Initial Location & Sensor Setup
     useEffect(() => {
         setupLocation();
-        setupMagnetometer();
+    }, []);
+
+    useEffect(() => {
+        if (permissionStatus === 'checking') return;
+        let cancelled = false;
+        let subscription: Location.LocationSubscription | undefined;
+        setHeadingReliable(false);
+        setIsSensorAvailable(true);
+
+        Location.watchHeadingAsync(({ trueHeading, magHeading, accuracy }) => {
+            if (cancelled) return;
+            const hasTrueHeading = Number.isFinite(trueHeading) && trueHeading !== -1;
+            const degrees = hasTrueHeading ? trueHeading : magHeading;
+            if (!Number.isFinite(degrees) || (!hasTrueHeading && degrees < 0)) return;
+            setHeading((Math.round(degrees) + 360) % 360);
+            setHeadingReliable(hasTrueHeading && accuracy >= 2);
+        }, () => {
+            if (!cancelled) {
+                setHeadingReliable(false);
+                setIsSensorAvailable(false);
+            }
+        }).then(result => {
+            if (cancelled) result.remove();
+            else subscription = result;
+        }).catch(() => {
+            if (!cancelled) setIsSensorAvailable(false);
+        });
 
         return () => {
-            Magnetometer.removeAllListeners();
+            cancelled = true;
+            subscription?.remove();
         };
-    }, []);
+    }, [permissionStatus]);
 
     const setupLocation = async () => {
         try {
@@ -211,32 +238,6 @@ export default function QiblaFinderScreen({ navigation }: any) {
         });
     };
 
-    const setupMagnetometer = async () => {
-        try {
-            const available = await Magnetometer.isAvailableAsync();
-            setIsSensorAvailable(available);
-
-            if (!available) {
-                return;
-            }
-
-            // Set responsive sampling rate
-            Magnetometer.setUpdateInterval(50);
-
-            Magnetometer.addListener((data: MagnetometerMeasurement) => {
-                const { x, y } = data;
-                let angle = Math.atan2(-x, y) * (180 / Math.PI);
-                if (angle < 0) {
-                    angle += 360;
-                }
-                const roundedHeading = Math.round(angle);
-                setHeading(roundedHeading);
-            });
-        } catch {
-            setIsSensorAvailable(false);
-        }
-    };
-
     // Calculate Bearing and Distance
     const activeCoords = userCoords || { latitude: 24.8607, longitude: 67.0011 };
     const qiblaBearing = Math.round(calculateQiblaBearing(activeCoords.latitude, activeCoords.longitude));
@@ -245,7 +246,7 @@ export default function QiblaFinderScreen({ navigation }: any) {
     // Compute relative needle angle (Qibla direction relative to top of phone)
     const relativeNeedleAngle = (qiblaBearing - heading + 360) % 360;
     const alignmentDifference = Math.abs(getShortestAngleDiff(qiblaBearing, heading));
-    const currentlyAligned = alignmentDifference <= 3;
+    const currentlyAligned = headingReliable && alignmentDifference <= 3;
 
     // Smooth Continuous Animations
     useEffect(() => {
@@ -327,6 +328,14 @@ export default function QiblaFinderScreen({ navigation }: any) {
 
     // Guidance text
     const getGuidanceInfo = () => {
+        if (!headingReliable) {
+            return {
+                titleEn: 'Calculated Qibla bearing',
+                titleUr: 'قبلے کا حسابی زاویہ',
+                subtitleEn: `${qiblaBearing}° from true north. Waiting for a reliable compass reading.`,
+                subtitleUr: `حقیقی شمال سے ${qiblaBearing}°۔ قابل اعتماد کمپاس ریڈنگ کا انتظار ہے۔`,
+            };
+        }
         if (currentlyAligned) {
             return {
                 titleEn: 'Facing Qibla',
@@ -498,6 +507,12 @@ export default function QiblaFinderScreen({ navigation }: any) {
                                 : 'Compass magnetometer sensor unavailable. Displaying calculated bearing for selected city.'}
                         </Text>
                     </View>
+                )}
+
+                {isSensorAvailable && !headingReliable && permissionStatus !== 'checking' && (
+                    <Text style={[styles.sensorWarningText, { color: colors.secondaryText, fontFamily: fonts.regular, textAlign: 'center' }]}>
+                        {isUrdu ? '\u062f\u0631\u0633\u062a \u0633\u0645\u062a \u06a9\u06d2 \u0644\u06cc\u06d2 \u06a9\u0645\u067e\u0627\u0633 \u06a9\u06cc \u062a\u0631\u062a\u06cc\u0628 \u062f\u0631\u0633\u062a \u06a9\u0631\u06cc\u06ba\u06d4' : 'Compass accuracy is low. Enable location, move away from metal, and calibrate the phone.'}
+                    </Text>
                 )}
 
                 {/* Alignment Status Banner */}

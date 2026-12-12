@@ -19,7 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect, Line } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import WalkthroughModal from '../components/WalkthroughModal';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
@@ -135,24 +135,9 @@ const VibrationIcon = ({ size = 22, color = '#0D5C3A', active = true }: { size?:
 );
 
 export default function TasbeehScreen({ navigation }: any) {
-    const [showSpotlight, setShowSpotlight] = useState(false);
+    const spotlight = useFirstWalkthrough('tasbeeh');
     const counterTargetRef = useRef<React.ComponentRef<typeof TouchableOpacity>>(null);
 
-    useEffect(() => {
-        const checkSpotlight = async () => {
-            try {
-                const email = (await AsyncStorage.getItem('userEmail')) || '';
-                const emailKey = email.trim().toLowerCase() || 'guest';
-                const seen = await AsyncStorage.getItem(`hasSeenSpotlight_tasbeeh_${emailKey}`);
-                if (!seen) {
-                    setTimeout(() => setShowSpotlight(true), 450);
-                }
-            } catch {
-                // Ignore storage errors
-            }
-        };
-        checkSpotlight();
-    }, []);
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
     const { getArabicStyle } = useArabic();
@@ -179,7 +164,6 @@ export default function TasbeehScreen({ navigation }: any) {
     const [zikrModalVisible, setZikrModalVisible] = useState<boolean>(false);
     const [customZikrModalVisible, setCustomZikrModalVisible] = useState<boolean>(false);
     const [historyModalVisible, setHistoryModalVisible] = useState<boolean>(false);
-    const [celebrationVisible, setCelebrationVisible] = useState<boolean>(false);
 
     // Inputs inside modals
     const [customTargetInput, setCustomTargetInput] = useState<string>('');
@@ -382,7 +366,6 @@ export default function TasbeehScreen({ navigation }: any) {
                 } catch {}
             }
             persistTasbeehState(next, target, currentZikr, completedRounds + 1);
-            setTimeout(() => setCelebrationVisible(true), 2200);
             return;
         }
 
@@ -398,7 +381,6 @@ export default function TasbeehScreen({ navigation }: any) {
         }
         saveCurrentSession();
         persistTasbeehState(0, target, currentZikr, completedRounds);
-        setCelebrationVisible(false);
     };
 
     // Select Recitation
@@ -1050,8 +1032,8 @@ export default function TasbeehScreen({ navigation }: any) {
                 </KeyboardAvoidingView>
             </Modal>
 
-            <Modal visible={historyModalVisible} animationType="slide" onRequestClose={() => setHistoryModalVisible(false)}>
-                <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+            <Modal visible={historyModalVisible} statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setHistoryModalVisible(false)}>
+                <SafeAreaView style={[styles.customZikrScreen, { backgroundColor: colors.primary }]} edges={['top', 'bottom']}>
                     <StatusBar style="light" />
                     <View style={[styles.customZikrScreenHeader, { backgroundColor: colors.primary }]}>
                         <TouchableOpacity onPress={() => setHistoryModalVisible(false)} style={styles.modalCloseIconBtn} accessibilityLabel={isUrdu ? 'واپس' : 'Back'}>
@@ -1062,7 +1044,7 @@ export default function TasbeehScreen({ navigation }: any) {
                         </Text>
                         <View style={styles.modalCloseIconBtn} />
                     </View>
-                    <ScrollView contentContainerStyle={styles.historyContent} showsVerticalScrollIndicator={false}>
+                    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.historyContent} showsVerticalScrollIndicator={false}>
                         {history.length > 0 ? (
                             <>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.historyFilters}>
@@ -1162,44 +1144,9 @@ export default function TasbeehScreen({ navigation }: any) {
                 </SafeAreaView>
             </Modal>
 
-            {/* =========================================================================
-                TARGET COMPLETED CELEBRATION MODAL
-               ========================================================================= */}
-            <Modal visible={celebrationVisible} transparent={true} animationType="fade" onRequestClose={() => setCelebrationVisible(false)}>
-                <View style={styles.modalBackdrop}>
-                    <View style={[styles.celebrationCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
-                        <Text style={[styles.celebrationMainTitle, { color: colors.primary, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 22, lineHeight: 30 }]}>
-                            {t('completedCelebration')}
-                        </Text>
-
-                        <Text style={[styles.celebrationMessage, { color: colors.secondaryText, fontFamily: fonts.regular, includeFontPadding: false }, isUrdu && { fontSize: 15, lineHeight: 22 }]}>
-                            {t('celebrationSub')}
-                        </Text>
-
-                        <View style={[styles.celebrationCountPill, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                            <Text style={[styles.celebrationCountText, { color: colors.text, fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 15 }]}>
-                                {count} / {target} {isUrdu ? 'تسبیحات مکمل' : 'Recitations Completed'}
-                            </Text>
-                        </View>
-
-                        <TouchableOpacity
-                            style={[styles.nextRoundBtn, { backgroundColor: colors.primary }]}
-                            onPress={handleStartNextRound}
-                            activeOpacity={0.85}
-                        >
-                            <Ionicons name="refresh" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                            <Text style={[styles.nextRoundBtnText, { fontFamily: fonts.bold, includeFontPadding: false }, isUrdu && { fontSize: 16 }]}>
-                                {t('startNextRound')}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
-
             <WalkthroughModal
-                visible={showSpotlight}
+                {...spotlight}
                 screenKey="tasbeeh"
-                onClose={() => setShowSpotlight(false)}
                 targetRefs={{ counter: counterTargetRef }}
             />
         </View>
@@ -1545,53 +1492,5 @@ const styles = StyleSheet.create({
     saveCustomZikrBtnText: {
         color: '#FFFFFF',
         fontSize: 13.5,
-    },
-    celebrationCard: {
-        width: '100%',
-        borderRadius: 22,
-        padding: 24,
-        alignItems: 'center',
-        borderWidth: 1.5,
-    },
-    celebrationIconWrap: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 16,
-    },
-    celebrationMainTitle: {
-        fontSize: 20,
-        textAlign: 'center',
-        marginBottom: 8,
-    },
-    celebrationMessage: {
-        fontSize: 13,
-        textAlign: 'center',
-        lineHeight: 18,
-        marginBottom: 16,
-    },
-    celebrationCountPill: {
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        borderRadius: 20,
-        borderWidth: 1,
-        marginBottom: 20,
-    },
-    celebrationCountText: {
-        fontSize: 13,
-    },
-    nextRoundBtn: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'center',
-        width: '100%',
-        height: 50,
-        borderRadius: 12,
-    },
-    nextRoundBtnText: {
-        color: '#FFFFFF',
-        fontSize: 14,
     },
 });

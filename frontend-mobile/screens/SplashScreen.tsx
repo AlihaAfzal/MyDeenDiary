@@ -1,20 +1,30 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Image, TouchableWithoutFeedback } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { hasAccountSession } from '../services/api';
-import { clearSessionOnSignOut } from '../services/trackingService';
+import { clearSessionOnSignOut, getLocalDateStr, getLetterDraftKey } from '../services/trackingService';
 import { FONTS } from '../constants/theme';
 
 export default function SplashScreen({ navigation }: any) {
+    const proceeding = useRef(false);
     const handleProceed = async () => {
+        if (proceeding.current) return;
+        proceeding.current = true;
         try {
+            const firstUse = await AsyncStorage.getItem('prayerReviewFirstLocalUseDate');
+            if (!firstUse) await AsyncStorage.setItem('prayerReviewFirstLocalUseDate', getLocalDateStr());
             const savedEmail = await AsyncStorage.getItem('userEmail');
             const hasCompleted = await AsyncStorage.getItem('hasCompletedOnboarding');
 
             if (savedEmail && savedEmail.trim() !== '') {
                 if (await hasAccountSession(savedEmail)) {
-                    navigation.replace('MainHub');
+                    const draft = await AsyncStorage.getItem(getLetterDraftKey(savedEmail)).catch(() => null);
+                    if (draft) {
+                        navigation.reset({ index: 1, routes: [{ name: 'MainHub' }, { name: 'LettersToAllah' }] });
+                    } else {
+                        navigation.replace('MainHub');
+                    }
                 } else {
                     await clearSessionOnSignOut();
                     navigation.replace('Login');

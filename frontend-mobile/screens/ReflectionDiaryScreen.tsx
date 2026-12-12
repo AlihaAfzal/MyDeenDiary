@@ -14,6 +14,7 @@ import {
     ActivityIndicator,
     Keyboard,
     KeyboardAvoidingView,
+    AppState,
 } from 'react-native';
 import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,13 +25,19 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Asset, getPermissionsAsync, requestPermissionsAsync } from 'expo-media-library';
+import { Platform } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic, URDU_CURATED_FONTS, UrduFontOption } from '../context/ArabicContext';
 import { soundHapticService } from '../services/soundHapticsService';
-import { getLocalDateStr } from '../services/trackingService';
+import { getLetterDraftKey, getLocalDateStr } from '../services/trackingService';
+import {
+    deleteSyncedReflection, enterLetterScreen, getLetterStorageKey as getStorageKey,
+    getLetterSyncId as syncId, getPendingDeletionKey, readPendingDeletions,
+    retryPendingLetters, syncReflection, waitForBackgroundLetterRetry,
+} from '../services/letterSync';
 import { API_BASE_URL, fetchAccount } from './config';
 
 export type LetterMood = 'Peaceful' | 'Anxious' | 'Grateful' | 'Repentant' | 'Hopeful';
@@ -503,6 +510,21 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const selectedFontLabel = URDU_CURATED_FONTS.find(font => font.fontFamily === entryFontFamily)?.[isUrdu ? 'nameUr' : 'nameEn'] || (entryFontStyle === 'handwriting' ? (isUrdu ? 'ہینڈ رائٹنگ' : 'Handwriting') : entryFontStyle === 'calligraphy' ? 'Serif' : (isUrdu ? 'سادہ' : 'Simple'));
     // Modal state for Reading Full Letter
     const [readingEntry, setReadingEntry] = useState<ReflectionEntry | null>(null);
+    const composerScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+    const letterBodyRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+    const composerOffset = useRef(0);
+    const bodySelection = useRef({ start: 0, end: 0 });
+    const [caretIndex, setCaretIndex] = useState(0);
+    const [restoredSelection, setRestoredSelection] = useState<{ start: number; end: number }>();
+    const restoredOffset = useRef<number | null>(null);
+    const restoredDraft = useRef(false);
+    const draftId = useRef('');
+    const composerOpen = useRef(false);
+    composerOpen.current = modalVisible;
+    const persistDraftRef = useRef<() => void>(() => {});
+    const draftWrite = useRef(Promise.resolve());
+    const loadingReflections = useRef(false);
+    const localMutation = useRef(false);
     const [exportEntry, setExportEntry] = useState<ReflectionEntry | null>(null);
     const [exporting, setExporting] = useState<'pdf' | 'image' | 'gallery' | null>(null);
     const exportPreviewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -511,55 +533,64 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const [searchQuery, setSearchQuery] = useState<string>('');
     const lettersSpotlight = useFirstWalkthrough(modalVisible || readingEntry || exportEntry ? null : 'letters');
 
-    const getStorageKey = (email: string) => `userReflections_${email || 'guest'}`;
-    const syncId = (entry: ReflectionEntry) => /^reflection_[0-9]+_[a-z0-9]+$/.test(entry.id) ? entry.id : entry.date;
-    const getPendingDeletionKey = (email: string) => `pendingReflectionDeletes_${email}`;
-
-    const readPendingDeletions = async (email: string): Promise<string[]> => {
-        try {
-            const raw = await AsyncStorage.getItem(getPendingDeletionKey(email));
-            const dates = raw ? JSON.parse(raw) : [];
-            return Array.isArray(dates) ? dates.filter((date): date is string => typeof date === 'string') : [];
-        } catch {
-            return [];
-        }
-    };
-
-    const deleteSyncedReflection = async (email: string, date: string): Promise<void> => {
-        const response = await fetchAccount(
-            `${API_BASE_URL}/reflections/${encodeURIComponent(email)}/${encodeURIComponent(date)}`,
-            { method: 'DELETE' },
-            5000
-        );
-        if (!response.ok) throw new Error('Cloud deletion failed');
-    };
-
-    const syncReflection = async (email: string, entry: ReflectionEntry): Promise<void> => {
-        const { pendingSync, ...letter } = entry;
-        const response = await fetchAccount(
-            `${API_BASE_URL}/reflections/${encodeURIComponent(email)}/${encodeURIComponent(syncId(entry))}`,
-            {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(letter),
-            },
-            4000
-        );
-        if (!response.ok || (await response.json()).status !== 'success') {
-            throw new Error('Cloud save failed');
-        }
-    };
-
     useEffect(() => {
-        loadReflections();
+        const leave = enterLetterScreen();
+        void loadReflections();
         AsyncStorage.getItem('lettersPageTone').then(value => {
             if (value === 'plain' || value === 'soft' || value === 'warm') setPageTone(value);
         }).catch(() => undefined);
+        return leave;
     }, []);
 
-    const loadReflections = async () => {
-        setLoading(true);
+    const writeDraft = (snapshot: string | null) => {
+        const key = getLetterDraftKey(userEmail);
+        draftWrite.current = draftWrite.current.catch(() => {}).then(() =>
+            snapshot === null ? AsyncStorage.removeItem(key) : AsyncStorage.setItem(key, snapshot)
+        );
+        return draftWrite.current;
+    };
+
+    const persistDraft = () => {
+        if (!modalVisible || readingEntry || localMutation.current) return;
+        void writeDraft(JSON.stringify({
+            id: draftId.current,
+            editingEntry,
+            text: entryText, heading: entryHeading, date: entryDate,
+            fontStyle: entryFontStyle, fontFamily: entryFontFamily, fontSize: entryFontSize,
+            mood: selectedMood, stickers: entryStickers, stickerLayout: entryStickerLayout,
+            selection: bodySelection.current, offset: composerOffset.current,
+        })).catch(() => {});
+    };
+    persistDraftRef.current = persistDraft;
+
+    useEffect(persistDraft, [
+        modalVisible, readingEntry, editingEntry, entryText, entryHeading, entryDate, entryFontStyle,
+        entryFontFamily, entryFontSize, selectedMood, entryStickers, entryStickerLayout, userEmail,
+    ]);
+
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', state => {
+            if (state === 'active') {
+                if (userEmail && !composerOpen.current) void loadReflections(true);
+            } else {
+                persistDraftRef.current();
+            }
+        });
+        const retry = setInterval(() => {
+            if (AppState.currentState === 'active' && userEmail && !composerOpen.current) void loadReflections(true);
+        }, 15000);
+        return () => {
+            subscription.remove();
+            clearInterval(retry);
+        };
+    }, [userEmail]);
+
+    const loadReflections = async (pendingOnly = false) => {
+        if (loadingReflections.current || localMutation.current) return;
+        loadingReflections.current = true;
+        if (!pendingOnly) setLoading(true);
         try {
+            await waitForBackgroundLetterRetry();
             const email = (await AsyncStorage.getItem('userEmail')) || '';
             setUserEmail(email);
 
@@ -575,39 +606,45 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 }
             }
 
+            if (!restoredDraft.current) {
+                restoredDraft.current = true;
+                const rawDraft = await AsyncStorage.getItem(getLetterDraftKey(email));
+                if (rawDraft) {
+                    try {
+                        const draft = JSON.parse(rawDraft);
+                        if (typeof draft.text === 'string' && typeof draft.date === 'string') {
+                            draftId.current = draft.id ?? draft.editingEntry?.id ?? '';
+                            setEditingEntry(draft.editingEntry ?? null);
+                            setEntryText(draft.text);
+                            setEntryHeading(draft.heading ?? '');
+                            setEntryDate(draft.date);
+                            setEntryFontStyle(draft.fontStyle ?? 'simple');
+                            setEntryFontFamily(draft.fontFamily ?? fonts.regular);
+                            setEntryFontSize(draft.fontSize ?? 18);
+                            setSelectedMood(draft.mood);
+                            setEntryStickers(draft.stickers ?? []);
+                            setEntryStickerLayout(draft.stickerLayout ?? []);
+                            restoredOffset.current = draft.offset ?? 0;
+                            composerOffset.current = restoredOffset.current ?? 0;
+                            bodySelection.current = draft.selection ?? { start: draft.text.length, end: draft.text.length };
+                            setCaretIndex(bodySelection.current.end);
+                            setRestoredSelection(bodySelection.current);
+                            setModalVisible(true);
+                        }
+                    } catch {
+                        // Ignore unreadable local drafts.
+                    }
+                }
+            }
+            if (!pendingOnly) setEntries(localList);
+
             // Retry offline deletions before merging cloud entries back into local storage.
             if (email) {
                 const pendingDates = await readPendingDeletions(email);
-                const remainingDates: string[] = [];
-                for (const date of pendingDates) {
-                    try {
-                        await deleteSyncedReflection(email, date);
-                    } catch {
-                        remainingDates.push(date);
-                    }
-                }
-                if (remainingDates.length !== pendingDates.length) {
-                    await AsyncStorage.setItem(getPendingDeletionKey(email), JSON.stringify(remainingDates));
-                }
-                localList = localList.filter(entry => !pendingDates.includes(syncId(entry)));
-                const pendingEntries = localList.filter(entry => entry.pendingSync);
-                const syncedIds = new Set<string>();
-                for (let index = 0; index < pendingEntries.length; index += 4) {
-                    await Promise.all(pendingEntries.slice(index, index + 4).map(async entry => {
-                        try {
-                            await syncReflection(email, entry);
-                            syncedIds.add(syncId(entry));
-                        } catch {
-                            // Keep the local record pending so it can be retried.
-                        }
-                    }));
-                }
-                localList = localList.map(entry => syncedIds.has(syncId(entry)) ? { ...entry, pendingSync: undefined } : entry);
-                if (pendingDates.length || syncedIds.size) {
-                    await AsyncStorage.setItem(key, JSON.stringify(localList)).catch(() => { });
-                }
+                if (pendingOnly && !pendingDates.length && !localList.some(entry => entry.pendingSync)) return;
+                localList = await retryPendingLetters(email, localList, pendingDates);
 
-                try {
+                if (!pendingOnly) try {
                     const res = await fetchAccount(`${API_BASE_URL}/reflections/${encodeURIComponent(email)}`, {}, 5000);
                     if (res.ok) {
                         const data = await res.json();
@@ -659,9 +696,10 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             });
             setEntries(localList);
         } catch {
-            setEntries([]);
+            if (!pendingOnly) setEntries([]);
         } finally {
-            setLoading(false);
+            loadingReflections.current = false;
+            if (!pendingOnly) setLoading(false);
         }
     };
 
@@ -679,7 +717,12 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     const handleOpenAddModal = () => {
         if (loading) return;
         soundHapticService.triggerFeedback();
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = getLocalDateStr();
+        draftId.current = `reflection_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        bodySelection.current = { start: 0, end: 0 };
+        setCaretIndex(0);
+        composerOffset.current = 0;
+        setRestoredSelection(undefined);
         setEditingEntry(null);
         setEntryDate(todayStr);
         setEntryText('');
@@ -700,6 +743,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
 
     const handleOpenEditModal = (entry: ReflectionEntry) => {
         soundHapticService.triggerFeedback();
+        draftId.current = entry.id;
+        bodySelection.current = { start: entry.text.length, end: entry.text.length };
+        setCaretIndex(entry.text.length);
+        composerOffset.current = 0;
+        setRestoredSelection(undefined);
         setEditingEntry(entry);
         setEntryDate(entry.date);
         setEntryText(entry.text);
@@ -719,6 +767,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         setModalVisible(true);
     };
 
+    const handleReadLetter = (entry: ReflectionEntry) => {
+        handleOpenEditModal(entry);
+        setReadingEntry(entry);
+    };
+
     const handlePromptChipPress = (starter: string) => {
         soundHapticService.triggerFeedback();
         if (!entryText.trim()) {
@@ -731,7 +784,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
     };
 
     const handleSaveEntry = async () => {
-        if (saving) return;
+        if (saving || localMutation.current || loadingReflections.current) return;
         if (!entryText.trim()) {
             Alert.alert(
                 isUrdu ? 'لازمی فیلڈ' : 'Required',
@@ -741,14 +794,15 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         }
 
         setSaving(true);
+        localMutation.current = true;
         soundHapticService.triggerFeedback();
 
         try {
-            const todayStr = entryDate || new Date().toISOString().split('T')[0];
+            const todayStr = entryDate || getLocalDateStr();
             const nowIso = new Date().toISOString();
             const calculatedHijri = getHijriDateString(nowIso, isUrdu);
             const savedEntry: ReflectionEntry = {
-                id: editingEntry?.id || `reflection_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+                id: draftId.current || `reflection_${Date.now()}_${Math.random().toString(36).slice(2)}`,
                 date: todayStr,
                 text: entryText.trim(),
                 heading: entryHeading.trim() || undefined,
@@ -762,10 +816,9 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 hijriDate: editingEntry?.hijriDate || calculatedHijri,
                 updatedAt: nowIso,
             };
-            const updatedEntries = editingEntry
-                ? entries.map(item => item.id === editingEntry.id ? savedEntry : item)
-                : [savedEntry, ...entries];
+            const updatedEntries = [savedEntry, ...entries.filter(item => item.id !== savedEntry.id)];
             await persistEntries(updatedEntries);
+            await writeDraft(null).catch(() => {});
 
             if (userEmail) {
                 try {
@@ -788,6 +841,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 isUrdu ? 'محفوظ کرنے میں مسئلہ پیش آیا۔' : 'Failed to save letter entry.'
             );
         } finally {
+            localMutation.current = false;
             setSaving(false);
         }
     };
@@ -803,9 +857,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                     text: isUrdu ? 'حذف کریں' : 'Delete',
                     style: 'destructive',
                     onPress: async () => {
+                        if (localMutation.current || loadingReflections.current) return;
                         const entry = entries.find((item) => item.id === entryId);
                         if (!entry) return;
                         const targetId = syncId(entry);
+                        localMutation.current = true;
 
                         try {
                             if (userEmail) {
@@ -838,6 +894,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             }
                         } catch {
                             Alert.alert('Could not delete letter', 'Please try again.');
+                        } finally {
+                            localMutation.current = false;
                         }
                     },
                 },
@@ -853,6 +911,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         }
         const hasChanges = Boolean(entryText.trim() || entryHeading.trim() || selectedMood || entryStickers.length || editingEntry?.stickers?.length || entryFontSize !== (editingEntry?.fontSize || 18) || entryFontFamily !== (editingEntry?.fontFamily || fonts.regular));
         if (!hasChanges) {
+            void writeDraft(null).catch(() => {});
             setModalVisible(false);
             return;
         }
@@ -861,7 +920,10 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
             isUrdu ? 'کیا آپ اس خط کو محفوظ کرنا چاہتے ہیں؟' : 'You have unsaved changes. Would you like to save them?',
             [
                 { text: isUrdu ? 'منسوخ' : 'Cancel', style: 'cancel' },
-                { text: isUrdu ? 'محفوظ نہ کریں' : 'Discard', style: 'destructive', onPress: () => setModalVisible(false) },
+                { text: isUrdu ? 'محفوظ نہ کریں' : 'Discard', style: 'destructive', onPress: () => {
+                    void writeDraft(null).catch(() => {});
+                    setModalVisible(false);
+                } },
                 { text: isUrdu ? 'محفوظ کریں' : 'Save', onPress: () => { void handleSaveEntry(); } },
             ]
         );
@@ -892,6 +954,11 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                 : fontFamily === 'serif'
                     ? Math.max(28, Math.round(fontSize * 1.65))
                     : Math.max(27, Math.round(fontSize * 1.62));
+        const writingStyle = {
+            fontFamily, fontSize, lineHeight: writingLineHeight,
+            textAlign: selectedWritingIsUrdu ? 'right' as const : 'left' as const,
+            writingDirection: selectedWritingIsUrdu ? 'rtl' as const : 'ltr' as const,
+        };
         return (
             <DiaryStickerPaper
                 paper={diaryPage}
@@ -939,23 +1006,55 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                             onTouchStart={editable ? () => setActiveSticker(null) : undefined}
                             onChangeText={setEntryHeading}
                         />
-                        <TextInput
-                            accessibilityLabel={isUrdu ? 'خط تحریر کریں' : 'Write your letter'}
-                            style={[
-                                styles.diaryInput,
-                                { color: journal.ink, fontFamily: fontFamily, fontSize: fontSize },
-                                { lineHeight: writingLineHeight },
-                                { textAlign: selectedWritingIsUrdu ? 'right' : 'left', writingDirection: selectedWritingIsUrdu ? 'rtl' : 'ltr' },
-                            ]}
-                            placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
-                            placeholderTextColor={journal.muted}
-                            multiline
-                            scrollEnabled={false}
-                            editable={editable}
-                            value={entry.text}
-                            onTouchStart={editable ? () => setActiveSticker(null) : undefined}
-                            onChangeText={setEntryText}
-                        />
+                        <View>
+                            {editable && keyboardVisible && (
+                                <Text
+                                    accessible={false}
+                                    importantForAccessibility="no-hide-descendants"
+                                    pointerEvents="none"
+                                    style={[styles.caretMeasure, writingStyle]}
+                                    onTextLayout={({ nativeEvent: { lines } }) => {
+                                        const line = lines[lines.length - 1];
+                                        const scroller = composerScrollRef.current;
+                                        if (!line || !scroller || !letterBodyRef.current?.isFocused()) return;
+                                        letterBodyRef.current.measureInWindow((_x, y) => {
+                                            scroller.getNativeScrollRef()?.measureInWindow((_sx, sy, _sw, height) => {
+                                                const top = y + line.y;
+                                                const bottom = top + line.height;
+                                                const move = top < sy + 12 ? top - sy - 12 : Math.max(0, bottom - (sy + height) + 16);
+                                                if (move) scroller.scrollTo({ y: Math.max(0, composerOffset.current + move), animated: false });
+                                            });
+                                        });
+                                    }}
+                                >
+                                    {entry.text.slice(0, caretIndex) + '\u200B'}
+                                </Text>
+                            )}
+                            <TextInput
+                                accessibilityLabel={isUrdu ? 'خط تحریر کریں' : 'Write your letter'}
+                                ref={letterBodyRef}
+                                style={[styles.diaryInput, writingStyle, { color: journal.ink }]}
+                                placeholder={isUrdu ? 'اے اللہ، آج میرے دل میں...' : 'Dear Allah...'}
+                                placeholderTextColor={journal.muted}
+                                multiline
+                                scrollEnabled={false}
+                                selection={restoredSelection}
+                                onSelectionChange={({ nativeEvent: { selection } }) => {
+                                    bodySelection.current = selection;
+                                    setCaretIndex(selection.end);
+                                    if (restoredSelection && selection.start === restoredSelection.start && selection.end === restoredSelection.end) {
+                                        setRestoredSelection(undefined);
+                                    }
+                                }}
+                                editable={editable}
+                                value={entry.text}
+                                onTouchStart={editable ? () => setActiveSticker(null) : undefined}
+                                onChangeText={text => {
+                                    setRestoredSelection(undefined);
+                                    setEntryText(text);
+                                }}
+                            />
+                        </View>
                     </>
                 )}
             />
@@ -967,7 +1066,8 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         setExporting(type);
         soundHapticService.triggerFeedback();
         try {
-            if (type === 'gallery') {
+            const canSaveWithoutPermission = Platform.OS === 'android' && Number(Platform.Version) >= 29;
+            if (type === 'gallery' && !canSaveWithoutPermission) {
                 let permission = await getPermissionsAsync(true);
                 if (!permission.granted) permission = await requestPermissionsAsync(true);
                 if (!permission.granted) {
@@ -1039,7 +1139,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
         const stamp = formatLetterDateTime(entry.updatedAt || entry.date, isUrdu);
 
         return (
-            <View key={entry.id} style={[styles.entryCard, { backgroundColor: journal.paper, borderColor: journal.line }]}>
+            <TouchableOpacity key={entry.id} accessibilityRole="button" onPress={() => handleReadLetter(entry)} activeOpacity={0.85} style={[styles.entryCard, { backgroundColor: journal.paper, borderColor: journal.line }]}>
                 <Text numberOfLines={1} style={[styles.entryHeadingText, { color: journal.ink, fontFamily: fonts.semiBold }, isUrdu && styles.urduAlignment]}>
                     {entry.heading || (isUrdu ? 'بے عنوان خط' : 'Untitled letter')}
                 </Text>
@@ -1063,10 +1163,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         <TouchableOpacity
                             accessibilityRole="button"
                             style={styles.readFullLink}
-                            onPress={() => {
-                                handleOpenEditModal(entry);
-                                setReadingEntry(entry);
-                            }}
+                            onPress={() => handleReadLetter(entry)}
                         >
                             <Text style={[styles.readFullLinkText, { color: journal.accent, fontFamily: fonts.semiBold }]}>
                                 {isUrdu ? 'خط پڑھیں' : 'Read letter'}
@@ -1099,7 +1196,7 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                         </TouchableOpacity>
                     </View>
                 </View>
-            </View>
+            </TouchableOpacity>
         );
     };
 
@@ -1572,7 +1669,17 @@ export default function ReflectionDiaryScreen({ navigation }: any) {
                                 )}
                             </View>
                         )}
-                        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!stickerGestureActive} contentContainerStyle={[
+                        <ScrollView ref={composerScrollRef}
+                            keyboardShouldPersistTaps="handled"
+                            scrollEventThrottle={16}
+                            onScroll={({ nativeEvent }) => { composerOffset.current = nativeEvent.contentOffset.y; }}
+                            onContentSizeChange={(_width, height) => {
+                                const offset = restoredOffset.current;
+                                if (offset === null || height < offset) return;
+                                restoredOffset.current = null;
+                                composerScrollRef.current?.scrollTo({ y: offset, animated: false });
+                            }}
+                            scrollEnabled={!stickerGestureActive} contentContainerStyle={[
                             styles.composerContent,
                             !readingEntry && { paddingBottom: stickerPickerOpen ? 184 : 86 },
                         ]}>
@@ -2027,6 +2134,7 @@ const styles = StyleSheet.create({
     fontChoice: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
     fontChoiceText: { fontSize: 13 },
     diaryInput: { flexGrow: 1, minHeight: 220, padding: 0, fontSize: 16, lineHeight: 27, textAlignVertical: 'top', includeFontPadding: false },
+    caretMeasure: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0, includeFontPadding: false },
     composerOptions: { display: 'none', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12 },
     composerOptionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 },
     composerOptionLabel: { flex: 1, fontSize: 14 },

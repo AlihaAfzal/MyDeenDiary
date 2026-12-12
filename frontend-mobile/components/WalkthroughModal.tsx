@@ -6,6 +6,7 @@ import {
     Modal,
     TouchableOpacity,
     PixelRatio,
+    Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -285,7 +286,7 @@ export function useFirstWalkthrough(visitKey: string | null, legacyVisitKeys?: s
                 }
             }
             if (active && !seen) {
-                timer = setTimeout(() => setVisibleKey(visitKey), 2000);
+                timer = setTimeout(() => setVisibleKey(visitKey), 1250);
             }
         };
         void checkSeen().catch(() => {});
@@ -484,6 +485,14 @@ function WalkthroughContent({
         `M ${radius} ${highlightHeight} H 0 V ${highlightHeight - radius} A ${radius} ${radius} 0 0 0 ${radius} ${highlightHeight} Z`,
     ];
     const waitingForPlacement = (targetRef && measurement?.stepId !== step.id) || (hasTarget && cardHeight <= 0);
+    const tooltipOpacity = useRef(new Animated.Value(0)).current;
+    useEffect(() => {
+        tooltipOpacity.setValue(0);
+        if (!width || waitingForPlacement) return;
+        const animation = Animated.timing(tooltipOpacity, { toValue: 1, duration: 220, useNativeDriver: true });
+        animation.start();
+        return () => animation.stop();
+    }, [step.id, waitingForPlacement, width, tooltipOpacity]);
     const tooltipPlacement = hasTarget && cardHeight > 0 ? {
         position: 'absolute' as const,
         top: cardTop,
@@ -531,10 +540,10 @@ function WalkthroughContent({
                     )}
                 </View>
 
-                <View
+                <Animated.View
                     key={step.id}
                     pointerEvents={waitingForPlacement ? 'none' : 'auto'}
-                    style={[{ width: cardWidth, opacity: !width || waitingForPlacement ? 0 : 1 }, tooltipPlacement]}
+                    style={[{ width: cardWidth, opacity: tooltipOpacity }, tooltipPlacement]}
                     onLayout={({ nativeEvent: { layout } }) => {
                         if (layout.width > 0) {
                             setCardLayout({ stepId: step.id, width: layout.width, height: layout.height });
@@ -642,7 +651,7 @@ function WalkthroughContent({
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                </Animated.View>
             </View>
         </Modal>
     );

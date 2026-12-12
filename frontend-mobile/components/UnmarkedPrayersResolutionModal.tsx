@@ -1,3 +1,4 @@
+import { queueProgressSync } from '../services/progressSync';
 import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
@@ -25,7 +26,6 @@ import {
     getExemptDaysEnabled,
     QazaPrayerKey,
 } from '../services/qazaService';
-import { API_BASE_URL, fetchAccount } from '../screens/config';
 
 export interface UnmarkedPrayerItem {
     key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
@@ -127,7 +127,8 @@ export default function UnmarkedPrayersResolutionModal({
         if (saveInProgress.current) return;
         soundHapticService.triggerFeedback();
         const yesterdayStr = getLocalDateStr(yesterdayDate);
-        await AsyncStorage.setItem(`dismissedUnmarkedReview_${yesterdayStr}`, 'true').catch(() => {});
+        const email = await AsyncStorage.getItem('userEmail').catch(() => null);
+        await AsyncStorage.setItem(`dismissedUnmarkedReview_${getEmailKey(email)}_${yesterdayStr}`, 'true').catch(() => {});
         onClose();
     };
 
@@ -235,19 +236,11 @@ export default function UnmarkedPrayersResolutionModal({
 
             // Cloud sync if available
             try {
-                const token = await AsyncStorage.getItem('userToken');
                 if (getEmailKey(userEmail) !== 'guest' && Object.keys(apiUpdates).length > 0) {
-                    fetchAccount(`${API_BASE_URL}/save-progress`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                        },
-                        body: JSON.stringify({
-                            email: userEmail,
-                            date_str: yesterdayDateStr,
-                            ...apiUpdates,
-                        }),
+                    queueProgressSync({
+                        email: userEmail,
+                        date_str: yesterdayDateStr,
+                        ...apiUpdates,
                     }).catch(() => {});
                 }
             } catch {}

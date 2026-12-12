@@ -22,7 +22,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useArabic } from '../context/ArabicContext';
 import { soundHapticService } from '../services/soundHapticsService';
-import WalkthroughModal from '../components/WalkthroughModal';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import {
     getSurahList,
     getSurahDetail,
@@ -71,7 +71,7 @@ export default function QuranScreen() {
             navigation.setOptions({ tabBarStyle });
         };
     }, [isSearchFocused, navigation, colors.surface, colors.border, insets.bottom]);
-    const [spotlightVisible, setSpotlightVisible] = useState(false);
+    const spotlight = useFirstWalkthrough('quran');
     const [resumeOverview, setResumeOverview] = useState<QuranResumeOverview>({
         overall: null,
         surah: null,
@@ -139,21 +139,6 @@ export default function QuranScreen() {
                 if (active) setFavoriteIds(ids);
             }).catch(() => {});
 
-            // Check first-time spotlight for Quran screen scoped per user
-            AsyncStorage.getItem('userEmail').then(async (email) => {
-                try {
-                    const cleanEmail = (email || '').trim().toLowerCase();
-                    const emailKey = cleanEmail || 'guest';
-                    const hasSeen = (await AsyncStorage.getItem(`hasSeenSpotlight_quran_${emailKey}`)) === 'true';
-                    if (!hasSeen) {
-                        setTimeout(() => {
-                            setSpotlightVisible(true);
-                        }, 500);
-                    }
-                } catch {
-                    // Non-blocking
-                }
-            });
             return () => { active = false; };
         }, [])
     );
@@ -904,13 +889,11 @@ export default function QuranScreen() {
 
             {/* Quran Screen Spotlight Walkthrough */}
             <WalkthroughModal
-                visible={spotlightVisible}
+                {...spotlight}
                 screenKey="quran"
-                onClose={() => setSpotlightVisible(false)}
                 targetRefs={{
                     search: searchTargetRef,
                     resume: tabsTargetRef,
-                    reader: activeTab === 'surah' ? firstSurahRef : activeTab === 'juz' ? firstJuzRef : firstFavoriteRef,
                 }}
             />
         </View>

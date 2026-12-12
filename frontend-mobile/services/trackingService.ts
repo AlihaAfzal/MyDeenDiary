@@ -1,5 +1,8 @@
+import { queueProgressSync } from './progressSync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL, clearAccountSession, fetchAccount } from './api';
+import { clearAccountSession } from './api';
+
+export const getLetterDraftKey = (email: string) => `letterDraft_${email.trim().toLowerCase() || 'guest'}`;
 
 export interface DailyPrayers {
     [key: string]: boolean;
@@ -94,15 +97,11 @@ export async function savePrayerPromptProgress(
     await saveDatedPrayerProgress(dateStr, { [prayerKey]: isPrayed }, email);
 
     if (email) {
-        void fetchAccount(`${API_BASE_URL}/save-progress`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                email,
-                date_str: dateStr,
-                [prayerKey]: isPrayed,
-                [`${prayerKey}_review_missed`]: !isPrayed,
-            }),
+        void queueProgressSync({
+            email,
+            date_str: dateStr,
+            [prayerKey]: isPrayed,
+            [`${prayerKey}_review_missed`]: !isPrayed,
         }).catch(() => {});
     }
 }
@@ -153,6 +152,8 @@ export async function clearDeletedAccountData(email: string): Promise<void> {
         'userAutoWitrMissed', 'userReflections', 'pendingReflectionDeletes', 'quranFavoriteSurahs',
         'userTasbeehHistory', 'userTasbeehRecentZikr', 'userTasbeehState',
         'userMonthlyMatrix', 'lastReviewedUnmarkedDate',
+        'letterDraft', 'azkarArabicFontSize', 'azkarShowTranslation', 'azkarShowTransliteration',
+        'azkarUrduEdition', 'azkarSurahMode', '@quran_reader_settings', '@quran_reader_view_mode',
         'hasCompletedOnboarding', 'hasSeenAppWalkthrough',
         ...[
             'home', 'quran', 'qaza', 'monthly', 'surah_reader', 'progress', 'azkar',
@@ -164,6 +165,7 @@ export async function clearDeletedAccountData(email: string): Promise<void> {
     const keys = await AsyncStorage.getAllKeys();
     const accountKeys = keys.filter(key => accounts.some(account => {
         if (scopedPrefixes.some(prefix => key === `${prefix}_${account}`)) return true;
+        if (key.startsWith(`pendingProgress_${encodeURIComponent(account)}_`)) return true;
         const monthPrefix = `userMonthlyMatrix_${account}_`;
         if (key.startsWith(monthPrefix) && /^\d{4}_\d{2}$/.test(key.slice(monthPrefix.length))) return true;
         return ['todayPrayers', 'todayAzkar'].some(prefix => {
@@ -334,13 +336,7 @@ export async function savePrayerCheck(
     prayerKey: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha',
     value: boolean,
     allPrayers: DailyPrayers,
-    email?: string | null,
-    extraData?: {
-        azkar?: DailyAzkar;
-        customHabits?: Array<{ id: string; checked: boolean }>;
-        counter?: number;
-        reflection?: string;
-    }
+    email?: string | null
 ): Promise<void> {
     const dateStr = getLocalDateStr();
     const currentDay = new Date().getDate();
@@ -379,31 +375,7 @@ export async function savePrayerCheck(
 
     // 4. Cloud background sync
     if (email) {
-        try {
-            const customPayload: Record<string, boolean> = {};
-            extraData?.customHabits?.forEach((h) => {
-                customPayload[h.id] = h.checked;
-            });
-
-            fetchAccount(`${API_BASE_URL}/save-progress`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email,
-                    date_str: dateStr,
-                    fajr: updatedPrayers.fajr,
-                    dhuhr: updatedPrayers.dhuhr,
-                    asr: updatedPrayers.asr,
-                    maghrib: updatedPrayers.maghrib,
-                    isha: updatedPrayers.isha,
-                    morning_azkar: extraData?.azkar?.morning ?? false,
-                    evening_azkar: extraData?.azkar?.evening ?? false,
-                    tasbehat_count: extraData?.counter ?? 0,
-                    reflection_text: extraData?.reflection ?? '',
-                    ...customPayload,
-                }),
-            }).catch(() => {});
-        } catch {}
+        await queueProgressSync({ email, date_str: dateStr, [prayerKey]: value }).catch(() => {});
     }
 }
 
@@ -414,8 +386,7 @@ export async function saveAzkarCheck(
     azkarKey: 'morning' | 'evening',
     value: boolean,
     allAzkar: DailyAzkar,
-    email?: string | null,
-    prayers?: DailyPrayers
+    email?: string | null
 ): Promise<void> {
     const dateStr = getLocalDateStr();
     const currentDay = new Date().getDate();
@@ -455,23 +426,7 @@ export async function saveAzkarCheck(
 
     // 4. Cloud background sync
     if (email) {
-        try {
-            fetchAccount(`${API_BASE_URL}/save-progress`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email,
-                    date_str: dateStr,
-                    fajr: prayers?.fajr ?? false,
-                    dhuhr: prayers?.dhuhr ?? false,
-                    asr: prayers?.asr ?? false,
-                    maghrib: prayers?.maghrib ?? false,
-                    isha: prayers?.isha ?? false,
-                    morning_azkar: updatedAzkar.morning,
-                    evening_azkar: updatedAzkar.evening,
-                }),
-            }).catch(() => {});
-        } catch {}
+        await queueProgressSync({ email, date_str: dateStr, [`${azkarKey}_azkar`]: value }).catch(() => {});
     }
 }
 
@@ -497,14 +452,10 @@ export async function saveCustomHabitCheck(
     // Cloud sync
     if (email) {
         try {
-            fetchAccount(`${API_BASE_URL}/save-progress`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email,
-                    date_str: dateStr,
-                    [habitId]: value,
-                }),
+            queueProgressSync({
+                email,
+                date_str: dateStr,
+                [habitId]: value,
             }).catch(() => {});
         } catch {}
     }

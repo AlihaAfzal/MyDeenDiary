@@ -81,6 +81,10 @@ export interface QuranReaderSettings {
     showArabic: boolean;
     showUrdu: boolean;
     showEnglish: boolean;
+    arabicFont?: string;
+    urduFont?: string;
+    arabicColor?: string;
+    urduColor?: string;
 }
 
 export interface QuranLastRead {
@@ -116,6 +120,11 @@ export interface QuranBookmarkItem {
 const STORAGE_KEY_SETTINGS = '@quran_reader_settings';
 const STORAGE_KEY_READING_MODE = '@quran_reader_view_mode';
 let readingModeWrite = Promise.resolve();
+
+async function getReaderPreferenceKey(key: string) {
+    const email = (await AsyncStorage.getItem('userEmail'))?.trim().toLowerCase();
+    return email ? `${key}_${email}` : key;
+}
 const STORAGE_KEY_LAST_READ = '@quran_last_read';
 const STORAGE_KEY_LAST_SURAH = '@quran_last_read_surah';
 const STORAGE_KEY_LAST_JUZ = '@quran_last_read_juz';
@@ -170,14 +179,16 @@ export async function getQuranSettings(): Promise<QuranReaderSettings> {
     const settings = { ...DEFAULT_QURAN_SETTINGS };
     try {
         await readingModeWrite;
-        const entries = Object.fromEntries(await AsyncStorage.multiGet([STORAGE_KEY_SETTINGS, STORAGE_KEY_READING_MODE]));
-        const stored = entries[STORAGE_KEY_SETTINGS];
+        const settingsKey = await getReaderPreferenceKey(STORAGE_KEY_SETTINGS);
+        const modeKey = settingsKey.replace(STORAGE_KEY_SETTINGS, STORAGE_KEY_READING_MODE);
+        const entries = Object.fromEntries(await AsyncStorage.multiGet([settingsKey, modeKey]));
+        const stored = entries[settingsKey];
         try {
             if (stored) Object.assign(settings, JSON.parse(stored));
         } catch {
             // The separately stored reading mode can still be restored.
         }
-        const mode = entries[STORAGE_KEY_READING_MODE];
+        const mode = entries[modeKey];
         if (mode === 'card' || mode === 'arabic_only' || mode === 'mushaf' || mode === 'urdu_only') {
             settings.viewMode = mode;
         }
@@ -188,8 +199,9 @@ export async function getQuranSettings(): Promise<QuranReaderSettings> {
 }
 
 export function saveQuranReadingMode(mode: QuranViewMode): Promise<void> {
+    const key = getReaderPreferenceKey(STORAGE_KEY_READING_MODE);
     readingModeWrite = readingModeWrite
-        .then(() => AsyncStorage.setItem(STORAGE_KEY_READING_MODE, mode))
+        .then(async () => AsyncStorage.setItem(await key, mode))
         .catch(() => {});
     return readingModeWrite;
 }
@@ -199,7 +211,7 @@ export function saveQuranReadingMode(mode: QuranViewMode): Promise<void> {
  */
 export async function saveQuranSettings(settings: QuranReaderSettings): Promise<void> {
     try {
-        await AsyncStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+        await AsyncStorage.setItem(await getReaderPreferenceKey(STORAGE_KEY_SETTINGS), JSON.stringify(settings));
     } catch {
         // Ignore storage write error
     }

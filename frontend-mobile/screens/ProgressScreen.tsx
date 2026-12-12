@@ -15,7 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle, G } from 'react-native-svg';
 import { API_BASE_URL, fetchAccount } from './config';
-import WalkthroughModal from '../components/WalkthroughModal';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
@@ -61,7 +61,6 @@ const DEFAULT_QAZA: QazaState = {
 };
 
 export default function ProgressScreen({ navigation }: any) {
-    const [showSpotlight, setShowSpotlight] = useState(false);
     const progressScrollRef = useRef<any>(null);
     const overviewTargetRef = useRef<React.ComponentRef<typeof View>>(null);
     const chartsTargetRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -70,25 +69,11 @@ export default function ProgressScreen({ navigation }: any) {
         progressScrollRef.current?.scrollTo({ y: step === 0 ? 0 : chartsTopRef.current, animated: false });
     }, []);
 
-    useEffect(() => {
-        const checkSpotlight = async () => {
-            try {
-                const email = (await AsyncStorage.getItem('userEmail')) || '';
-                const emailKey = email.trim().toLowerCase() || 'guest';
-                const seen = await AsyncStorage.getItem(`hasSeenSpotlight_progress_${emailKey}`);
-                if (!seen) {
-                    setTimeout(() => setShowSpotlight(true), 450);
-                }
-            } catch {
-                // Ignore storage errors
-            }
-        };
-        checkSpotlight();
-    }, []);
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
 
     const [loading, setLoading] = useState<boolean>(true);
+    const spotlight = useFirstWalkthrough(loading ? null : 'progress');
     const [counts, setCounts] = useState<QazaState>(DEFAULT_QAZA);
     const [qazaStats, setQazaStats] = useState<QazaCalculationsResult | null>(null);
     const [history, setHistory] = useState<QazaHistoryRecord[]>([]);
@@ -747,9 +732,8 @@ export default function ProgressScreen({ navigation }: any) {
             )}
 
             <WalkthroughModal
-                visible={showSpotlight && !loading}
+                {...spotlight}
                 screenKey="progress"
-                onClose={() => setShowSpotlight(false)}
                 targetRefs={{ overview: overviewTargetRef, charts: chartsTargetRef }}
                 onStepChange={scrollToSpotlightStep}
             />

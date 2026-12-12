@@ -58,7 +58,9 @@ export interface CustomDuaItem {
 export default function AzkarLibraryScreen({ navigation, route }: any) {
     const { colors, isDark } = useTheme();
     const { t, isUrdu, fonts } = useLanguage();
-    const { getArabicStyle, getUrduStyle, fontFamily, arabicFont, arabicFontSize, setArabicFontSize, arabicColor, urduColor } = useArabic();
+    const { getArabicStyle: getDefaultArabicStyle, getUrduStyle, fontFamily, arabicFont, arabicFontSize: globalArabicFontSize, arabicColor, urduColor } = useArabic();
+    const [arabicFontSize, setArabicFontSize] = useState(24);
+    const getArabicStyle = (factor = 1) => getDefaultArabicStyle(factor * arabicFontSize / globalArabicFontSize);
 
     // Synchronously parse route params on initial render to prevent 1-second flash glitch
     const rawInitialParams = route?.params?.params || route?.params;
@@ -140,21 +142,6 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
         }, [applyRouteParams])
     );
 
-    // Synchronize preferred Urdu edition and reading mode with Settings
-    useEffect(() => {
-        AsyncStorage.getItem('preferredUrduEdition').then((val) => {
-            if (val === 'jalandhari' || val === 'kanzuliman') {
-                setUrduEdition(val as UrduTranslationEdition);
-            }
-        }).catch(() => {});
-
-        AsyncStorage.getItem('preferredSurahReadingMode').then((val) => {
-            if (val === 'mushaf' || val === 'translation') {
-                setSurahReadingMode(val);
-            }
-        }).catch(() => {});
-    }, []);
-
     const handleTabPress = (tabKey: 'azkar' | 'surahs' | 'custom') => {
         soundHapticService.triggerFeedback();
         setActiveTab(tabKey);
@@ -191,13 +178,14 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
     const handleSelectSurahReadingMode = (mode: 'translation' | 'mushaf') => {
         soundHapticService.triggerFeedback();
         setSurahReadingMode(mode);
-        AsyncStorage.setItem('preferredSurahReadingMode', mode).catch(() => {});
+        AsyncStorage.setItem('azkarSurahMode_' + userEmail, mode).catch(() => {});
     };
 
     const handleAdjustFontSize = (delta: number) => {
         soundHapticService.triggerFeedback();
         const newSize = Math.min(40, Math.max(16, arabicFontSize + delta));
         setArabicFontSize(newSize);
+        void AsyncStorage.setItem('azkarArabicFontSize_' + userEmail, String(newSize)).catch(() => {});
     };
 
     // Auto-Resume / Bookmark restoration when opening Surah in Mushaf mode
@@ -250,6 +238,28 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
     const [newReminderTime, setNewReminderTime] = useState(() => createClockTime(9, 0));
     const selectedReminderTime = parseClockTime(newReminderTime);
     const [userEmail, setUserEmail] = useState<string>('guest');
+
+    useEffect(() => {
+        let active = true;
+        setArabicFontSize(24);
+        void AsyncStorage.multiGet([
+            'azkarArabicFontSize_' + userEmail,
+            'azkarShowTranslation_' + userEmail,
+            'azkarShowTransliteration_' + userEmail,
+            'azkarUrduEdition_' + userEmail,
+            'azkarSurahMode_' + userEmail,
+        ]).then(preferences => {
+            if (!active) return;
+            const [fontSize, translation, transliteration, edition, mode] = preferences.map(([, value]) => value);
+            const size = Number(fontSize);
+            setArabicFontSize(size >= 16 && size <= 40 ? size : 24);
+            setShowTranslation(translation === 'true');
+            setShowTransliteration(transliteration === 'true');
+            setUrduEdition(edition === 'kanzuliman' ? 'kanzuliman' : 'jalandhari');
+            setSurahReadingMode(mode === 'translation' ? 'translation' : 'mushaf');
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [userEmail]);
 
     const getCustomDuasKey = (email: string) => `userCustomDuas_${email || 'guest'}`;
 
@@ -900,7 +910,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                                 {/* Quranic Ayah Inspiration Banner */}
                                 <View style={[styles.ayahBanner, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
-                                    <Text style={[styles.ayahArabic, getArabicStyle(0.85), { color: colors.goldDark, textAlign: 'center' }]}>
+                                    <Text style={[styles.ayahArabic, getDefaultArabicStyle(0.85 * 24 / globalArabicFontSize), { color: colors.goldDark, textAlign: 'center' }]}>
                                         أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ
                                     </Text>
                                     <Text
@@ -1324,7 +1334,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             onPress={() => {
                                                 soundHapticService.triggerFeedback();
                                                 setUrduEdition('jalandhari');
-                                                AsyncStorage.setItem('preferredUrduEdition', 'jalandhari').catch(() => {});
+                                                AsyncStorage.setItem('azkarUrduEdition_' + userEmail, 'jalandhari').catch(() => {});
                                             }}
                                             activeOpacity={0.8}
                                         >
@@ -1347,7 +1357,7 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                                             onPress={() => {
                                                 soundHapticService.triggerFeedback();
                                                 setUrduEdition('kanzuliman');
-                                                AsyncStorage.setItem('preferredUrduEdition', 'kanzuliman').catch(() => {});
+                                                AsyncStorage.setItem('azkarUrduEdition_' + userEmail, 'kanzuliman').catch(() => {});
                                             }}
                                             activeOpacity={0.8}
                                         >
@@ -1507,19 +1517,39 @@ export default function AzkarLibraryScreen({ navigation, route }: any) {
                     <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setShowRecitationOptions(false)} />
                     <View style={[styles.recitationMenu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                         <Text style={[styles.recitationMenuTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>
-                            {isUrdu ? 'متن کی ترتیب' : 'Display options'}
+                            {isUrdu ? 'مطالعے کی ترتیبات' : 'Reading settings'}
                         </Text>
+                        <View style={styles.recitationMenuRow}>
+                            <Text style={[styles.recitationMenuLabel, { color: colors.text, fontFamily: fonts.medium }]}>
+                                {isUrdu ? 'عربی تحریر کا سائز' : 'Arabic text size'}
+                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <TouchableOpacity style={styles.settingsFontStepBtn} accessibilityLabel={isUrdu ? 'سائز کم کریں' : 'Decrease text size'} disabled={arabicFontSize <= 16} onPress={() => handleAdjustFontSize(-2)}>
+                                    <Ionicons name="remove" size={18} color={colors.text} />
+                                </TouchableOpacity>
+                                <Text style={{ color: colors.text }}>{arabicFontSize}</Text>
+                                <TouchableOpacity style={styles.settingsFontStepBtn} accessibilityLabel={isUrdu ? 'سائز بڑھائیں' : 'Increase text size'} disabled={arabicFontSize >= 40} onPress={() => handleAdjustFontSize(2)}>
+                                    <Ionicons name="add" size={18} color={colors.text} />
+                                </TouchableOpacity>
+                            </View>
+                        </View>
                         <View style={styles.recitationMenuRow}>
                             <Text style={[styles.recitationMenuLabel, { color: colors.text, fontFamily: fonts.medium }]}>
                                 {isUrdu ? 'تلفظ دکھائیں' : 'Show transliteration'}
                             </Text>
-                            <Switch value={showTransliteration} onValueChange={setShowTransliteration} trackColor={{ false: colors.border, true: colors.primaryLight }} thumbColor={showTransliteration ? colors.primary : '#FFFFFF'} />
+                            <Switch value={showTransliteration} onValueChange={value => {
+                                setShowTransliteration(value);
+                                void AsyncStorage.setItem('azkarShowTransliteration_' + userEmail, String(value)).catch(() => {});
+                            }} trackColor={{ false: colors.border, true: colors.primaryLight }} thumbColor={showTransliteration ? colors.primary : '#FFFFFF'} />
                         </View>
                         <View style={styles.recitationMenuRow}>
                             <Text style={[styles.recitationMenuLabel, { color: colors.text, fontFamily: fonts.medium }]}>
                                 {isUrdu ? 'ترجمہ دکھائیں' : 'Show translation'}
                             </Text>
-                            <Switch value={showTranslation} onValueChange={setShowTranslation} trackColor={{ false: colors.border, true: colors.primaryLight }} thumbColor={showTranslation ? colors.primary : '#FFFFFF'} />
+                            <Switch value={showTranslation} onValueChange={value => {
+                                setShowTranslation(value);
+                                void AsyncStorage.setItem('azkarShowTranslation_' + userEmail, String(value)).catch(() => {});
+                            }} trackColor={{ false: colors.border, true: colors.primaryLight }} thumbColor={showTranslation ? colors.primary : '#FFFFFF'} />
                         </View>
                     </View>
                 </SafeAreaView>

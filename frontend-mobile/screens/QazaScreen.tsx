@@ -1,3 +1,4 @@
+import { queueProgressSync, queueQazaSync } from '../services/progressSync';
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
     View,
@@ -24,7 +25,7 @@ import { API_BASE_URL, fetchAccount } from './config';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { soundHapticService } from '../services/soundHapticsService';
-import WalkthroughModal from '../components/WalkthroughModal';
+import WalkthroughModal, { useFirstWalkthrough } from '../components/WalkthroughModal';
 import { useWalkthroughTarget } from '../context/WalkthroughContext';
 import {
     calculateQazaStats,
@@ -112,8 +113,8 @@ export default function QazaScreen({ navigation }: any) {
     const [userEmail, setUserEmail] = useState<string>('');
     const [counts, setCounts] = useState<QazaState>(DEFAULT_STATE);
     const [history, setHistory] = useState<QazaHistoryRecord[]>([]);
-    const [spotlightVisible, setSpotlightVisible] = useState(false);
     const [loading, setLoading] = useState<boolean>(true);
+    const spotlight = useFirstWalkthrough(loading ? null : 'qaza');
     const [syncing, setSyncing] = useState<boolean>(false);
     const [statusMessage, setStatusMessage] = useState<string>('');
     const [isSuccessMessage, setIsSuccessMessage] = useState<boolean>(true);
@@ -244,19 +245,6 @@ export default function QazaScreen({ navigation }: any) {
                 }
             }
 
-            // Check first-time spotlight for Qaza screen scoped per user
-            try {
-                const cleanEmail = (savedEmail || '').trim().toLowerCase();
-                const emailKey = cleanEmail || 'guest';
-                const hasSeen = (await AsyncStorage.getItem(`hasSeenSpotlight_qaza_${emailKey}`)) === 'true';
-                if (!hasSeen) {
-                    setTimeout(() => {
-                        setSpotlightVisible(true);
-                    }, 600);
-                }
-            } catch {
-                // Non-blocking
-            }
         } catch {
             // Non-blocking error handling
         } finally {
@@ -276,19 +264,13 @@ export default function QazaScreen({ navigation }: any) {
     const syncCountsToCloud = async (stateToSync: QazaState) => {
         if (!userEmail) return;
         try {
-            const payload = {
-                email: userEmail,
+            await queueQazaSync(userEmail, {
                 fajr: stateToSync.fajr.remaining,
                 dhuhr: stateToSync.dhuhr.remaining,
                 asr: stateToSync.asr.remaining,
                 maghrib: stateToSync.maghrib.remaining,
                 isha: stateToSync.isha.remaining,
                 witr: stateToSync.witr.remaining,
-            };
-            await fetchAccount(`${API_BASE_URL}/qaza/save`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
             });
         } catch {
             // Non-blocking background sync
@@ -762,14 +744,10 @@ export default function QazaScreen({ navigation }: any) {
 
         // Optional non-blocking cloud update for monthly progress
         if (userEmail) {
-            fetchAccount(`${API_BASE_URL}/save-progress`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email: userEmail,
-                    date_str: item.dateStr,
-                    [pKey]: true,
-                }),
+            queueProgressSync({
+                email: userEmail,
+                date_str: item.dateStr,
+                [pKey]: true,
             }).catch(() => { });
         }
 
@@ -791,23 +769,16 @@ export default function QazaScreen({ navigation }: any) {
         soundHapticService.triggerFeedback();
         setSyncing(true);
         try {
-            const payload = {
-                email: userEmail,
+            const synced = await queueQazaSync(userEmail, {
                 fajr: counts.fajr.remaining,
                 dhuhr: counts.dhuhr.remaining,
                 asr: counts.asr.remaining,
                 maghrib: counts.maghrib.remaining,
                 isha: counts.isha.remaining,
                 witr: counts.witr.remaining,
-            };
+            }, true);
 
-            const response = await fetchAccount(`${API_BASE_URL}/qaza/save`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            });
-
-            if (response.ok) {
+            if (synced) {
                 showNotice(isUrdu ? 'تمام تبدیلیاں محفوظ ہو گئیں۔' : 'Changes saved successfully.');
             } else {
                 showNotice(isUrdu ? 'ریکارڈ محفوظ نہیں ہو سکا۔' : 'Could not save records at this time.', false);
@@ -1851,9 +1822,8 @@ export default function QazaScreen({ navigation }: any) {
 
             {/* Qaza Screen Spotlight Walkthrough */}
             <WalkthroughModal
-                visible={spotlightVisible}
+                {...spotlight}
                 screenKey="qaza"
-                onClose={() => setSpotlightVisible(false)}
                 targetRefs={{
                     ring: ringTargetRef,
                     sync: syncTargetRef,

@@ -1,11 +1,11 @@
 import 'react-native-gesture-handler';
 import React, { useEffect, useRef, useMemo } from 'react';
-import { View, PanResponder } from 'react-native';
+import { AppState, View, PanResponder } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import {
@@ -57,6 +57,8 @@ import { ArabicProvider } from './context/ArabicContext';
 import { WalkthroughProvider } from './context/WalkthroughContext';
 import { onAccountSessionExpired } from './services/api';
 import { clearSessionOnSignOut } from './services/trackingService';
+import { flushProgressSync } from './services/progressSync';
+import { flushStoredLetters } from './services/letterSync';
 import {
     requestNotificationPermissions,
     registerNotificationReceivedListener,
@@ -203,6 +205,14 @@ function RootNavigator() {
             <Stack.Navigator
                 id="RootStack"
                 initialRouteName="Splash"
+                screenLayout={({ route, children }) => {
+                    if (['MainHub', 'Home', 'HomeScreen', 'Onboarding'].includes(route.name)) return children;
+                    return (
+                        <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
+                            {children}
+                        </SafeAreaView>
+                    );
+                }}
                 screenOptions={{
                     headerShown: false,
                     cardStyle: { backgroundColor: colors.background },
@@ -247,6 +257,20 @@ function RootNavigator() {
 }
 
 export default function App() {
+    useEffect(() => {
+        const sync = () => {
+            if (AppState.currentState !== 'active') return;
+            void flushProgressSync().catch(() => {});
+            void flushStoredLetters().catch(() => {});
+        };
+        const subscription = AppState.addEventListener('change', sync);
+        const interval = setInterval(sync, 15000);
+        sync();
+        return () => {
+            subscription.remove();
+            clearInterval(interval);
+        };
+    }, []);
     useEffect(() => onAccountSessionExpired(() => {
         void clearSessionOnSignOut().finally(() => {
             if (navigationRef.isReady()) navigationRef.resetRoot({ index: 0, routes: [{ name: 'Login' }] });

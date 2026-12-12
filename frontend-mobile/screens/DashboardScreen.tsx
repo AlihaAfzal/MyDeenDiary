@@ -1,3 +1,4 @@
+import { queueProgressSync } from '../services/progressSync';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     View,
@@ -12,6 +13,7 @@ import {
     KeyboardAvoidingView,
     Platform,
     Animated,
+    AppState,
     useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -47,7 +49,7 @@ import WalkthroughModal from '../components/WalkthroughModal';
 import PrayerAlertsSheet from '../components/PrayerAlertsSheet';
 import TasbihIcon from '../components/TasbihIcon';
 import QazaIcon from '../components/QazaIcon';
-import { getAccountCreationDate, loadRawQazaRecords } from '../services/qazaService';
+import { loadRawQazaRecords } from '../services/qazaService';
 import UnmarkedPrayersResolutionModal, {
     ALL_FARZ_PRAYERS,
     UnmarkedPrayerItem,
@@ -186,7 +188,7 @@ export default function DashboardScreen({ navigation, route }: any) {
             } finally {
                 if (active) walkthroughActive.current = false;
             }
-        }, 150);
+        }, 1250);
 
         return () => {
             active = false;
@@ -223,7 +225,7 @@ export default function DashboardScreen({ navigation, route }: any) {
         d.setDate(d.getDate() - 1);
         return d;
     });
-    const hasCheckedUnmarkedRef = useRef(false);
+    const lastUnmarkedCheck = useRef('');
     const latestPrayersRef = useRef<Record<string, boolean>>({
         fajr: false,
         dhuhr: false,
@@ -242,7 +244,6 @@ export default function DashboardScreen({ navigation, route }: any) {
     });
     const [prayersReady, setPrayersReady] = useState(false);
     const [azkar, setAzkar] = useState<Record<string, boolean>>({ morning: false, evening: false });
-    const [counter, setCounter] = useState(0);
     const [reflection, setReflection] = useState('');
     const [todayMood, setTodayMood] = useState<string | undefined>(undefined);
     const [prayerTimesData, setPrayerTimesData] = useState<CalculatedPrayerTimes | null>(null);
@@ -300,26 +301,29 @@ export default function DashboardScreen({ navigation, route }: any) {
 
     // Check if yesterday has any unmarked Farz prayers and trigger resolution bottom sheet
     const checkUnmarkedPrayers = async (email: string | null) => {
-        if (hasCheckedUnmarkedRef.current || walkthroughActive.current) return;
-        hasCheckedUnmarkedRef.current = true;
+        const today = getLocalDateStr();
+        const firstUseKey = 'prayerReviewFirstLocalUseDate';
+        const firstUse = await AsyncStorage.getItem(firstUseKey).catch(() => null);
+        if (!firstUse) {
+            await AsyncStorage.setItem(firstUseKey, today).catch(() => {});
+            return;
+        }
+        const checkKey = `${getEmailKey(email)}_${today}`;
+        if (lastUnmarkedCheck.current === checkKey || walkthroughActive.current) return;
+        lastUnmarkedCheck.current = checkKey;
 
         try {
             const yesterday = new Date();
             yesterday.setDate(yesterday.getDate() - 1);
             const yesterdayStr = getLocalDateStr(yesterday);
+            if (yesterdayStr < firstUse) return;
             const emailKey = getEmailKey(email);
-
-            // Keep brand-new accounts from being asked about dates before they started.
-            // The tracked-day check below also handles accounts whose stored creation
-            // date is ahead because the backend and device use different time zones.
-            const createdDateStr = await getAccountCreationDate(email);
-            const isNewAccountBoundary = !email || createdDateStr >= getLocalDateStr();
 
             // Check if yesterday was already resolved or dismissed
             const lastReviewed = await AsyncStorage.getItem(`lastReviewedUnmarkedDate_${emailKey}`);
             if (lastReviewed === yesterdayStr) return;
 
-            const dismissed = await AsyncStorage.getItem(`dismissedUnmarkedReview_${yesterdayStr}`);
+            const dismissed = await AsyncStorage.getItem(`dismissedUnmarkedReview_${emailKey}_${yesterdayStr}`);
             if (dismissed === 'true') return;
 
             // Restore yesterday's saved status before deciding which slots need a prompt.
@@ -336,15 +340,11 @@ export default function DashboardScreen({ navigation, route }: any) {
                     if (response.ok) {
                         savedMatrix = { ...(await response.json()).matrix, ...savedMatrix };
                         await AsyncStorage.setItem(matrixKey, JSON.stringify(savedMatrix));
-                    } else if (!cachedMatrix) {
-                        return;
                     }
                 } catch {
-                    if (!cachedMatrix) return;
+                    // Locally tracked prayers are still available offline.
                 }
             }
-
-            // Only skip days strictly before the account existed; Day 1 itself is always eligible on Day 2.
 
             const yesterdayPrayers = await loadTodayPrayers(email, yesterdayStr);
             const { appMissedDates, exemptDates } = await loadRawQazaRecords(email);
@@ -384,6 +384,21 @@ export default function DashboardScreen({ navigation, route }: any) {
             // Non-blocking
         }
     };
+
+    const checkUnmarkedPrayersRef = useRef(checkUnmarkedPrayers);
+    checkUnmarkedPrayersRef.current = checkUnmarkedPrayers;
+    useFocusEffect(useCallback(() => {
+        const check = () => {
+            if (AppState.currentState !== 'active') return;
+            void AsyncStorage.getItem('userEmail').then(checkUnmarkedPrayersRef.current).catch(() => {});
+        };
+        const subscription = AppState.addEventListener('change', check);
+        const interval = setInterval(check, 60000);
+        return () => {
+            subscription.remove();
+            clearInterval(interval);
+        };
+    }, []));
 
     // Load user data, profile photo, and streaks
     const loadUserData = useCallback(async () => {
@@ -582,12 +597,7 @@ export default function DashboardScreen({ navigation, route }: any) {
         prayerSaveQueueRef.current = prayerSaveQueueRef.current.then(async () => {
             try {
                 const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
-                await savePrayerCheck(name as any, nextVal, updated as any, email, {
-                    azkar: azkar as any,
-                    customHabits,
-                    counter,
-                    reflection,
-                });
+                await savePrayerCheck(name as any, nextVal, updated as any, email);
 
                 // Streak check
                 const allPrayersDone = updated.fajr && updated.dhuhr && updated.asr && updated.maghrib && updated.isha;
@@ -654,7 +664,7 @@ export default function DashboardScreen({ navigation, route }: any) {
         setAzkar(updated);
 
         const email = userEmail || (await AsyncStorage.getItem('userEmail')) || '';
-        await saveAzkarCheck(name as any, nextVal, azkar as any, email, prayers as any);
+        await saveAzkarCheck(name as any, nextVal, azkar as any, email);
     };
 
     const toggleCustomHabit = async (id: string) => {
@@ -739,14 +749,10 @@ export default function DashboardScreen({ navigation, route }: any) {
 
         if (userEmail) {
             try {
-                await fetchAccount(`${API_BASE_URL}/save-progress`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        email: userEmail,
-                        date_str: todayDateStr,
-                        reflection_text: reflection.trim(),
-                    }),
+                await queueProgressSync({
+                    email: userEmail,
+                    date_str: todayDateStr,
+                    reflection_text: reflection.trim(),
                 });
             } catch { }
         }
@@ -855,13 +861,13 @@ export default function DashboardScreen({ navigation, route }: any) {
                                     {isUrdu ? todayAyah.surahUr : todayAyah.surahEn}
                                 </Text>
                             </View>
-                            <Text style={[styles.ayahArabic, getArabicStyle(0.85), { color: '#FFFFFF', textAlign: 'center' }]}>
+                            <Text style={[styles.ayahArabic, getArabicStyle(0.85), { fontSize: 20, lineHeight: 40, color: '#FFFFFF', textAlign: 'center' }]}>
                                 {todayAyah.arabic}
                             </Text>
                             <Text
                                 style={[
                                     styles.ayahTranslation,
-                                    { fontFamily: fonts.regular, includeFontPadding: false },
+                                    { fontFamily: fonts.regular, includeFontPadding: false, textAlign: 'center' },
                                     isUrdu && getUrduStyle({ isMultiLine: true, tightPadding: true }),
                                     isUrdu && { color: 'rgba(255, 255, 255, 0.95)', textAlign: 'center' },
                                 ]}
@@ -1515,7 +1521,15 @@ export default function DashboardScreen({ navigation, route }: any) {
                         <View style={{ width: 23 }} />
                     </View>
                     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.guideContent}>
-                        {[
+                        {(isUrdu ? [
+                            ['نماز کا ریکارڈ', 'ہر ادا کی گئی فرض نماز درج کریں۔ ایک دن کی پانچوں نمازیں مکمل کرنے سے تسلسل میں ایک دن کا اضافہ ہوتا ہے۔'],
+                            ['ماہانہ ریکارڈ', 'تاریخ کے لحاظ سے نماز اور اذکار کا ریکارڈ دیکھیں اور تبدیل کریں۔'],
+                            ['قضا', 'چھوٹی ہوئی نمازیں تاریخ اور نماز کے وقت کے مطابق درج ہوتی ہیں۔'],
+                            ['اذکار', 'صبح، شام، سونے سے پہلے یا نماز کے بعد کے اذکار کھولیں اور گنتی کے لیے دبائیں۔'],
+                            ['قرآن', 'کارڈ یا مصحف کا انداز منتخب کریں۔ رسم الخط، تحریر کا سائز، ترجمہ اور رنگ مطالعے کی ترتیبات میں تبدیل کریں۔'],
+                            ['یاد دہانیاں', 'ترتیبات میں نماز، اذکار اور روزانہ جائزے کی یاد دہانیاں مقرر کریں۔'],
+                            ['ظاہری انداز اور زبان', 'ترتیبات میں ہلکا یا گہرا انداز، زبان اور مطالعے کی ترجیحات تبدیل کریں۔'],
+                        ] : [
                             ['Prayer tracking', 'Mark each Farz prayer as prayed. Completing all five on a date earns one continuous streak day.'],
                             ['Monthly Log', 'Review and update prayer and Azkar records by date.'],
                             ['Qaza', 'Missed past prayers are tracked by date and prayer slot without duplicate entries.'],
@@ -1523,10 +1537,10 @@ export default function DashboardScreen({ navigation, route }: any) {
                             ['Quran', 'Choose Card or Mushaf mode and adjust script, font size, translation, and colors in reading settings.'],
                             ['Reminders', 'Configure prayer, Azkar, and daily review reminders from Settings.'],
                             ['Themes and language', 'Change light or dark theme, language, and reading preferences in Settings.'],
-                        ].map(([title, description]) => (
+                        ]).map(([title, description]) => (
                             <View key={title} style={[styles.guideItem, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}>
-                                <Text style={[styles.guideItemTitle, { color: colors.text, fontFamily: fonts.semiBold }]}>{title}</Text>
-                                <Text style={[styles.guideItemDescription, { color: colors.secondaryText, fontFamily: fonts.regular }]}>{description}</Text>
+                                <Text style={[styles.guideItemTitle, { color: colors.text, fontFamily: fonts.semiBold }, isUrdu && { textAlign: 'right', writingDirection: 'rtl' }]}>{title}</Text>
+                                <Text style={[styles.guideItemDescription, { color: colors.secondaryText, fontFamily: fonts.regular }, isUrdu && { textAlign: 'right', writingDirection: 'rtl' }]}>{description}</Text>
                             </View>
                         ))}
                     </ScrollView>
